@@ -1,0 +1,879 @@
+{
+  "jenassa-showcase-hearth": {
+    "title": {
+      "en": "Jenassa: By the Hearth",
+      "ru": "Дженасса: У очага",
+      "uk": "Дженасса: Біля вогнища",
+      "de": "Jenassa: Am Kamin",
+      "fr": "Jenassa : Au coin du feu",
+      "es": "Jenassa: Junto al hogar",
+      "it": "Jenassa: Accanto al focolare",
+      "pl": "Jenassa: Przy palenisku",
+      "pt": "Jenassa: Junto à Lareira",
+      "cs": "Jenassa: U krbu",
+      "tr": "Jenassa: Ocağın Başında",
+      "ja": "ジェナッサ:暖炉のそばで",
+      "zh": "杰纳萨:炉火旁",
+      "ko": "제나사: 난롯가에서"
+    },
+    "trigger": [
+      "manual",
+      "quest"
+    ],
+    "priority": 10,
+    "pairing": "FF",
+    "cast": {
+      "jenassa": {
+        "id": "Skyrim.esm|0B9982"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "jenassa"
+      ],
+      "furniture": {
+        "type": "bench",
+        "radius": 1500,
+        "required": true
+      },
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "requires": {
+      "follower": "jenassa",
+      "flags": {
+        "jenassa.ch1": 1,
+        "jenassa.trust": ">=2"
+      }
+    },
+    "start": "sit",
+    "beats": {
+      "sit": {
+        "scene": "OStimBench2PBothSittingFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Days on the road. Tonight: a fire, a quiet corner, and nobody trying to kill you.",
+              "ru": "Дни в дороге. Сегодня: костёр, тихий уголок и никто не пытается тебя убить.",
+              "uk": "Дні в дорозі. Сьогодні: багаття, тихий куточок і ніхто не намагається тебе вбити.",
+              "de": "Tage auf der Straße. Heute Nacht: ein Feuer, eine ruhige Ecke und niemand, der dich umbringen will.",
+              "fr": "Des jours sur la route. Ce soir : un feu, un coin tranquille et personne qui essaie de te tuer.",
+              "es": "Días de camino. Esta noche: un fuego, un rincón tranquilo y nadie intentando matarte.",
+              "it": "Giorni sulla strada. Stanotte: un fuoco, un angolo tranquillo e nessuno che cerchi di ucciderti.",
+              "pl": "Dni w drodze. Dziś wieczorem: ogień, ciche miejsce i nikt, kto próbowałby cię zabić.",
+              "pt": "Dias na estrada. Esta noite: uma fogueira, um canto sossegado e ninguém tentando te matar.",
+              "cs": "Dny na cestě. Dnes večer: oheň, tichý kout a nikdo, kdo by se tě snažil zabít.",
+              "tr": "Günlerdir yoldasın. Bu gece: bir ateş, sakin bir köşe ve seni öldürmeye çalışan kimse yok.",
+              "ja": "何日も旅が続いた。今夜は、焚き火と静かな隅っこと、命を狙ってくる奴のいない時間。",
+              "zh": "赶了好几天路。今晚有篝火,有安静的角落,没人想杀你。",
+              "ko": "며칠째 길 위다. 오늘 밤은 모닥불과 조용한 구석, 그리고 죽이려 드는 자 하나 없는 시간."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Put that shield down. You carry it like it owes you money.",
+              "ru": "Положи щит. Ты носишь его так, будто он тебе должен денег.",
+              "uk": "Поклади щит. Ти носиш його так, ніби він винен тобі гроші.",
+              "de": "Leg den Schild ab. Du trägst ihn, als schulde er dir Geld.",
+              "fr": "Pose ce bouclier. Tu le portes comme s'il te devait de l'argent.",
+              "es": "Suelta ese escudo. Lo llevas como si te debiera dinero.",
+              "it": "Posa quello scudo. Lo porti come se ti dovesse dei soldi.",
+              "pl": "Odłóż tę tarczę. Nosisz ją, jakby była ci winna pieniądze.",
+              "pt": "Largue esse escudo. Você o carrega como se ele te devesse dinheiro.",
+              "cs": "Odlož ten štít. Nosíš ho, jako by ti dlužil peníze.",
+              "tr": "Şu kalkanı bırak. Sanki sana borcu varmış gibi taşıyorsun.",
+              "ja": "その盾を下ろしな。借金取りみたいに抱えてるじゃないか。",
+              "zh": "把盾放下。你抱着它,像它欠你钱似的。",
+              "ko": "그 방패 내려놔. 빚쟁이라도 되는 것처럼 끌어안고 있잖아."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "It does. It owes me most of an arm.",
+              "ru": "Должен. Мне он должен почти целую руку.",
+              "uk": "Винен. Мені він винен майже цілу руку.",
+              "de": "Tut er. Er schuldet mir fast einen ganzen Arm.",
+              "fr": "C'est le cas. Il me doit presque un bras.",
+              "es": "Me lo debe. Me debe casi un brazo entero.",
+              "it": "Infatti. Mi deve quasi un braccio.",
+              "pl": "Jest. Wisi mi prawie całą rękę.",
+              "pt": "Deve mesmo. Ele me deve quase um braço.",
+              "cs": "Dluží. Dluží mi skoro celou ruku.",
+              "tr": "Var da. Bana neredeyse bir kol borcu var.",
+              "ja": "実際、借りがあるんだ。腕一本分くらいね。",
+              "zh": "它确实欠我。欠我大半条胳膊。",
+              "ko": "실제로 빚졌어. 팔 한쪽은 족히."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Ha. Careful, Dragonborn. That was almost funny.",
+              "ru": "Ха. Осторожнее, Довакин. Это было почти смешно.",
+              "uk": "Ха. Обережно, Довакіне. Це було майже смішно.",
+              "de": "Ha. Vorsicht, Drachenblut. Das war beinahe witzig.",
+              "fr": "Ha. Attention, Enfant de dragon. C'était presque drôle.",
+              "es": "Ja. Cuidado, Sangre de dragón. Eso casi tuvo gracia.",
+              "it": "Ah. Attento, Sangue di drago. Era quasi divertente.",
+              "pl": "Ha. Ostrożnie, Dovahkiinie. To było prawie śmieszne.",
+              "pt": "Ha. Cuidado, Dragonborn. Essa quase teve graça.",
+              "cs": "Ha. Pozor, Dovahkiine. To bylo skoro vtipné.",
+              "tr": "Ha. Dikkat et, Dragonborn. Bu neredeyse komikti.",
+              "ja": "はは。気をつけな、ドラゴンボーン。今のはちょっと笑えたよ。",
+              "zh": "哈。小心点,龙裔。刚才那句差点就好笑了。",
+              "ko": "하. 조심해, 드래곤본. 방금 거의 웃길 뻔했어."
+            },
+            "emotion": "happy"
+          }
+        ],
+        "next": "talk"
+      },
+      "talk": {
+        "scene": "OARE_BenchBothSittingFaceEachother",
+        "fallback": "OStimBench2PBothSittingFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "I've had a lot of employers. After the first fight they stop talking to me. Like I'm a tool they hang back on the wall.",
+              "ru": "У меня было много нанимателей. После первой схватки они переставали со мной разговаривать. Как будто я инструмент, который вешают обратно на стену.",
+              "uk": "У мене було багато наймачів. Після першого бою вони переставали зі мною розмовляти. Ніби я знаряддя, яке вішають назад на стіну.",
+              "de": "Ich hatte viele Arbeitgeber. Nach dem ersten Kampf reden sie nicht mehr mit mir. Als wäre ich ein Werkzeug, das man zurück an die Wand hängt.",
+              "fr": "J'ai eu beaucoup d'employeurs. Après le premier combat, ils cessent de me parler. Comme si j'étais un outil qu'on raccroche au mur.",
+              "es": "He tenido muchos empleadores. Tras la primera pelea dejan de hablarme. Como si fuera una herramienta que se cuelga de nuevo en la pared.",
+              "it": "Ho avuto molti datori di lavoro. Dopo il primo scontro smettono di parlarmi. Come se fossi un attrezzo da riappendere al muro.",
+              "pl": "Miałam wielu pracodawców. Po pierwszej walce przestawali ze mną rozmawiać. Jakbym była narzędziem, które odwiesza się na ścianę.",
+              "pt": "Tive muitos empregadores. Depois da primeira luta, param de falar comigo. Como se eu fosse uma ferramenta que se pendura de volta na parede.",
+              "cs": "Měla jsem hodně zaměstnavatelů. Po první bitvě se mnou přestali mluvit. Jako bych byla nářadí, které se pověsí zpátky na zeď.",
+              "tr": "Çok işverenim oldu. İlk dövüşten sonra benimle konuşmayı bırakırlar. Sanki duvara geri astıkları bir aletim.",
+              "ja": "雇い主は山ほどいた。最初の戦いが終わると、みんな口をきかなくなる。壁に掛け直す道具みたいにね。",
+              "zh": "我伺候过很多雇主。头一仗打完,他们就不跟我说话了,把我当成用完挂回墙上的工具。",
+              "ko": "고용주는 많았어. 첫 싸움이 끝나면 다들 말을 안 걸어. 벽에 도로 걸어 두는 도구 취급이지."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "You keep talking.",
+              "ru": "А ты продолжаешь говорить.",
+              "uk": "А ти продовжуєш говорити.",
+              "de": "Du redest weiter.",
+              "fr": "Toi, tu continues à parler.",
+              "es": "Tú sigues hablando.",
+              "it": "Tu continui a parlare.",
+              "pl": "A ty dalej mówisz.",
+              "pt": "Você continua falando comigo.",
+              "cs": "Ty ale pořád mluvíš.",
+              "tr": "Sen benimle konuşuyorsun.",
+              "ja": "話を続けてくれ。",
+              "zh": "你继续说。",
+              "ko": "계속 말해."
+            },
+            "emotion": "sad"
+          }
+        ],
+        "prompt": {
+          "en": "What do you say?",
+          "ru": "Что скажешь?",
+          "uk": "Що скажеш?",
+          "de": "Was sagst du?",
+          "fr": "Qu'en dis-tu ?",
+          "es": "¿Qué dices?",
+          "it": "Che ne dici?",
+          "pl": "Co powiesz?",
+          "pt": "O que me diz?",
+          "cs": "Co řekneš?",
+          "tr": "Ne diyorsun?",
+          "ja": "どうする?",
+          "zh": "你怎么说?",
+          "ko": "어떻게 할래?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "You're not a tool to me",
+              "ru": "Для меня ты не инструмент",
+              "uk": "Для мене ти не знаряддя",
+              "de": "Für mich bist du kein Werkzeug",
+              "fr": "Pour moi, tu n'es pas un outil",
+              "es": "Para mí no eres una herramienta",
+              "it": "Per me non sei un attrezzo",
+              "pl": "Nie jesteś dla mnie narzędziem",
+              "pt": "Para mim você não é uma ferramenta",
+              "cs": "Nejsi pro mě nářadí",
+              "tr": "Benim için alet değilsin",
+              "ja": "俺にとっては道具じゃない",
+              "zh": "对我来说你不是工具",
+              "ko": "나한텐 도구가 아니야"
+            },
+            "next": "close",
+            "sets": {
+              "jenassa.trust": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "Tell me about Morrowind",
+              "ru": "Расскажи мне о Морровинде",
+              "uk": "Розкажи мені про Морровінд",
+              "de": "Erzähl mir von Morrowind",
+              "fr": "Parle-moi de Morrowind",
+              "es": "Cuéntame de Morrowind",
+              "it": "Parlami di Morrowind",
+              "pl": "Opowiedz mi o Morrowind",
+              "pt": "Me fale de Morrowind",
+              "cs": "Pověz mi o Morrowindu",
+              "tr": "Bana Morrowind'i anlat",
+              "ja": "モロウィンドの話を聞かせてくれ",
+              "zh": "给我讲讲晨风",
+              "ko": "모로윈드 얘기를 해 줘"
+            },
+            "next": "home"
+          },
+          {
+            "text": {
+              "en": "Then I'll keep talking",
+              "ru": "Тогда я буду продолжать говорить",
+              "uk": "Тоді я продовжуватиму говорити",
+              "de": "Dann rede ich eben weiter",
+              "fr": "Alors je continuerai à parler",
+              "es": "Entonces seguiré hablando",
+              "it": "Allora continuerò a parlare",
+              "pl": "To będę dalej mówił",
+              "pt": "Então vou continuar falando",
+              "cs": "Tak já budu mluvit dál",
+              "tr": "O zaman konuşmaya devam edeceğim",
+              "ja": "なら俺が喋り続けるよ",
+              "zh": "那我就继续说下去",
+              "ko": "그럼 내가 계속 얘기할게"
+            },
+            "next": "close"
+          }
+        ],
+        "test": 1
+      },
+      "home": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Ash storms. Mushroom towers. A mother who thought sellsword work was a phase.",
+              "ru": "Пепельные бури. Грибные башни. Мать, считавшая, что наёмничество — это просто этап.",
+              "uk": "Попелясті бурі. Грибні вежі. Мати, яка вважала, що найманство — це просто етап.",
+              "de": "Aschestürme. Pilztürme. Eine Mutter, die Söldnerarbeit für eine Phase hielt.",
+              "fr": "Des tempêtes de cendres. Des tours-champignons. Une mère qui pensait que le métier de mercenaire n'était qu'une phase.",
+              "es": "Tormentas de ceniza. Torres de hongo. Una madre que creía que ser mercenaria era una fase.",
+              "it": "Tempeste di cenere. Torri di funghi. Una madre convinta che fare la mercenaria fosse una fase.",
+              "pl": "Burze popiołowe. Grzybowe wieże. Matka, która uważała, że najemnicze rzemiosło to tylko faza.",
+              "pt": "Tempestades de cinzas. Torres de cogumelo. Uma mãe que achava que ser mercenária era uma fase.",
+              "cs": "Popelové bouře. Houbové věže. Matka, která si myslela, že žoldnéřina je jen fáze.",
+              "tr": "Kül fırtınaları. Mantar kuleleri. Kiralık kılıçlığın bir dönem olduğunu sanan bir anne.",
+              "ja": "灰嵐。キノコの塔。傭兵稼業なんて一時の気の迷いだと思ってた母親。",
+              "zh": "灰烬风暴,蘑菇塔,还有一位觉得当佣兵只是一时糊涂的母亲。",
+              "ko": "재 폭풍. 버섯 탑. 용병 일은 한때의 변덕이라고 믿던 어머니."
+            },
+            "emotion": "sad"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "It was not a phase.",
+              "ru": "Это не было этапом.",
+              "uk": "Це не було етапом.",
+              "de": "Es war keine Phase.",
+              "fr": "Ce n'était pas une phase.",
+              "es": "No era una fase.",
+              "it": "Non era una fase.",
+              "pl": "To nie była faza.",
+              "pt": "Não era uma fase.",
+              "cs": "Nebyla to fáze.",
+              "tr": "Bir dönem değildi.",
+              "ja": "気の迷いなんかじゃなかった。",
+              "zh": "那可不是一时糊涂。",
+              "ko": "변덕이 아니었어."
+            },
+            "emotion": "happy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "I'm glad it wasn't.",
+              "ru": "Я рад, что не было.",
+              "uk": "Я радий, що не було.",
+              "de": "Ich bin froh, dass es keine war.",
+              "fr": "Je suis content que ça n'en ait pas été une.",
+              "es": "Me alegro de que no lo fuera.",
+              "it": "Sono contento che non lo fosse.",
+              "pl": "Cieszę się, że nie.",
+              "pt": "Ainda bem que não era.",
+              "cs": "Jsem rád, že nebyla.",
+              "tr": "İyi ki değilmiş.",
+              "ja": "そうでなくてよかったよ。",
+              "zh": "幸好不是。",
+              "ko": "아니라서 다행이야."
+            }
+          }
+        ],
+        "next": "close"
+      },
+      "close": {
+        "scene": "OARE_BenchBothSittingKiss",
+        "fallback": "OStimBench2PBothSittingFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The fire pops. Neither of you gets up to tend it.",
+              "ru": "Огонь потрескивает. Никто из вас не встаёт, чтобы за ним присмотреть.",
+              "uk": "Вогонь потріскує. Ніхто з вас не підводиться, щоб його підживити.",
+              "de": "Das Feuer knistert. Keiner von euch steht auf, um nachzulegen.",
+              "fr": "Le feu crépite. Ni l'un ni l'autre ne se lève pour l'attiser.",
+              "es": "El fuego cruje. Ninguno de los dos se levanta a avivarlo.",
+              "it": "Il fuoco scoppietta. Nessuno dei due si alza per badarci.",
+              "pl": "Ogień strzela iskrami. Żadne z was nie wstaje, żeby go dopilnować.",
+              "pt": "A lenha estala. Nenhum dos dois se levanta para cuidar do fogo.",
+              "cs": "Oheň praská. Ani jeden z vás nevstane, aby se o něj postaral.",
+              "tr": "Ateş çıtırdar. İkiniz de ona bakmak için kalkmazsınız.",
+              "ja": "焚き火がぱちんと爆ぜる。二人とも、火の世話をしに立とうとはしない。",
+              "zh": "柴火噼啪作响。你们谁也没起身去添柴。",
+              "ko": "모닥불이 탁 튄다. 둘 다 불을 돌보러 일어나지 않는다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Don't let this go to your head. I still charge extra for dragons.",
+              "ru": "Не зазнавайся. За драконов я всё равно беру дополнительно.",
+              "uk": "Не зазнавайся. За драконів я все одно беру додатково.",
+              "de": "Bild dir nichts darauf ein. Für Drachen verlange ich trotzdem extra.",
+              "fr": "Ne te monte pas à la tête. Je facture toujours un supplément pour les dragons.",
+              "es": "Que no se te suba a la cabeza. Sigo cobrando extra por los dragones.",
+              "it": "Non montarti la testa. Per i draghi faccio pagare comunque un extra.",
+              "pl": "Nie wbijaj się w pychę. Za smoki nadal liczę extra.",
+              "pt": "Não suba à cabeça. Eu ainda cobro extra por dragões.",
+              "cs": "Nenech si to stoupnout do hlavy. Za draky si pořád účtuju příplatek.",
+              "tr": "Bu kafana girmesin. Ejderhalar için hâlâ ekstra ücret alırım.",
+              "ja": "調子に乗らないでよ。ドラゴン相手は別料金だからね。",
+              "zh": "别得意忘形。杀龙我还是要加价的。",
+              "ko": "우쭐해하지 마. 드래곤은 여전히 추가 요금이야."
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Worth every septim.",
+              "ru": "Стоит каждого септима.",
+              "uk": "Варто кожного септима.",
+              "de": "Jeden Septim wert.",
+              "fr": "Chaque septim en valait la peine.",
+              "es": "Vale cada septim.",
+              "it": "Vale ogni septim.",
+              "pl": "Warte każdego septima.",
+              "pt": "Vale cada septim.",
+              "cs": "Stojí to za každý septim.",
+              "tr": "Her septime değer.",
+              "ja": "1セプティム残らず払う価値はある。",
+              "zh": "每一枚赛普汀都值。",
+              "ko": "셉팀 하나하나가 아깝지 않아."
+            },
+            "emotion": "pleasure"
+          }
+        ],
+        "next": "embers"
+      },
+      "embers": {
+        "scene": "OARE_BenchIdleBothSitting",
+        "fallback": "OStimBench2PBothSittingFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Wake me if anything tries to eat us.",
+              "ru": "Разбуди меня, если кто-нибудь попытается нас съесть.",
+              "uk": "Розбуди мене, якщо хтось спробує нас з'їсти.",
+              "de": "Weck mich, falls uns etwas fressen will.",
+              "fr": "Réveille-moi si quelque chose essaie de nous manger.",
+              "es": "Despiértame si algo intenta comernos.",
+              "it": "Svegliami se qualcosa prova a mangiarci.",
+              "pl": "Obudź mnie, jeśli coś spróbuje nas zjeść.",
+              "pt": "Me acorde se algo tentar nos comer.",
+              "cs": "Vzbuď mě, kdyby se nás něco pokusilo sežrat.",
+              "tr": "Bizi yemeye çalışan olursa beni uyandır.",
+              "ja": "何かがあたしたちを食おうとしたら起こしとくれ。",
+              "zh": "要是有什么东西想吃了我们,叫醒我。",
+              "ko": "뭔가 우릴 잡아먹으려 들면 깨워 줘."
+            },
+            "emotion": "pleasure"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "And, Dragonborn… thank you. For talking.",
+              "ru": "И, Довакин… спасибо. За разговор.",
+              "uk": "І, Довакіне… дякую. За розмову.",
+              "de": "Und, Drachenblut … danke. Fürs Reden.",
+              "fr": "Et, Enfant de dragon… merci. D'avoir parlé.",
+              "es": "Y, Sangre de dragón… gracias. Por hablar.",
+              "it": "E, Sangue di drago… grazie. Per aver parlato.",
+              "pl": "I, Dovahkiinie… dziękuję. Za rozmowę.",
+              "pt": "E, Dragonborn… obrigada. Por conversar.",
+              "cs": "A, Dovahkiine… děkuju. Za rozhovor.",
+              "tr": "Ve, Dragonborn… teşekkürler. Konuştuğun için.",
+              "ja": "それと、ドラゴンボーン…ありがとう。話してくれて。",
+              "zh": "还有,龙裔……谢谢你。肯听我说话。",
+              "ko": "그리고 드래곤본… 고마워. 얘기 들어 줘서."
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The embers settle. For once, the road can wait.",
+              "ru": "Угли оседают. Хоть раз дорога может подождать.",
+              "uk": "Жар влігся. Хоч раз дорога може зачекати.",
+              "de": "Die Glut sinkt in sich zusammen. Ausnahmsweise kann die Straße warten.",
+              "fr": "Les braises se tassent. Pour une fois, la route peut attendre.",
+              "es": "Las brasas se asientan. Por una vez, el camino puede esperar.",
+              "it": "La brace si assesta. Per una volta, la strada può aspettare.",
+              "pl": "Żar się uspokaja. Choć raz droga może poczekać.",
+              "pt": "As brasas se acalmam. Por uma vez, a estrada pode esperar.",
+              "cs": "Žhavé uhlíky se uklidňují. Cesta může pro jednou počkat.",
+              "tr": "Közler yatışır. Bir kereliğine yol bekleyebilir.",
+              "ja": "熾火が静かに落ち着く。今夜ばかりは、道は待ってくれる。",
+              "zh": "余烬渐渐沉寂。这一次,路可以等一等。",
+              "ko": "불씨가 가라앉는다. 오늘만은 길도 기다려 줄 수 있다."
+            }
+          }
+        ],
+        "end": true
+      }
+    },
+    "sets": {
+      "jenassa.ch2": 1
+    },
+    "memory": "{jenassa} and {player} spent an intimate night together by the hearth."
+  },
+  "jenassa-showcase-hearth-standing": {
+    "versionOf": "jenassa-showcase-hearth",
+    "pairing": "F*",
+    "setup": {
+      "positions": [
+        "player",
+        "jenassa"
+      ],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "start": "sit",
+    "beats": {
+      "sit": {
+        "scene": "OARE_Standing",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Days on the road. Tonight: a fire, a quiet corner, and nobody trying to kill you.",
+              "ru": "Дни в дороге. Сегодня: костёр, тихий уголок и никто не пытается тебя убить.",
+              "uk": "Дні в дорозі. Сьогодні: багаття, тихий куточок і ніхто не намагається тебе вбити.",
+              "de": "Tage auf der Straße. Heute Nacht: ein Feuer, eine ruhige Ecke und niemand, der dich umbringen will.",
+              "fr": "Des jours sur la route. Ce soir : un feu, un coin tranquille et personne qui essaie de te tuer.",
+              "es": "Días de camino. Esta noche: un fuego, un rincón tranquilo y nadie intentando matarte.",
+              "it": "Giorni sulla strada. Stanotte: un fuoco, un angolo tranquillo e nessuno che cerchi di ucciderti.",
+              "pl": "Dni w drodze. Dziś wieczorem: ogień, ciche miejsce i nikt, kto próbowałby cię zabić.",
+              "pt": "Dias na estrada. Esta noite: uma fogueira, um canto sossegado e ninguém tentando te matar.",
+              "cs": "Dny na cestě. Dnes večer: oheň, tichý kout a nikdo, kdo by se tě snažil zabít.",
+              "tr": "Günlerdir yoldasın. Bu gece: bir ateş, sakin bir köşe ve seni öldürmeye çalışan kimse yok.",
+              "ja": "何日も旅が続いた。今夜は、焚き火と静かな隅っこと、命を狙ってくる奴のいない時間。",
+              "zh": "赶了好几天路。今晚有篝火,有安静的角落,没人想杀你。",
+              "ko": "며칠째 길 위다. 오늘 밤은 모닥불과 조용한 구석, 그리고 죽이려 드는 자 하나 없는 시간."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Put that shield down. You carry it like it owes you money.",
+              "ru": "Положи щит. Ты носишь его так, будто он тебе должен денег.",
+              "uk": "Поклади щит. Ти носиш його так, ніби він винен тобі гроші.",
+              "de": "Leg den Schild ab. Du trägst ihn, als schulde er dir Geld.",
+              "fr": "Pose ce bouclier. Tu le portes comme s'il te devait de l'argent.",
+              "es": "Suelta ese escudo. Lo llevas como si te debiera dinero.",
+              "it": "Posa quello scudo. Lo porti come se ti dovesse dei soldi.",
+              "pl": "Odłóż tę tarczę. Nosisz ją, jakby była ci winna pieniądze.",
+              "pt": "Largue esse escudo. Você o carrega como se ele te devesse dinheiro.",
+              "cs": "Odlož ten štít. Nosíš ho, jako by ti dlužil peníze.",
+              "tr": "Şu kalkanı bırak. Sanki sana borcu varmış gibi taşıyorsun.",
+              "ja": "その盾を下ろしな。借金取りみたいに抱えてるじゃないか。",
+              "zh": "把盾放下。你抱着它,像它欠你钱似的。",
+              "ko": "그 방패 내려놔. 빚쟁이라도 되는 것처럼 끌어안고 있잖아."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "It does. It owes me most of an arm.",
+              "ru": "Должен. Мне он должен почти целую руку.",
+              "uk": "Винен. Мені він винен майже цілу руку.",
+              "de": "Tut er. Er schuldet mir fast einen ganzen Arm.",
+              "fr": "C'est le cas. Il me doit presque un bras.",
+              "es": "Me lo debe. Me debe casi un brazo entero.",
+              "it": "Infatti. Mi deve quasi un braccio.",
+              "pl": "Jest. Wisi mi prawie całą rękę.",
+              "pt": "Deve mesmo. Ele me deve quase um braço.",
+              "cs": "Dluží. Dluží mi skoro celou ruku.",
+              "tr": "Var da. Bana neredeyse bir kol borcu var.",
+              "ja": "実際、借りがあるんだ。腕一本分くらいね。",
+              "zh": "它确实欠我。欠我大半条胳膊。",
+              "ko": "실제로 빚졌어. 팔 한쪽은 족히."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Ha. Careful, Dragonborn. That was almost funny.",
+              "ru": "Ха. Осторожнее, Довакин. Это было почти смешно.",
+              "uk": "Ха. Обережно, Довакіне. Це було майже смішно.",
+              "de": "Ha. Vorsicht, Drachenblut. Das war beinahe witzig.",
+              "fr": "Ha. Attention, Enfant de dragon. C'était presque drôle.",
+              "es": "Ja. Cuidado, Sangre de dragón. Eso casi tuvo gracia.",
+              "it": "Ah. Attento, Sangue di drago. Era quasi divertente.",
+              "pl": "Ha. Ostrożnie, Dovahkiinie. To było prawie śmieszne.",
+              "pt": "Ha. Cuidado, Dragonborn. Essa quase teve graça.",
+              "cs": "Ha. Pozor, Dovahkiine. To bylo skoro vtipné.",
+              "tr": "Ha. Dikkat et, Dragonborn. Bu neredeyse komikti.",
+              "ja": "はは。気をつけな、ドラゴンボーン。今のはちょっと笑えたよ。",
+              "zh": "哈。小心点,龙裔。刚才那句差点就好笑了。",
+              "ko": "하. 조심해, 드래곤본. 방금 거의 웃길 뻔했어."
+            },
+            "emotion": "happy"
+          }
+        ],
+        "next": "talk"
+      },
+      "talk": {
+        "scene": "OARE_StandingTwoHandsHolding",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "I've had a lot of employers. After the first fight they stop talking to me. Like I'm a tool they hang back on the wall.",
+              "ru": "У меня было много нанимателей. После первой схватки они переставали со мной разговаривать. Как будто я инструмент, который вешают обратно на стену.",
+              "uk": "У мене було багато наймачів. Після першого бою вони переставали зі мною розмовляти. Ніби я знаряддя, яке вішають назад на стіну.",
+              "de": "Ich hatte viele Arbeitgeber. Nach dem ersten Kampf reden sie nicht mehr mit mir. Als wäre ich ein Werkzeug, das man zurück an die Wand hängt.",
+              "fr": "J'ai eu beaucoup d'employeurs. Après le premier combat, ils cessent de me parler. Comme si j'étais un outil qu'on raccroche au mur.",
+              "es": "He tenido muchos empleadores. Tras la primera pelea dejan de hablarme. Como si fuera una herramienta que se cuelga de nuevo en la pared.",
+              "it": "Ho avuto molti datori di lavoro. Dopo il primo scontro smettono di parlarmi. Come se fossi un attrezzo da riappendere al muro.",
+              "pl": "Miałam wielu pracodawców. Po pierwszej walce przestawali ze mną rozmawiać. Jakbym była narzędziem, które odwiesza się na ścianę.",
+              "pt": "Tive muitos empregadores. Depois da primeira luta, param de falar comigo. Como se eu fosse uma ferramenta que se pendura de volta na parede.",
+              "cs": "Měla jsem hodně zaměstnavatelů. Po první bitvě se mnou přestali mluvit. Jako bych byla nářadí, které se pověsí zpátky na zeď.",
+              "tr": "Çok işverenim oldu. İlk dövüşten sonra benimle konuşmayı bırakırlar. Sanki duvara geri astıkları bir aletim.",
+              "ja": "雇い主は山ほどいた。最初の戦いが終わると、みんな口をきかなくなる。壁に掛け直す道具みたいにね。",
+              "zh": "我伺候过很多雇主。头一仗打完,他们就不跟我说话了,把我当成用完挂回墙上的工具。",
+              "ko": "고용주는 많았어. 첫 싸움이 끝나면 다들 말을 안 걸어. 벽에 도로 걸어 두는 도구 취급이지."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "You keep talking.",
+              "ru": "А ты продолжаешь говорить.",
+              "uk": "А ти продовжуєш говорити.",
+              "de": "Du redest weiter.",
+              "fr": "Toi, tu continues à parler.",
+              "es": "Tú sigues hablando.",
+              "it": "Tu continui a parlare.",
+              "pl": "A ty dalej mówisz.",
+              "pt": "Você continua falando comigo.",
+              "cs": "Ty ale pořád mluvíš.",
+              "tr": "Sen benimle konuşuyorsun.",
+              "ja": "話を続けてくれ。",
+              "zh": "你继续说。",
+              "ko": "계속 말해."
+            },
+            "emotion": "sad"
+          }
+        ],
+        "prompt": {
+          "en": "What do you say?",
+          "ru": "Что скажешь?",
+          "uk": "Що скажеш?",
+          "de": "Was sagst du?",
+          "fr": "Qu'en dis-tu ?",
+          "es": "¿Qué dices?",
+          "it": "Che ne dici?",
+          "pl": "Co powiesz?",
+          "pt": "O que me diz?",
+          "cs": "Co řekneš?",
+          "tr": "Ne diyorsun?",
+          "ja": "どうする?",
+          "zh": "你怎么说?",
+          "ko": "어떻게 할래?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "You're not a tool to me",
+              "ru": "Для меня ты не инструмент",
+              "uk": "Для мене ти не знаряддя",
+              "de": "Für mich bist du kein Werkzeug",
+              "fr": "Pour moi, tu n'es pas un outil",
+              "es": "Para mí no eres una herramienta",
+              "it": "Per me non sei un attrezzo",
+              "pl": "Nie jesteś dla mnie narzędziem",
+              "pt": "Para mim você não é uma ferramenta",
+              "cs": "Nejsi pro mě nářadí",
+              "tr": "Benim için alet değilsin",
+              "ja": "俺にとっては道具じゃない",
+              "zh": "对我来说你不是工具",
+              "ko": "나한텐 도구가 아니야"
+            },
+            "next": "close",
+            "sets": {
+              "jenassa.trust": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "Tell me about Morrowind",
+              "ru": "Расскажи мне о Морровинде",
+              "uk": "Розкажи мені про Морровінд",
+              "de": "Erzähl mir von Morrowind",
+              "fr": "Parle-moi de Morrowind",
+              "es": "Cuéntame de Morrowind",
+              "it": "Parlami di Morrowind",
+              "pl": "Opowiedz mi o Morrowind",
+              "pt": "Me fale de Morrowind",
+              "cs": "Pověz mi o Morrowindu",
+              "tr": "Bana Morrowind'i anlat",
+              "ja": "モロウィンドの話を聞かせてくれ",
+              "zh": "给我讲讲晨风",
+              "ko": "모로윈드 얘기를 해 줘"
+            },
+            "next": "home"
+          },
+          {
+            "text": {
+              "en": "Then I'll keep talking",
+              "ru": "Тогда я буду продолжать говорить",
+              "uk": "Тоді я продовжуватиму говорити",
+              "de": "Dann rede ich eben weiter",
+              "fr": "Alors je continuerai à parler",
+              "es": "Entonces seguiré hablando",
+              "it": "Allora continuerò a parlare",
+              "pl": "To będę dalej mówił",
+              "pt": "Então vou continuar falando",
+              "cs": "Tak já budu mluvit dál",
+              "tr": "O zaman konuşmaya devam edeceğim",
+              "ja": "なら俺が喋り続けるよ",
+              "zh": "那我就继续说下去",
+              "ko": "그럼 내가 계속 얘기할게"
+            },
+            "next": "close"
+          }
+        ],
+        "test": 1
+      },
+      "home": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Ash storms. Mushroom towers. A mother who thought sellsword work was a phase.",
+              "ru": "Пепельные бури. Грибные башни. Мать, считавшая, что наёмничество — это просто этап.",
+              "uk": "Попелясті бурі. Грибні вежі. Мати, яка вважала, що найманство — це просто етап.",
+              "de": "Aschestürme. Pilztürme. Eine Mutter, die Söldnerarbeit für eine Phase hielt.",
+              "fr": "Des tempêtes de cendres. Des tours-champignons. Une mère qui pensait que le métier de mercenaire n'était qu'une phase.",
+              "es": "Tormentas de ceniza. Torres de hongo. Una madre que creía que ser mercenaria era una fase.",
+              "it": "Tempeste di cenere. Torri di funghi. Una madre convinta che fare la mercenaria fosse una fase.",
+              "pl": "Burze popiołowe. Grzybowe wieże. Matka, która uważała, że najemnicze rzemiosło to tylko faza.",
+              "pt": "Tempestades de cinzas. Torres de cogumelo. Uma mãe que achava que ser mercenária era uma fase.",
+              "cs": "Popelové bouře. Houbové věže. Matka, která si myslela, že žoldnéřina je jen fáze.",
+              "tr": "Kül fırtınaları. Mantar kuleleri. Kiralık kılıçlığın bir dönem olduğunu sanan bir anne.",
+              "ja": "灰嵐。キノコの塔。傭兵稼業なんて一時の気の迷いだと思ってた母親。",
+              "zh": "灰烬风暴,蘑菇塔,还有一位觉得当佣兵只是一时糊涂的母亲。",
+              "ko": "재 폭풍. 버섯 탑. 용병 일은 한때의 변덕이라고 믿던 어머니."
+            },
+            "emotion": "sad"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "It was not a phase.",
+              "ru": "Это не было этапом.",
+              "uk": "Це не було етапом.",
+              "de": "Es war keine Phase.",
+              "fr": "Ce n'était pas une phase.",
+              "es": "No era una fase.",
+              "it": "Non era una fase.",
+              "pl": "To nie była faza.",
+              "pt": "Não era uma fase.",
+              "cs": "Nebyla to fáze.",
+              "tr": "Bir dönem değildi.",
+              "ja": "気の迷いなんかじゃなかった。",
+              "zh": "那可不是一时糊涂。",
+              "ko": "변덕이 아니었어."
+            },
+            "emotion": "happy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "I'm glad it wasn't.",
+              "ru": "Я рад, что не было.",
+              "uk": "Я радий, що не було.",
+              "de": "Ich bin froh, dass es keine war.",
+              "fr": "Je suis content que ça n'en ait pas été une.",
+              "es": "Me alegro de que no lo fuera.",
+              "it": "Sono contento che non lo fosse.",
+              "pl": "Cieszę się, że nie.",
+              "pt": "Ainda bem que não era.",
+              "cs": "Jsem rád, že nebyla.",
+              "tr": "İyi ki değilmiş.",
+              "ja": "そうでなくてよかったよ。",
+              "zh": "幸好不是。",
+              "ko": "아니라서 다행이야."
+            }
+          }
+        ],
+        "next": "close"
+      },
+      "close": {
+        "scene": "OARE_StandingEmbraceKiss",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The fire pops. Neither of you gets up to tend it.",
+              "ru": "Огонь потрескивает. Никто из вас не встаёт, чтобы за ним присмотреть.",
+              "uk": "Вогонь потріскує. Ніхто з вас не підводиться, щоб його підживити.",
+              "de": "Das Feuer knistert. Keiner von euch steht auf, um nachzulegen.",
+              "fr": "Le feu crépite. Ni l'un ni l'autre ne se lève pour l'attiser.",
+              "es": "El fuego cruje. Ninguno de los dos se levanta a avivarlo.",
+              "it": "Il fuoco scoppietta. Nessuno dei due si alza per badarci.",
+              "pl": "Ogień strzela iskrami. Żadne z was nie wstaje, żeby go dopilnować.",
+              "pt": "A lenha estala. Nenhum dos dois se levanta para cuidar do fogo.",
+              "cs": "Oheň praská. Ani jeden z vás nevstane, aby se o něj postaral.",
+              "tr": "Ateş çıtırdar. İkiniz de ona bakmak için kalkmazsınız.",
+              "ja": "焚き火がぱちんと爆ぜる。二人とも、火の世話をしに立とうとはしない。",
+              "zh": "柴火噼啪作响。你们谁也没起身去添柴。",
+              "ko": "모닥불이 탁 튄다. 둘 다 불을 돌보러 일어나지 않는다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Don't let this go to your head. I still charge extra for dragons.",
+              "ru": "Не зазнавайся. За драконов я всё равно беру дополнительно.",
+              "uk": "Не зазнавайся. За драконів я все одно беру додатково.",
+              "de": "Bild dir nichts darauf ein. Für Drachen verlange ich trotzdem extra.",
+              "fr": "Ne te monte pas à la tête. Je facture toujours un supplément pour les dragons.",
+              "es": "Que no se te suba a la cabeza. Sigo cobrando extra por los dragones.",
+              "it": "Non montarti la testa. Per i draghi faccio pagare comunque un extra.",
+              "pl": "Nie wbijaj się w pychę. Za smoki nadal liczę extra.",
+              "pt": "Não suba à cabeça. Eu ainda cobro extra por dragões.",
+              "cs": "Nenech si to stoupnout do hlavy. Za draky si pořád účtuju příplatek.",
+              "tr": "Bu kafana girmesin. Ejderhalar için hâlâ ekstra ücret alırım.",
+              "ja": "調子に乗らないでよ。ドラゴン相手は別料金だからね。",
+              "zh": "别得意忘形。杀龙我还是要加价的。",
+              "ko": "우쭐해하지 마. 드래곤은 여전히 추가 요금이야."
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Worth every septim.",
+              "ru": "Стоит каждого септима.",
+              "uk": "Варто кожного септима.",
+              "de": "Jeden Septim wert.",
+              "fr": "Chaque septim en valait la peine.",
+              "es": "Vale cada septim.",
+              "it": "Vale ogni septim.",
+              "pl": "Warte każdego septima.",
+              "pt": "Vale cada septim.",
+              "cs": "Stojí to za každý septim.",
+              "tr": "Her septime değer.",
+              "ja": "1セプティム残らず払う価値はある。",
+              "zh": "每一枚赛普汀都值。",
+              "ko": "셉팀 하나하나가 아깝지 않아."
+            },
+            "emotion": "pleasure"
+          }
+        ],
+        "next": "embers"
+      },
+      "embers": {
+        "scene": "OARE_StandingHolding",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Wake me if anything tries to eat us.",
+              "ru": "Разбуди меня, если кто-нибудь попытается нас съесть.",
+              "uk": "Розбуди мене, якщо хтось спробує нас з'їсти.",
+              "de": "Weck mich, falls uns etwas fressen will.",
+              "fr": "Réveille-moi si quelque chose essaie de nous manger.",
+              "es": "Despiértame si algo intenta comernos.",
+              "it": "Svegliami se qualcosa prova a mangiarci.",
+              "pl": "Obudź mnie, jeśli coś spróbuje nas zjeść.",
+              "pt": "Me acorde se algo tentar nos comer.",
+              "cs": "Vzbuď mě, kdyby se nás něco pokusilo sežrat.",
+              "tr": "Bizi yemeye çalışan olursa beni uyandır.",
+              "ja": "何かがあたしたちを食おうとしたら起こしとくれ。",
+              "zh": "要是有什么东西想吃了我们,叫醒我。",
+              "ko": "뭔가 우릴 잡아먹으려 들면 깨워 줘."
+            },
+            "emotion": "pleasure"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "And, Dragonborn… thank you. For talking.",
+              "ru": "И, Довакин… спасибо. За разговор.",
+              "uk": "І, Довакіне… дякую. За розмову.",
+              "de": "Und, Drachenblut … danke. Fürs Reden.",
+              "fr": "Et, Enfant de dragon… merci. D'avoir parlé.",
+              "es": "Y, Sangre de dragón… gracias. Por hablar.",
+              "it": "E, Sangue di drago… grazie. Per aver parlato.",
+              "pl": "I, Dovahkiinie… dziękuję. Za rozmowę.",
+              "pt": "E, Dragonborn… obrigada. Por conversar.",
+              "cs": "A, Dovahkiine… děkuju. Za rozhovor.",
+              "tr": "Ve, Dragonborn… teşekkürler. Konuştuğun için.",
+              "ja": "それと、ドラゴンボーン…ありがとう。話してくれて。",
+              "zh": "还有,龙裔……谢谢你。肯听我说话。",
+              "ko": "그리고 드래곤본… 고마워. 얘기 들어 줘서."
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The embers settle. For once, the road can wait.",
+              "ru": "Угли оседают. Хоть раз дорога может подождать.",
+              "uk": "Жар влігся. Хоч раз дорога може зачекати.",
+              "de": "Die Glut sinkt in sich zusammen. Ausnahmsweise kann die Straße warten.",
+              "fr": "Les braises se tassent. Pour une fois, la route peut attendre.",
+              "es": "Las brasas se asientan. Por una vez, el camino puede esperar.",
+              "it": "La brace si assesta. Per una volta, la strada può aspettare.",
+              "pl": "Żar się uspokaja. Choć raz droga może poczekać.",
+              "pt": "As brasas se acalmam. Por uma vez, a estrada pode esperar.",
+              "cs": "Žhavé uhlíky se uklidňují. Cesta může pro jednou počkat.",
+              "tr": "Közler yatışır. Bir kereliğine yol bekleyebilir.",
+              "ja": "熾火が静かに落ち着く。今夜ばかりは、道は待ってくれる。",
+              "zh": "余烬渐渐沉寂。这一次,路可以等一等。",
+              "ko": "불씨가 가라앉는다. 오늘만은 길도 기다려 줄 수 있다."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  }
+}

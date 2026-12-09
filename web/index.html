@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OStim VN Studio</title>
+<link rel="stylesheet" href="css/studio.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/tour.css">
+<!-- build and play modes add their own stylesheets and scripts below (docs/archive/2026-12-04-studio-plan.md) -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="top">
+  <button id="homeBtn" class="homebtn" data-mode="home" title="Your mods, a new mod, the examples, the guide"><span class="ico" aria-hidden="true">⌂</span> Home</button>
+  <details class="tmenu modmenu" id="packMenu">
+    <summary title="The open mod: its settings, import and export"><span class="mlbl">Mod</span> <span id="modName">No mod open</span> <span class="caret" aria-hidden="true">▾</span></summary>
+    <div class="tmenu-list" role="menu">
+      <button id="modSettings" role="menuitem" title="The mod's name, author and main language">Mod settings…</button>
+      <button id="translateMod" role="menuitem" title="Translate the stories into another language (optional)">Translate…</button>
+      <button id="importText" role="menuitem" title="Paste story text back in (in the main language)">Import text…</button>
+      <button id="exportText" role="menuitem" title="The stories as plain text in the main language, for an AI chat or an editor">Export text…</button>
+      <button id="exportMod" role="menuitem" title="The saved mod as a Mod Organizer 2 mod folder in out/studio-mods/">Export as mod…</button>
+      <button id="copyPack" role="menuitem" title="An editable copy of this mod in your mods" hidden>Copy to my mods…</button>
+      <button id="newPack" role="menuitem" title="A new, empty mod">New mod…</button>
+      <button id="otherMod" role="menuitem" title="Your mods and the examples, on the home page">Open another mod…</button>
+    </div>
+  </details>
+  <nav class="steps" id="steps" role="tablist" aria-label="Make the mod, step by step"><button data-mode="quest" role="tab" title="Quests: a journal, objectives, and lines to pick when talking to someone that start the stories"><span class="n">1</span>Quests</button><span class="sep" aria-hidden="true">›</span><button data-mode="build" role="tab" title="Write the stories: the scenes, the lines spoken in them, the choices"><span class="n">2</span>Stories</button><span class="sep" aria-hidden="true">›</span><button data-mode="play" role="tab" title="Play a story or the quests over the scene preview, as in game"><span class="n">3</span>Play</button></nav>
+  <span id="status" role="status"></span>
+  <span class="undo" data-only="build quest translate"><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button></span>
+  <button id="aiBtn" class="ai-btn off" aria-pressed="false" title="The AI assistant: connect it, see what it does"><span class="dot" aria-hidden="true"></span>AI</button>
+  <button id="guideBtn" title="The step-by-step guide: start it, or continue where you left off">Guide</button>
+  <button id="save" class="save" title="Save the mod (Ctrl+S)">Saved</button>
+</div>
+<div id="home" hidden></div>
+<div id="build"></div>
+<div id="play" hidden></div>
+<div id="quest" hidden></div>
+<script src="js/names.js"></script>
+<script src="js/merge.js"></script>
+<div id="translate" hidden></div>
+<script src="../../js/review-key.js"></script>
+<script src="js/store.js"></script>
+<link rel="stylesheet" href="css/build.css">
+<script src="../../js/clothes.js"></script>
+<script src="../../js/actions.js"></script>
+<script src="../../js/stand-ins.js"></script>
+<script src="js/spec.js"></script>
+<script src="js/check-scenes.js"></script>
+<script src="js/check-core.js"></script>
+<script src="js/scene-desc.js"></script>
+<script src="js/requirements.js"></script>
+<script src="js/quest-core.js"></script>
+<script src="js/esp.js"></script>
+<script src="js/plugin-read.js"></script>
+<script src="js/pex-read.js"></script>
+<script src="js/script-text.js"></script>
+<script src="js/translate-core.js"></script>
+<link rel="stylesheet" href="css/translate.css">
+<script src="js/translate/translate.js"></script>
+<script src="js/build/util.js"></script>
+<script src="js/build/graph.js"></script>
+<script src="js/build/settings.js"></script>
+<script src="js/build/scenepick.js"></script>
+<script src="js/build/doc.js"></script>
+<script src="js/build/versions.js"></script>
+<script src="js/build/textio.js"></script>
+<script src="js/build/history.js"></script>
+<script src="js/build/build.js"></script>
+<link rel="stylesheet" href="css/play.css">
+<script src="js/play/host.js"></script>
+<script src="js/play/wouldplay.js"></script>
+<script src="js/play/effects.js"></script>
+<script src="js/play/quest-preview.js"></script>
+<script src="js/play/play.js"></script>
+<link rel="stylesheet" href="css/quest.css">
+<script src="js/quest/extend.js"></script>
+<script src="js/quest/quest.js"></script>
+<script src="js/prefs.js"></script>
+<script src="js/mcp/scenes.js"></script>
+<script src="js/mcp/guide.js"></script>
+<script src="js/mcp/quest-tools.js"></script>
+<script src="js/mcp/tools/read.js"></script>
+<script src="js/mcp/tools/edit.js"></script>
+<script src="js/mcp/tools/check.js"></script>
+<script src="js/mcp/tools/scenes.js"></script>
+<script src="js/mcp/tools/game-data.js"></script>
+<script src="js/mcp/tools/play.js"></script>
+<script src="js/mcp/tools/text.js"></script>
+<script src="js/mcp/tools/oneoff.js"></script>
+<script src="js/mcp/tools.js"></script>
+<script src="js/mcp/protocol.js"></script>
+<script src="js/mcp/host.js"></script>
+<script src="js/mcp/bridge.js"></script>
+<script src="js/guide/stuck.js"></script>
+<script src="js/guide/connect.js"></script>
+<script src="js/guide/tour.js"></script>
+<script src="js/guide/steps-hand.js"></script>
+<script src="js/guide/steps-ai.js"></script>
+<script src="js/home.js"></script>
+<script src="js/autosave.js"></script>
+<script src="js/history-nav.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "Example: an evening in three stories",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "api": 2,
+  "description": "docs/api.md section 5, \"Then\": a standing talk, then a chair, then a bed, as one evening made of three stories.",
+  "category": "Examples",
+  "summary": "Standing, then a chair, then a bed: stories chained across furniture.",
+  "order": 20,
+  "requires": []
+}

@@ -1,0 +1,75 @@
+{
+  "lydia-whiterun": {
+    "title": { "en": "Lydia: Whiterun memories", "ru": "Лидия: воспоминания о Вайтране" },
+    "trigger": "manual",
+    "priority": 10,
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "start": "memory",
+    "beats": {
+      "memory": {
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "When I was a girl I'd climb the Gildergreen. The priests hated it.",
+              "ru": "В детстве я лазила на Златолист. Жрецы это терпеть не могли."
+            }
+          },
+          { "who": "player", "text": { "en": "And now?", "ru": "А сейчас?" } },
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Now I'd need a ladder. And a better excuse.",
+              "ru": "Сейчас мне понадобилась бы лестница. И оправдание получше."
+            }
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "lydia-burdens": {
+    "title": { "en": "Lydia: carrying burdens", "ru": "Лидия: ноша" },
+    "trigger": "manual",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "requires": { "follower": "lydia" },
+    "start": "burden",
+    "beats": {
+      "burden": {
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "Before you ask: yes, I'm still carrying the cheese wheels.",
+              "ru": "Сразу отвечу: да, я всё ещё несу головки сыра."
+            }
+          }
+        ],
+        "choices": [
+          {
+            "text": { "en": "Thank her", "ru": "Поблагодарить" },
+            "next": "thanks",
+            "sets": { "lydia.trust": "+1" }
+          },
+          { "text": { "en": "Add another one", "ru": "Добавить ещё одну" }, "next": "more" }
+        ]
+      },
+      "thanks": {
+        "end": true,
+        "say": [{ "who": "lydia", "text": { "en": "...You're welcome, my Thane.", "ru": "...Не за что, мой тан." } }]
+      },
+      "more": {
+        "end": true,
+        "say": [
+          {
+            "who": "lydia",
+            "text": {
+              "en": "I am sworn to carry your burdens. I did not swear to enjoy it.",
+              "ru": "Я клялась нести твою ношу. Но не клялась ей радоваться."
+            }
+          }
+        ]
+      }
+    }
+  }
+}

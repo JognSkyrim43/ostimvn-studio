@@ -1,0 +1,10 @@
+{
+  "name": "Recipe: a branching choice",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "docs/recipes.md, recipe 5: choices, a nested choice, branches that meet again.",
+  "category": "Recipes",
+  "summary": "Choices that branch, nest and meet again.",
+  "order": 3,
+  "requires": []
+}

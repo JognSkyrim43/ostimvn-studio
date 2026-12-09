@@ -1,0 +1,16 @@
+{
+  "id": "player",
+  "name": "The main character (wood elf)",
+  "folder": "player",
+  "sex": "female",
+  "race": "bosmer",
+  "provider": "openrouter",
+  "model": "google/gemini-nano-banana-2.1",
+  "look": "The wood elf from the attached in-game screenshot.",
+  "outfit": "Her outfit from the attached screenshot.",
+  "keep": "same face, same golden eyes, same short black hair with bangs, same small pale horns, same pointed ears, same woven cream halter top with the shell fringe, same open cream knit wrap, same crossed cords at the waist",
+  "facing": "left",
+  "refs": [
+    "ref-ingame.png"
+  ]
+}

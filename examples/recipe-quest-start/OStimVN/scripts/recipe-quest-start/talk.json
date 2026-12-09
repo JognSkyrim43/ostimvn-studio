@@ -1,0 +1,40 @@
+{
+  "recipe-quest-start": {
+    "title": "Lydia's question",
+    "trigger": "quest",
+    "pairing": "MF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": {
+      "positions": ["player", "lydia"],
+      "dominant": ["player"],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "requires": { "follower": "lydia", "hour": [18, 4] },
+    "start": "ask",
+    "beats": {
+      "ask": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "lydia", "text": "May I ask you something, my Thane?" },
+          { "who": "player", "text": "Always." }
+        ],
+        "choices": [
+          { "text": "Listen", "next": "listen", "sets": { "recipe.quest.listened": 1 } },
+          { "text": "Ask her to wait until morning", "next": "later" }
+        ]
+      },
+      "listen": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "say": [ { "who": "lydia", "text": "Do you ever think about stopping? Just for a while?", "emotion": "shy" } ],
+        "end": true
+      },
+      "later": {
+        "say": [ { "who": "lydia", "text": "Morning, then." } ],
+        "end": true
+      }
+    }
+  }
+}

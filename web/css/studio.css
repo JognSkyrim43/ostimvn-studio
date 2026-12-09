@@ -1,0 +1,109 @@
+:root { --bg:#16181d; --panel:#1f2229; --panel2:#262a32; --line:#30343d; --text:#d8dbe0; --dim:#8a909c; --acc:#d9a066; --bad:#e06c6c; --ok:#7fb47f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px system-ui, sans-serif; overflow: hidden; }
+#top { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#top .title { font-weight: 600; margin-right: 8px; white-space: nowrap; }
+#top button, #top label { white-space: nowrap; flex: none; }
+#top .packlbl { flex: 0 1 280px; min-width: 0; }
+#top #packSel { min-width: 0; flex: 1 1 auto; max-width: 230px; }
+#top .tabs { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+#top .tabs button { border: 0; border-radius: 0; background: transparent; }
+#top .tabs button.on { background: var(--acc); color: #1b1d22; }
+#status { color: var(--dim); margin-left: auto; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+button, select, input, textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 9px; font: inherit; }
+button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
+#build, #play, #quest { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; }
+#top label { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+#top label select { color: var(--text); }
+#top .undo { display: inline-flex; flex: none; }
+#top .save { background: var(--acc); color: #1b1d22; border-color: var(--acc); font-weight: 600; padding: 5px 16px; }
+#top .save:disabled { background: transparent; color: var(--ok); border-color: transparent; opacity: 1; font-weight: 500; }
+#top .save:disabled::before { content: "✓ "; }
+/* the Pack menu */
+#top .tmenu { position: relative; flex: none; }
+#top .tmenu summary { list-style: none; cursor: pointer; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); white-space: nowrap; }
+#top .tmenu summary::-webkit-details-marker { display: none; }
+#top .tmenu[open] summary { border-color: var(--dim); }
+#top .tmenu .caret { color: var(--dim); font-size: 11px; margin-left: 2px; }
+.tmenu-list { position: absolute; left: 0; top: calc(100% + 4px); z-index: 40; min-width: 180px; display: flex; flex-direction: column; padding: 4px;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+#top .tmenu-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; background: transparent; border: 0; padding: 7px 10px; white-space: normal; }
+#top .tmenu-list button:hover, #top .tmenu-list button:focus-visible { background: var(--panel); }
+.tmenu-list .sub { color: var(--dim); font-size: 12px; }
+#top .undo[hidden], #top .tmenu-list button[hidden] { display: none; }
+#top a.button { flex: none; white-space: nowrap; color: var(--text); text-decoration: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 5px 9px; }
+#top .undo button:first-child { border-radius: 4px 0 0 4px; }
+#top .undo button + button { border-radius: 0 4px 4px 0; border-left: 0; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+
+/* Export text / Import text window (js/build/textio.js) */
+.md-back { position: fixed; inset: 0; z-index: 50; background: rgba(8, 9, 12, .62); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.md { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+.md-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; }
+.md-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.md-head .x { background: transparent; border-color: transparent; color: var(--dim); font-size: 16px; padding: 0 8px; }
+.md-body { padding: 4px 16px 10px; overflow: auto; min-height: 0; flex: 1; display: flex; }
+.md-col { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.md-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.md-text { width: 100%; height: min(56vh, 620px); min-height: 200px; resize: vertical; font: 12.5px/1.5 Consolas, "Cascadia Mono", monospace; background: var(--bg); tab-size: 2; white-space: pre; }
+.md-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line); }
+.md-foot .grow { flex: 1; }
+.md .dim { color: var(--dim); font-size: 12px; }
+.md button.primary { background: var(--acc); color: #1b1d22; border-color: var(--acc); }
+.md .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.md .seg button { border: 0; border-radius: 0; background: transparent; color: var(--dim); }
+.md .seg button + button { border-left: 1px solid var(--line); }
+.md .seg button.on { background: var(--panel2); color: var(--text); box-shadow: inset 0 -2px var(--acc); }
+.md-prompt summary { cursor: pointer; color: var(--dim); }
+.md-prompt .quote { margin: 8px 0; padding: 8px 12px; background: var(--bg); border-radius: 5px; line-height: 1.45; }
+.md-report { max-height: 26vh; overflow: auto; font-size: 12.5px; }
+.md-report:empty { display: none; }
+.md-report p { margin: 0 0 6px; font-weight: 600; }
+.md-report ul { list-style: none; margin: 0; padding: 0; }
+.md-report li { padding: 2px 0; display: flex; gap: 8px; }
+.md-report .lv { width: 60px; flex: none; font-weight: 600; }
+.md .bad { color: var(--bad); } .md .wn { color: var(--acc); } .md .okc { color: var(--ok); }
+.md-report li.dim { font-size: 12.5px; }
+.md-report li.go { cursor: pointer; } .md-report li.go:hover { text-decoration: underline; }
+.md-diff { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.md-diff li { align-items: baseline; }
+.md-diff .add { color: var(--ok); } .md-diff .del { color: var(--bad); }
+.md-diff code, .md-mod code { font: 12px Consolas, "Cascadia Mono", monospace; }
+.md-name { width: min(420px, 100%); }
+.md-path { user-select: all; overflow-wrap: anywhere; }
+.md-steps { margin: 4px 0 0; padding-left: 20px; line-height: 1.5; }
+.md .md-col > p { margin: 0; }
+
+/* small in-page windows (js/build/util.js dialog) and the yes / no popover */
+.md.md-small { width: min(520px, 100%); }
+.md-field { display: flex; flex-direction: column; gap: 4px; }
+.md-field > span { color: var(--dim); font-size: 12px; }
+.md-field input { width: 100%; }
+.ask { position: fixed; z-index: 60; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
+.ask p { margin: 0 0 6px; line-height: 1.4; }
+.ask .dim { color: var(--dim); font-size: 12.5px; }
+.ask-row { display: flex; gap: 8px; margin-top: 10px; }
+button.primary { background: var(--acc); color: #1b1d22; border-color: var(--acc); }
+button.danger-solid { background: var(--bad); color: #1b1d22; border-color: var(--bad); font-weight: 600; }
+input.invalid { border-color: var(--bad) !important; }
+.ferr { display: block; color: var(--bad); font-size: 12px; margin-top: 2px; }
+
+/* narrow windows and phones: the top bar wraps into rows (Home, the mod and Save; the steps; the rest), the panes
+   take the height under it, and each mode stacks its side column above its main column */
+@media (max-width: 900px) {
+  body { display: flex; flex-direction: column; }
+  #top { height: auto; flex: none; flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; }
+  body > #build, body > #play, body > #quest, body > #home { position: relative; top: auto; left: auto; right: auto; bottom: auto; flex: 1 1 auto; min-height: 0; }
+  #top .homebtn { order: 1; }
+  #top .modmenu { order: 2; flex: 1 1 0; min-width: 0; }
+  #top .modmenu summary { max-width: none; }
+  #top .save { order: 3; }
+  #top .steps { order: 4; flex: 1 1 100%; justify-content: center; }
+  #top > label, #top .undo, #top #aiBtn, #top #guideBtn { order: 5; }
+  #status { order: 6; flex: 1 1 100%; text-align: left; font-size: 12px; }
+  #status:empty { display: none; }
+}
+@media (max-width: 420px) {
+  #top .steps button { padding: 5px 8px; gap: 5px; font-size: 13.5px; }
+  #top .homebtn .ico + * { display: none; }
+}

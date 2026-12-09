@@ -1,0 +1,21 @@
+{
+  "name": "Lydia and Aela: campfire",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Made in the Studio: a talk with Lydia in the evening starts a three-person story; Aela must be within 2000 units.",
+  "category": "Examples",
+  "summary": "Three actors by the fire: a quest start on Lydia, and Aela must be near.",
+  "order": 1,
+  "requires": [
+    {
+      "name": "Open Animations 3P Plus",
+      "link": null,
+      "detect": {
+        "scene": "OA3PP_"
+      },
+      "optional": true,
+      "for": "the second beat's scene; without it the base scene OStim3PStandingMFF plays (its fallback)"
+    }
+  ],
+  "api": 2
+}

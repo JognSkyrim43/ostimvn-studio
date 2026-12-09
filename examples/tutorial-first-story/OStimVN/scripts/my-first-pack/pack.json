@@ -1,0 +1,20 @@
+{
+  "name": "My first pack",
+  "author": "You",
+  "version": "1.0.0",
+  "description": "The story from docs/writing-stories.md, as it is at the end of the tutorial.",
+  "category": "Tutorials",
+  "summary": "The story you build in the writing tutorial, finished.",
+  "order": 1,
+  "requires": [
+    {
+      "name": "Open Animations RE",
+      "link": "https://www.nexusmods.com/skyrimspecialedition/mods/98732",
+      "detect": {
+        "scene": "OARE_"
+      },
+      "for": "the hand-holding beat; it falls back to a base OStim scene",
+      "optional": true
+    }
+  ]
+}

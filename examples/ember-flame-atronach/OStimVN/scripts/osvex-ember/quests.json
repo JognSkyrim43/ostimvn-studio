@@ -1,0 +1,52 @@
+{
+  "plugin": "OSVEx_Ember.esp",
+  "npcs": {
+    "ember": { "id": "Skyrim.esm|0204C0", "name": "Ember", "female": false, "type": "atronachflame" },
+    "atronach": {
+      "name": "Any flame atronach",
+      "match": { "races": ["Skyrim.esm|0131F5"], "keywords": [], "except": ["ember"], "followers": false },
+      "type": "atronachflame"
+    }
+  },
+  "quests": {
+    "warm-hands": {
+      "title": "Warm Hands",
+      "type": "side",
+      "startsWithGame": true,
+      "stages": [
+        {
+          "stage": 10,
+          "journal": "The flame atronach I summon seems to know me now. I've started calling it Ember.",
+          "objectives": [{ "text": "Warm your hands at Ember", "index": 10 }]
+        },
+        { "stage": 20, "journal": "Ember and I understand each other.", "complete": true, "objectives": [] }
+      ],
+      "starts": [
+        {
+          "id": "warm-ember",
+          "npc": "ember",
+          "spell": "Warm your hands",
+          "stories": ["ember-warm", "ember-sparks"],
+          "pick": "menu",
+          "refuse": "Ember flares and drifts out of reach.",
+          "when": { "stage": ">=10" },
+          "onEnd": { "stage": 20, "flags": { "ember.warmed": "+1" } },
+          "fids": { "effect": "000802", "spell": "000803" }
+        },
+        {
+          "id": "greet-atronach",
+          "npc": "atronach",
+          "spell": "Greet an atronach",
+          "stories": ["fire-meet", "fire-alone"],
+          "refuse": "The atronach crackles and turns away.",
+          "when": {},
+          "onEnd": { "flags": { "ember.others": "+1" } },
+          "fids": { "effect": "000804", "spell": "000805" }
+        }
+      ],
+      "fids": { "quest": "000800", "view": "000801" },
+      "aliases": {}
+    }
+  },
+  "nextFormId": "000806"
+}

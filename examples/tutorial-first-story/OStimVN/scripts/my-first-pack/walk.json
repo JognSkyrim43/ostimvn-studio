@@ -1,0 +1,100 @@
+{
+  "my-first-walk": {
+    "title": "A walk with Lydia",
+    "trigger": ["manual", "quest"],
+    "pairing": "MF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": {
+      "positions": ["player", "lydia"],
+      "dominant": ["player"],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "requires": { "follower": "lydia" },
+    "start": "meet",
+    "beats": {
+      "meet": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "narrator", "text": "The road is quiet. {lydia} stops beside you." },
+          { "who": "lydia", "text": "You wanted a word, {player}?" },
+          { "who": "player", "text": "Walk with me a while." }
+        ],
+        "next": "walk"
+      },
+      "walk": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingHandHoldingLowMF",
+        "say": [
+          { "who": "lydia", "text": "This is not the usual way to the market.", "emotion": "happy" },
+          { "who": "player", "text": "No. It is the long way." }
+        ],
+        "prompt": "What do you do?",
+        "choices": [
+          { "text": "Hug {lydia}", "next": "hug", "sets": { "myfirst.hugs": "+1" } },
+          { "text": "Walk on", "next": "bye" }
+        ]
+      },
+      "hug": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "lydia", "text": "Oh. Well. I won't complain." }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "lydia", "text": "We should get back. It is getting dark.", "emotion": "default" }
+        ],
+        "end": true
+      }
+    },
+    "sets": { "myfirst.done": 1 }
+  },
+  "my-first-walk-ff": {
+    "versionOf": "my-first-walk",
+    "pairing": "FF",
+    "start": "meet",
+    "beats": {
+      "meet": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          { "who": "narrator", "text": "The road is quiet. {lydia} stops beside you." },
+          { "who": "lydia", "text": "You wanted a word, {player}?" },
+          { "who": "player", "text": "Walk with me a while." }
+        ],
+        "next": "walk"
+      },
+      "walk": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          { "who": "lydia", "text": "This is not the usual way to the market.", "emotion": "happy" },
+          { "who": "player", "text": "No. It is the long way." }
+        ],
+        "prompt": "What do you do?",
+        "choices": [
+          { "text": "Sit down with {lydia}", "next": "sit", "sets": { "myfirst.hugs": "+1" } },
+          { "text": "Walk on", "next": "bye" }
+        ]
+      },
+      "sit": {
+        "scene": "OStim2PSittingFF",
+        "say": [
+          { "who": "lydia", "text": "A rest. I won't complain." }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          { "who": "lydia", "text": "We should get back. It is getting dark.", "emotion": "default" }
+        ],
+        "end": true
+      }
+    }
+  }
+}

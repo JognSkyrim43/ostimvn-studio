@@ -1,0 +1,68 @@
+{
+  "plugin": "OSVEx_Lydia.esp",
+  "npcs": {
+    "lydia": { "id": "Skyrim.esm|0A2C8E", "name": "Lydia", "ref": "Skyrim.esm|0A2C94", "female": true, "unique": true }
+  },
+  "quests": {
+    "trust": {
+      "title": "Lydia's Trust",
+      "type": "side",
+      "startsWithGame": true,
+      "stages": [
+        {
+          "stage": 10,
+          "journal": "Lydia has been quiet on the road. Maybe she wants to talk.",
+          "objectives": [{ "text": "Talk to Lydia while she follows you", "target": "lydia", "index": 10 }]
+        },
+        {
+          "stage": 20,
+          "journal": "Lydia asked me to find her when the sun is down.",
+          "objectives": [{ "text": "Find Lydia in the evening", "target": "lydia", "index": 20 }]
+        },
+        {
+          "stage": 30,
+          "journal": "Lydia is tired of sleeping on the ground.",
+          "objectives": [{ "text": "Rest with Lydia where there is a bed", "target": "lydia", "index": 30 }]
+        },
+        { "stage": 40, "journal": "Lydia told me she trusts me.", "complete": true, "objectives": [] }
+      ],
+      "starts": [
+        {
+          "id": "word",
+          "npc": "lydia",
+          "say": "You seem quiet today.",
+          "reply": "Do I? Walk with me a moment.",
+          "story": "lydia-word",
+          "refuse": "Not here. Later.",
+          "when": { "stage": 10, "follower": true },
+          "onEnd": { "stage": 20, "flags": { "lydia.talks": "+1" } },
+          "fids": { "topic": "000802", "info": "000803", "branch": "000804" }
+        },
+        {
+          "id": "evening",
+          "npc": "lydia",
+          "say": "The sun is down. You wanted to talk?",
+          "reply": "I did. Come, away from the road.",
+          "story": "lydia-evening",
+          "when": { "stage": 20, "hour": [18, 4], "flags": { "lydia.talks": ">=1" } },
+          "onEnd": { "stage": 30 },
+          "fids": { "topic": "000805", "info": "000806", "branch": "000807", "gate": "000808" }
+        },
+        {
+          "id": "rest",
+          "npc": "lydia",
+          "say": "Let's rest a while.",
+          "reply": "Gladly.",
+          "story": "lydia-rest",
+          "refuse": "Not on the floor, my Thane. Let's find somewhere to sit properly.",
+          "when": { "stage": 30, "follower": true },
+          "onEnd": { "stage": 40, "complete": true },
+          "fids": { "topic": "000809", "info": "00080A", "branch": "00080B" }
+        }
+      ],
+      "fids": { "quest": "000800", "view": "000801" },
+      "aliases": { "lydia": 0 }
+    }
+  },
+  "nextFormId": "00080C"
+}

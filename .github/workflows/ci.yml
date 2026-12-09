@@ -1,0 +1,64 @@
+# Checks on every push and pull request to main: the test suites (with the SFW check), the privacy check, and the
+# Rust tests of the app (app/src-tauri) and the animation tool (tools/osv-anim).
+# Generated files are not in git: each job checks out ostimvn-core at the commit in core.ref, and tools/prepare.js
+# (run by the test runner and by the app's build.rs) builds vendor/ostimvn-core, web/js/spec.js, the MCP manifest and
+# the example plugins from source.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OSV_CORE_REPO: out/ostimvn-core
+jobs:
+  checks:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0          # privacy-check reads every commit
+      - name: core.ref
+        id: core
+        shell: bash
+        run: echo "ref=$(tr -d '[:space:]' < core.ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4.2.2
+        with:
+          repository: JognSkyrim43/ostimvn-core
+          ref: ${{ steps.core.outputs.ref }}
+          path: out/ostimvn-core
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: 22
+      - name: Test suites and SFW check
+        run: node tools/run-tests.js --skip privacy
+      - name: Privacy check (generic patterns; .privacy.local is never committed)
+        run: node tools/privacy-check.js
+
+  cargo:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: core.ref
+        id: core
+        shell: bash
+        run: echo "ref=$(tr -d '[:space:]' < core.ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4.2.2
+        with:
+          repository: JognSkyrim43/ostimvn-core
+          ref: ${{ steps.core.outputs.ref }}
+          path: out/ostimvn-core
+      - uses: actions/setup-node@v4.1.0
+        with:
+          node-version: 22
+      - name: Rust stable
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: App tests
+        working-directory: app/src-tauri
+        run: cargo test --locked
+      - name: osv-anim tests
+        working-directory: tools/osv-anim
+        run: cargo test --locked

@@ -1,0 +1,23 @@
+{
+  "id": "osvex-ember",
+  "name": "Ember: a flame atronach",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Made in the Studio, no Papyrus: two Cast a spell starts (Warm your hands on Ember, Greet an atronach on any flame atronach), a menu start, flags, a version per player sex and a solo fallback. Requires OCreatures.",
+  "category": "Showcase",
+  "summary": "Cast Warm your hands at Ember, your summoned flame atronach, and pick a story from a menu; Greet an atronach works on any flame atronach. Requires OCreatures.",
+  "order": 3,
+  "requires": [
+    {
+      "name": "OCreatures",
+      "link": "https://www.loverslab.com/files/file/49059-ocreatures/",
+      "detect": {
+        "plugin": "OCreatures.esp",
+        "type": "atronachflame",
+        "scene": "OCr"
+      },
+      "for": "the flame atronach actor type and the scene OCrAtronachFlameIdleMX: without it only the solo stories play"
+    }
+  ],
+  "api": 2
+}

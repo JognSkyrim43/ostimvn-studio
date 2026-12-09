@@ -1,0 +1,11 @@
+{
+  "_comment": "Hand-made test fixture for tools/studio-mcp/test.js: two entries in the shape of core's generated scene asset index (tools/check-scene-assets.py --generate), for the scenes of core's spec/fixtures/scene-assets-story.json.",
+  "scenes": {
+    "leitolesbiandildo2-1": {"props": [{"object": "AOPropA", "plugin": "SLAL_AnimationsByLeito.esp"}]},
+    "billyylesmdil3-1": {"props": [
+      {"object": "AOPropB", "plugin": "SLALAnimObjBillyy.esp", "providers": ["OCreatures - Billyy (fork)"]},
+      {"object": "AOPropC", "plugin": "SLALAnimObjBillyy.esp", "providers": ["OCreatures - Billyy (fork)"]},
+      {"object": "AOPropD", "plugin": "SLALAnimObjBillyy.esp", "providers": ["OCreatures - Billyy (fork)"]}
+    ]}
+  }
+}

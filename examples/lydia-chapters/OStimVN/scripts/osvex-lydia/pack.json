@@ -1,0 +1,12 @@
+{
+  "id": "osvex-lydia",
+  "name": "Lydia: chapters",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Made in the Studio: Lydia's Trust, three talks gated on the stage, follower, hour and a flag; the last chapter needs a bed nearby. Two more stories need no plugin: the Play button offers them in any scene with Lydia.",
+  "category": "Showcase",
+  "summary": "A quest in three chapters with Lydia, time passing in between, a chapter that needs a bed, and Play-button stories with no plugin.",
+  "order": 1,
+  "requires": [],
+  "api": 2
+}

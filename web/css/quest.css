@@ -1,0 +1,234 @@
+/* Quest mode (js/quest/quest.js) and Play mode's quest panel (js/play/quest-preview.js). Tokens from studio.css. */
+#quest.qm { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100%; min-height: 0; }
+#quest.qm[hidden] { display: none; }
+.qm > * { min-height: 0; min-width: 0; }
+.qm .dim { color: var(--dim); }
+.qm .pad { padding: 6px 12px; margin: 0; }
+.qm .bad { color: var(--bad); } .qm .wn { color: var(--acc); } .qm .okc { color: var(--ok); }
+.qm .grow { flex: 1; }
+.qm button { padding: 3px 9px; }
+.qm button.add { background: transparent; border: 1px dashed var(--line); color: var(--dim); align-self: flex-start; }
+.qm button.add:hover { color: var(--text); border-color: var(--dim); }
+.qm button.x { background: transparent; border-color: transparent; color: var(--dim); padding: 2px 6px; }
+.qm button.x:hover:not(:disabled) { color: var(--text); border-color: var(--line); }
+.qm button.danger { color: var(--bad); }
+.qm input, .qm textarea, .qm select { padding: 3px 6px; min-width: 0; }
+.qm textarea { width: 100%; resize: vertical; font: 13.5px/1.45 system-ui, sans-serif; }
+.qm .num { width: 80px; }
+.qm h2 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 0; }
+.qm h3 { font-size: 13px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; }
+.qm h4 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 0 0 4px; }
+.qm-help { color: var(--dim); font-size: 12px; }
+
+/* left column */
+.qm-side { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: auto; padding-bottom: 16px; }
+.qm-sidehead { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 6px 12px; }
+.qm-list { display: flex; flex-direction: column; }
+.qm-it { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 0; padding: 6px 12px; }
+.qm-it:hover, .qm-it.on { background: var(--panel2); }
+.qm-it.on .ti { color: var(--acc); }
+.qm-it .ti, .qm-person .ti { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.qm-it .id { grid-column: 1 / -1; color: var(--dim); font-size: 11.5px; }
+.qm .cnt { font-size: 11px; min-width: 18px; padding: 0 5px; border-radius: 9px; text-align: center; align-self: center; line-height: 16px; }
+.qm .cnt.e { background: color-mix(in srgb, var(--bad) 25%, transparent); color: var(--bad); }
+.qm .cnt.w { background: color-mix(in srgb, var(--acc) 20%, transparent); color: var(--acc); }
+.qm-person { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 12px; }
+.qm-person .ti { flex: 1; min-width: 0; font-weight: 500; }
+.qm-checks { display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
+.qm-chk { text-align: left; background: transparent; border: 0; padding: 4px 6px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.qm-chk:hover { background: var(--panel2); }
+.qm-chk.bad b { color: var(--bad); } .qm-chk.wn b { color: var(--acc); }
+.qm-chk.bad, .qm-chk.wn { color: var(--text); }
+
+/* main column */
+.qm-main { overflow: auto; padding: 12px 18px 40px; display: flex; flex-direction: column; gap: 14px; }
+.qm-pluginrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qm-plugin { width: 260px; }
+.qm-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.qm-card.flash { border-color: var(--acc); }
+.qm-start.sel { border-color: color-mix(in srgb, var(--acc) 50%, var(--line)); }
+.qm-cardhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qm-starts { display: flex; flex-direction: column; gap: 10px; }
+.qm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qm-row.end { justify-content: space-between; }
+.qm-row > .qm-field { flex: 1 1 220px; }
+.qm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.qm-field > input, .qm-field > select { width: 100%; }
+.qm-lbl { color: var(--dim); font-size: 12px; }
+.qm-check { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.qm-stage { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.qm-num { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.qm-tag { font-size: 11px; color: var(--acc); border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line)); border-radius: 9px; padding: 0 7px; }
+.qm-objs { display: flex; flex-direction: column; gap: 4px; }
+.qm-obj { display: flex; align-items: center; gap: 6px; }
+.qm-obj > input { flex: 1; }
+.qm-words { margin: 0; color: var(--dim); font-size: 12.5px; }
+.qm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 14px; }
+.qm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 18px; border-top: 1px solid var(--line); padding-top: 10px; }
+.qm-col { display: flex; flex-direction: column; gap: 8px; }
+.qm-id { width: 120px; font-size: 12px; color: var(--dim); }
+.qm-flags { display: flex; flex-direction: column; gap: 4px; }
+.qm-flags .qm-row > input:first-child { flex: 1; min-width: 120px; }
+.qm-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; align-self: flex-start; }
+.qm-seg button { border: 0; border-radius: 0; background: transparent; color: var(--dim); }
+.qm-seg button + button { border-left: 1px solid var(--line); }
+.qm-seg button.on { background: var(--panel2); color: var(--text); box-shadow: inset 0 -2px var(--acc); }
+.qm-seg button:disabled { opacity: .45; cursor: not-allowed; }
+/* a start's head: Talk to | Interact, then the actor */
+.qm-how { vertical-align: middle; font-weight: 400; }
+.qm-why { margin: -2px 0 0; }
+/* an actor's kind (Human or a creature type) in the side list */
+.qm-person .qm-kind { max-width: 118px; font-size: 12px; padding: 2px 4px; }
+.qm-empty { grid-column: 1 / -1; max-width: 640px; margin: 48px auto; padding: 0 20px; line-height: 1.5; }
+.qm-empty h2 { font-size: 16px; color: var(--text); }
+.qm .invalid { border-color: var(--bad) !important; }
+
+/* the flow: a strip of the stages, then a block per stage, its starts as rows (start -> story -> then) */
+.qm-flowcard { gap: 8px; }
+.qm-fstrip { position: sticky; top: -12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 -14px; padding: 6px 14px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+.qm-flbl { color: var(--dim); font-size: 11.5px; margin-right: 4px; }
+.qm-fpill { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 8px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
+.qm-fpill b { color: var(--text); font-weight: 600; }
+.qm-fpill span { color: var(--dim); font-size: 11px; }
+.qm-fpill:hover { border-color: var(--dim); }
+.qm-fpill.done { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.qm-fpill.done b { color: var(--ok); }
+.qm-fpill.wn { border-style: dashed; border-color: var(--acc); }
+.qm-fpill.bad { border-color: var(--bad); } .qm-fpill.bad b { color: var(--bad); }
+.qm .qm-fall { font-size: 12px; }
+.qm-flowbox { display: flex; flex-direction: column; gap: 10px; container-type: inline-size; }
+.qm-fblock { border-left: 3px solid var(--line); padding: 0 0 2px 10px; border-radius: 2px; scroll-margin-top: 48px; transition: background-color .6s, border-color .6s; }
+.qm-fblock.done { border-left-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.qm-fblock.bad { border-left-color: var(--bad); }
+.qm-fblock.flash { border-left-color: var(--acc); background: color-mix(in srgb, var(--acc) 9%, transparent); transition: none; }
+.qm-fblock.shut .qm-fbody { display: none; }
+/* the stage head: a button that hides or shows the block */
+.qm .qm-fhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 4px;
+  padding: 4px 6px 4px 0; color: var(--text); }
+.qm .qm-fhead:hover { background: var(--panel2); }
+.qm-fname { font-weight: 600; font-size: 13px; white-space: nowrap; }
+.qm-fname::before { content: ""; display: inline-block; width: 0; height: 0; margin: 0 7px 1px 2px; border: 4px solid transparent; border-top: 5px solid var(--dim); border-bottom: 0; vertical-align: middle; transition: transform .15s; }
+.qm-fhead[aria-expanded="false"] .qm-fname::before { transform: rotate(-90deg); }
+.qm-fblock.done .qm-fname { color: var(--ok); } .qm-fblock.bad .qm-fname { color: var(--bad); }
+.qm-tag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.qm-tag.wn { border-style: dashed; }
+.qm-fcount { color: var(--dim); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+.qm-fj { flex-basis: 100%; color: var(--dim); font-size: 12px; line-height: 1.4; padding-left: 17px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.qm-fhead[aria-expanded="false"] .qm-fj { -webkit-line-clamp: 1; }
+.qm-fbody { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+/* the starts that first showed at an earlier stage, as chips */
+.qm-fopenrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+div.qm-fopenrow > .qm-fopen { display: contents; }
+details.qm-fopenrow { display: block; }
+details.qm-fopenrow > summary { cursor: pointer; width: fit-content; }
+details.qm-fopenrow > summary:hover { color: var(--text); }
+details.qm-fopenrow[open] > .qm-fopen { margin-top: 4px; }
+.qm-fopen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.qm .qm-fchip { font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: transparent; border: 1px dashed color-mix(in srgb, var(--acc) 45%, var(--line)); color: var(--text); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qm .qm-fchip:hover { border-style: solid; border-color: var(--acc); }
+/* a start's row */
+.qm-frow { display: grid; grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: stretch; }
+.qm-farrow { color: var(--dim); align-self: center; font-size: 12px; }
+.qm-fcol { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.qm-fcell { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.qm-fcol > .qm-fcell { flex: 1; }
+.qm-fcell .a { color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.qm-fcell.then .a { font-weight: 500; -webkit-line-clamp: unset; }
+.qm-fcell .b { color: var(--dim); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.qm-fcell.story .b, .qm-fcell.story.bad .b { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; }
+.qm-fcell.start { cursor: pointer; border-color: color-mix(in srgb, var(--acc) 50%, var(--line)); }
+.qm-fcell.start:hover, .qm-fcell.start:focus-visible { border-color: var(--acc); }
+.qm-fcell.done { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.qm-fcell.bad { border-color: var(--bad); } .qm-fcell.bad .b { color: var(--bad); }
+.qm-fcell.none, .qm-fcell.then { border-style: dashed; background: transparent; }
+.qm-fcell.none .a { color: var(--dim); font-weight: 500; }
+.qm-fcell.then:not(.none) { border-style: solid; background: var(--panel2); }
+.qm-fif { color: var(--dim); font-weight: 400; }
+/* a stage in a row's "then": goes to that stage's block */
+.qm .qm-fgo { font: inherit; font-weight: 600; padding: 0 6px; border-radius: 9px; background: transparent; color: var(--acc); border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--line)); }
+.qm .qm-fgo:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.qm .qm-fgo.done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.qm-falso { color: var(--dim); font-size: 11px; margin-top: auto; padding-top: 3px; }
+.qm-fnone { color: var(--dim); font-size: 12px; margin: 0; }
+/* a narrow flow: the start over the story and the then; then all stacked */
+@container (max-width: 720px) {
+  .qm-frow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; padding: 0 0 8px 0; border-bottom: 1px solid var(--line); }
+  .qm-frow:last-child { border-bottom: 0; padding-bottom: 0; }
+  .qm-frow > .qm-fcol { grid-column: 1 / -1; }
+  .qm-frow > .qm-fcell { margin-left: 12px; }
+  .qm-frow > .qm-fcell + .qm-farrow + .qm-fcell { margin-left: 0; }
+  .qm-farrow { display: none; }
+}
+@container (max-width: 440px) {
+  .qm-frow { grid-template-columns: minmax(0, 1fr); }
+  .qm-frow > .qm-fcell + .qm-farrow + .qm-fcell { margin-left: 12px; }
+}
+
+/* the actor search */
+
+.qm-found { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; }
+.qm-pick { text-align: left; background: transparent; border: 1px solid transparent; }
+.qm-pick:hover, .qm-pick:focus-visible { background: var(--panel2); border-color: var(--line); }
+
+/* Play mode: the quest panel */
+.pl-quest { position: absolute; top: 0; left: 0; bottom: 0; width: min(420px, 92%); background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; z-index: 6; }
+.pl-quest[hidden] { display: none; }
+.pl-quest-body { flex: 1; overflow: auto; padding: 8px 12px 16px; line-height: 1.45; }
+.pl-quest-body h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--dim); }
+.pl-quest-body p { margin: 0 0 6px; }
+.pl-quest .dim { color: var(--dim); }
+.pl-quest .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 0; }
+.pl-quest .num { width: 4.5em; padding: 3px 6px; }
+.pl-qline { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; }
+.pl-qline.on { border-color: color-mix(in srgb, var(--acc) 50%, var(--line)); }
+.pl-qline.off { opacity: .75; }
+.pl-qline .say { font-style: italic; }
+.pl-qline .why { color: var(--dim); font-size: 12px; }
+.pl-qline button { margin-top: 4px; }
+.pl-qline button.primary, .pl-quest button.primary { background: var(--acc); color: #1b1d22; border-color: var(--acc); }
+.pl-qj { border-left: 2px solid var(--line); padding-left: 8px; margin-bottom: 8px; }
+.pl-qj .t { font-weight: 600; }
+.pl-qj .t.done { color: var(--ok); }
+.pl-qj .e { margin: 2px 0; }
+.pl-qj .o { font-size: 12.5px; }
+.pl-qj .o.done { color: var(--dim); text-decoration: line-through; }
+.pl-qlog { font: 12px ui-monospace, Consolas, monospace; }
+.pl-qlog div { margin: 1px 0; overflow-wrap: anywhere; }
+.pl-qwait { border: 1px dashed var(--acc); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; }
+.qm-req { color: var(--bad); margin: 0 0 0 4px; }
+.qm-link { cursor: pointer; text-decoration: underline dotted; }
+.qm-transform { display: flex; flex-direction: column; gap: 4px; }
+.qm-more summary { cursor: pointer; color: var(--dim); font-size: 12px; }
+
+/* narrow windows and phones: the quest list and actors above the editor (scrolling on their own) */
+@media (max-width: 760px) {
+  #quest.qm { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .qm-side { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* Extend a mod (js/quest/extend.js) */
+.qm-ext { display: flex; flex-direction: column; gap: 4px; padding: 0 0 4px; }
+.qm-ext button.add { margin: 0 12px; }
+.qm-extbody { min-height: 50vh; }
+.qm-extlist { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; overflow: auto; }
+.qm-extrow { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.qm-extrow-head { overflow-wrap: anywhere; }
+.qm-extstage { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; width: 100%; }
+.qm-extj { font-size: 12px; color: var(--dim); }
+.qm-extact { font-size: 12px; }
+.qm-exttheirs { margin: 0 0 4px 0; padding: 4px 8px; border-left: 3px solid var(--acc); font-size: 12px; }
+.qm-exttheirs .qm-extact { margin-left: 8px; }
+.qm-formname { margin: -2px 0 2px; }
+
+/* Where (when.where): the places as chips, then the situation in rows of two */
+.qm-where { gap: 6px; }
+.qm-where .qm-row > select { flex: 1 1 160px; min-width: 0; }
+.qm-chips:empty { display: none; }
+.qm-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12.5px; }
+.qm-chip .x { padding: 0 5px; min-height: 0; line-height: 1.2; }

@@ -1,0 +1,18 @@
+/* The tutorial's card, its pill and the Connect screen's extras (js/guide/). The card's base look is in home.css. */
+.tour-head { align-items: center; }
+.tour-head .tour-path { margin-left: auto; }
+.tour-min { background: transparent; border-color: transparent; color: var(--dim); padding: 0 6px; line-height: 18px; font-size: 16px; }
+.tour-min:hover { color: var(--text); border-color: var(--line); }
+.tour-note-back { color: var(--acc); font-size: 13px; }
+.tour-pill { position: fixed; z-index: 46; max-width: min(360px, calc(100vw - 16px)); padding: 6px 12px; border: 1px solid var(--acc); border-radius: 999px;
+  background: var(--panel2); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tour-pill:hover { border-color: var(--text); }
+.tour-pill[hidden] { display: none; }
+.tour-pill .tour-open { color: var(--dim); }
+.tour-noai { margin-top: 4px; }
+.tour-noai .link, .cn-get a { color: var(--acc); }
+.tour-noai .link { background: none; border: none; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; }
+.cn-note { padding: 8px 10px; border-left: 3px solid var(--acc); background: rgba(217, 160, 102, .08); border-radius: 4px; }
+.cn-get { margin: 0; }
+/* a long card (Connect your AI app) scrolls; its buttons stay in view */
+.tour-card .tour-foot { position: sticky; bottom: -12px; margin: 2px -16px -12px; padding: 8px 16px 12px; background: var(--panel2); border-top: 1px solid var(--line); }

@@ -1,0 +1,12 @@
+{
+  "id": "osvex-inn",
+  "name": "Lydia: a night at the inn",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Made in the Studio: stories that start on their own. Arrive at an inn with Lydia, and later wake up there; a line that shows only at an inn, indoors, when the player isn't sneaking.",
+  "category": "Examples",
+  "summary": "Stories with no click: arriving at an inn, waking up, and lines that check the place.",
+  "order": 2,
+  "requires": [],
+  "api": 2
+}

@@ -1,0 +1,268 @@
+{
+  "jenassa-showcase-business": {
+    "title": {
+      "en": "Jenassa: Strictly Business",
+      "ru": "Дженасса: Только дело",
+      "uk": "Дженасса: Лише справа",
+      "de": "Jenassa: Rein geschäftlich",
+      "fr": "Jenassa : Strictement professionnel",
+      "es": "Jenassa: Solo negocios",
+      "it": "Jenassa: Solo affari",
+      "pl": "Jenassa: Wyłącznie interesy",
+      "pt": "Jenassa: Só Negócios",
+      "cs": "Jenassa: Čistě obchod",
+      "tr": "Jenassa: Sadece İş",
+      "ja": "ジェナッサ:ビジネスライクに",
+      "zh": "杰纳萨:公事公办",
+      "ko": "제나사: 철저히 사무적으로"
+    },
+    "trigger": [
+      "manual",
+      "quest"
+    ],
+    "priority": 5,
+    "pairing": "FF",
+    "cast": {
+      "jenassa": {
+        "id": "Skyrim.esm|0B9982"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "jenassa"
+      ],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "requires": {
+      "follower": "jenassa",
+      "flags": {
+        "jenassa.ch1": 1,
+        "jenassa.trust": "<=1"
+      }
+    },
+    "start": "road",
+    "beats": {
+      "road": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Days on the road. Jenassa keeps her distance and her blade clean.",
+              "ru": "Дни в дороге. Дженасса держит дистанцию, а клинок в чистоте.",
+              "uk": "Дні в дорозі. Дженасса тримає дистанцію, а клинок у чистоті.",
+              "de": "Tage auf der Straße. Jenassa hält Abstand und ihre Klinge sauber.",
+              "fr": "Des jours sur la route. Jenassa garde ses distances et sa lame propre.",
+              "es": "Días de camino. Jenassa mantiene la distancia y su espada limpia.",
+              "it": "Giorni sulla strada. Jenassa mantiene le distanze e la lama pulita.",
+              "pl": "Dni w drodze. Jenassa trzyma dystans, a ostrze w czystości.",
+              "pt": "Dias na estrada. Jenassa mantém a distância e a lâmina limpa.",
+              "cs": "Dny na cestě. Jenassa drží odstup a čepel čistou.",
+              "tr": "Günlerdir yoldasınız. Jenassa mesafesini korur, kılıcını temiz tutar.",
+              "ja": "何日も旅が続く。ジェナッサは距離を保ち、剣は磨いたままだ。",
+              "zh": "赶了好几天路。杰纳萨保持着距离,剑也擦得雪亮。",
+              "ko": "며칠째 길 위다. 제나사는 거리를 두고, 검은 깨끗하게 유지한다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "You pay, I fight. Simple. I like simple.",
+              "ru": "Ты платишь, я сражаюсь. Просто. Мне нравится просто.",
+              "uk": "Ти платиш, я б'юся. Просто. Мені подобається просто.",
+              "de": "Du zahlst, ich kämpfe. Einfach. Ich mag es einfach.",
+              "fr": "Tu paies, je me bats. Simple. J'aime ce qui est simple.",
+              "es": "Tú pagas, yo lucho. Sencillo. Me gusta lo sencillo.",
+              "it": "Tu paghi, io combatto. Semplice. Mi piace la semplicità.",
+              "pl": "Ty płacisz, ja walczę. Prosto. Lubię prosto.",
+              "pt": "Você paga, eu luto. Simples. Eu gosto de simples.",
+              "cs": "Ty platíš, já bojuju. Jednoduché. Mám ráda jednoduché.",
+              "tr": "Sen ödersin, ben dövüşürüm. Basit. Basiti severim.",
+              "ja": "あんたが払う、あたしが戦う。単純だ。単純なのが好きでね。",
+              "zh": "你付钱,我动手。简单。我喜欢简单。",
+              "ko": "네가 내고 내가 싸운다. 단순하지. 난 단순한 게 좋아."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "And if I wanted more than simple?",
+              "ru": "А если я захочу большего, чем просто?",
+              "uk": "А якщо я захочу більшого, ніж просто?",
+              "de": "Und wenn ich mehr als einfach wollte?",
+              "fr": "Et si je voulais plus que simple ?",
+              "es": "¿Y si yo quisiera algo más que sencillo?",
+              "it": "E se volessi qualcosa di più che semplice?",
+              "pl": "A jeśli chciałbym czegoś więcej niż prosto?",
+              "pt": "E se eu quisesse mais que o simples?",
+              "cs": "A kdybych chtěl víc než jednoduché?",
+              "tr": "Ya basitten fazlasını istersem?",
+              "ja": "単純じゃないほうを望んだら?",
+              "zh": "要是我想要的不止这么简单呢?",
+              "ko": "단순한 것 이상을 원하면?"
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Then you'd have to earn it, Dragonborn. Coin buys my sword. Not the rest.",
+              "ru": "Тогда тебе придётся это заслужить, Довакин. Монеты покупают мой меч. Но не всё остальное.",
+              "uk": "Тоді тобі доведеться це заслужити, Довакіне. Монети купують мій меч. Але не все решта.",
+              "de": "Dann müsstest du es dir verdienen, Drachenblut. Münzen kaufen mein Schwert. Den Rest nicht.",
+              "fr": "Alors il faudrait le mériter, Enfant de dragon. Les pièces achètent mon épée. Pas le reste.",
+              "es": "Entonces tendrías que ganártelo, Sangre de dragón. Las monedas compran mi espada. Lo demás, no.",
+              "it": "Allora dovresti guadagnartelo, Sangue di drago. Le monete comprano la mia spada. Non il resto.",
+              "pl": "Wtedy musiałbyś na to zasłużyć, Dovahkiinie. Monety kupują mój miecz. Nie całą resztę.",
+              "pt": "Aí você teria que merecer, Dragonborn. Moedas compram minha espada. O resto, não.",
+              "cs": "Pak by sis to musel zasloužit, Dovahkiine. Mince koupí můj meč. Ne zbytek.",
+              "tr": "O zaman hak etmen gerekir, Dragonborn. Para kılıcımı satın alır. Gerisini değil.",
+              "ja": "なら、手に入れる努力をしな、ドラゴンボーン。金で買えるのは剣だけ。それ以外は買えない。",
+              "zh": "那你得自己去挣,龙裔。金币买得到我的剑,买不到别的。",
+              "ko": "그럼 스스로 얻어 내야지, 드래곤본. 돈으로 사는 건 내 검까지야. 나머지는 아니고."
+            },
+            "emotion": "angry"
+          }
+        ],
+        "prompt": {
+          "en": "What do you say?",
+          "ru": "Что скажешь?",
+          "uk": "Що скажеш?",
+          "de": "Was sagst du?",
+          "fr": "Qu'en dis-tu ?",
+          "es": "¿Qué dices?",
+          "it": "Che ne dici?",
+          "pl": "Co powiesz?",
+          "pt": "O que me diz?",
+          "cs": "Co řekneš?",
+          "tr": "Ne diyorsun?",
+          "ja": "どうする?",
+          "zh": "你怎么说?",
+          "ko": "어떻게 할래?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "Fair enough",
+              "ru": "Справедливо",
+              "uk": "Справедливо",
+              "de": "Fair genug",
+              "fr": "Soit, c'est juste",
+              "es": "Me parece justo",
+              "it": "Giusto così",
+              "pl": "Sprawiedliwie",
+              "pt": "Justo",
+              "cs": "To je fér",
+              "tr": "Haklısın",
+              "ja": "もっともだ",
+              "zh": "有道理",
+              "ko": "그럴 만하군"
+            },
+            "next": "fair"
+          },
+          {
+            "text": {
+              "en": "Then I'll earn it",
+              "ru": "Тогда я это заслужу",
+              "uk": "Тоді я це заслужу",
+              "de": "Dann verdiene ich es mir",
+              "fr": "Alors je le mériterai",
+              "es": "Entonces me lo ganaré",
+              "it": "Allora me lo guadagnerò",
+              "pl": "To zasłużę na to",
+              "pt": "Então eu vou merecer",
+              "cs": "Tak si to zasloužím",
+              "tr": "O zaman hak ederim",
+              "ja": "なら、手に入れてみせる",
+              "zh": "那我就去挣",
+              "ko": "그럼 얻어 내겠어"
+            },
+            "next": "earn",
+            "sets": {
+              "jenassa.trust": "+1"
+            }
+          }
+        ],
+        "test": 1
+      },
+      "fair": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Good. Then we understand each other.",
+              "ru": "Хорошо. Значит, мы понимаем друг друга.",
+              "uk": "Добре. Отже, ми розуміємо одне одного.",
+              "de": "Gut. Dann verstehen wir uns.",
+              "fr": "Bien. Alors on se comprend.",
+              "es": "Bien. Entonces nos entendemos.",
+              "it": "Bene. Allora ci capiamo.",
+              "pl": "Dobrze. Więc się rozumiemy.",
+              "pt": "Ótimo. Então nos entendemos.",
+              "cs": "Dobře. Takže si rozumíme.",
+              "tr": "İyi. O zaman birbirimizi anlıyoruz.",
+              "ja": "いいね。これでお互い分かり合えた。",
+              "zh": "好。这样咱们就互相明白了。",
+              "ko": "좋아. 이제 서로 이해했네."
+            },
+            "emotion": "default"
+          }
+        ],
+        "end": true,
+        "memory": "On the road, {jenassa} told {player} their deal was only coin for her sword, and {player} accepted it."
+      },
+      "earn": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "We'll see.",
+              "ru": "Посмотрим.",
+              "uk": "Побачимо.",
+              "de": "Das werden wir sehen.",
+              "fr": "On verra.",
+              "es": "Ya veremos.",
+              "it": "Vedremo.",
+              "pl": "Zobaczymy.",
+              "pt": "Veremos.",
+              "cs": "Uvidíme.",
+              "tr": "Göreceğiz.",
+              "ja": "どうだか。",
+              "zh": "走着瞧。",
+              "ko": "두고 보자고."
+            },
+            "emotion": "surprised"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Start by not getting us killed. Then by being right about cheap swords.",
+              "ru": "Начни с того, чтобы нас не убили. Потом докажи, что был прав насчёт дешёвых мечей.",
+              "uk": "Почни з того, щоб нас не вбили. Потім доведи, що ти мав рацію щодо дешевих мечів.",
+              "de": "Fang damit an, uns nicht umbringen zu lassen. Dann damit, bei den billigen Schwertern recht zu behalten.",
+              "fr": "Commence par ne pas nous faire tuer. Puis par avoir raison au sujet des épées bon marché.",
+              "es": "Empieza por no hacer que nos maten. Luego, por tener razón sobre las espadas baratas.",
+              "it": "Comincia col non farci ammazzare. Poi con l'avere ragione sulle spade economiche.",
+              "pl": "Zacznij od tego, żeby nas nie zabili. Potem udowodnij, że miałeś rację co do tanich mieczy.",
+              "pt": "Comece não nos matando. Depois, acertando sobre espadas baratas.",
+              "cs": "Začni tím, že nás nenecháš zabít. Pak že jsi měl pravdu o levných mečích.",
+              "tr": "Bizi öldürtmeyerek başla. Sonra ucuz kılıçlar konusunda haklı çıkarak.",
+              "ja": "まずは、あたしたちを死なせないこと。それから、安物の剣についてあたしが正しかったと認めることだね。",
+              "zh": "先从别害死我们开始。然后承认我对便宜剑的看法是对的。",
+              "ko": "일단 우릴 죽게 하지 마. 그다음엔 싼 검에 대해 내 말이 맞았다고 인정하고."
+            },
+            "emotion": "happy"
+          }
+        ],
+        "end": true,
+        "memory": "On the road, {jenassa} told {player} that coin bought only her sword; {player} answered that they would earn the rest."
+      }
+    },
+    "sets": {
+      "jenassa.ch2": 2
+    }
+  }
+}

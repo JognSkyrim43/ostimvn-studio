@@ -1,0 +1,18 @@
+{
+  "name": "Jenassa showcase portraits",
+  "author": "JognSkyrim43",
+  "version": "1.0.0",
+  "description": "Jenassa (made with docs/portraits.md, Nano Banana 2, from an in-game screenshot) and a wood elf main character for the OStim VN showcase quest.",
+  "facing": "left",
+  "scale": 1,
+  "characters": {
+    "Skyrim.esm|0B9982": {
+      "folder": "jenassa",
+      "name": "Jenassa"
+    },
+    "player": {
+      "folder": "player",
+      "name": "The main character (wood elf)"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Ingrid",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Ingrid's portraits: one character with a default image, keyed to her character id. Add happy.png and shy.png next to it (cut-outs looking left).",
+  "facing": "left",
+  "scale": 1.0,
+  "characters": {
+    "OSVEx_Ingrid.esp|000801": { "folder": "ingrid", "name": "Ingrid" }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "oare-evening-walk": {
+    "title": { "en": "An evening walk", "ru": "Вечерняя прогулка" },
+    "pairing": "MF",
+    "trigger": ["manual", "quest"],
+    "priority": 5,
+    "cast": { "companion": { } },
+    "setup": { "positions": ["player", "companion"], "undress": false, "auto": false, "postDialogue": false },
+    "start": "hands",
+    "beats": {
+      "hands": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingHandHoldingLowMF",
+        "next": "both",
+        "say": [
+          { "who": "companion", "text": { "en": "The road can wait a little, can't it?", "ru": "Дорога ведь может немного подождать?" } },
+          { "who": "player", "text": { "en": "It has waited this long.", "ru": "Она и так долго ждала." } }
+        ]
+      },
+      "both": {
+        "scene": "OARE_StandingTwoHandsHolding",
+        "fallback": "OStim2PStandingHandHoldingHighMF",
+        "prompt": { "en": "What now?", "ru": "Что теперь?" },
+        "say": [
+          { "who": "companion", "text": { "en": "You've gone quiet. Good quiet, I hope.", "ru": "Ты притих. Надеюсь, это хорошая тишина." } }
+        ],
+        "choices": [
+          { "text": { "en": "Lean in", "ru": "Наклониться ближе" }, "next": "kiss", "sets": { "oare.walk.kiss": "+1" } },
+          { "text": { "en": "Stay like this", "ru": "Остаться так" }, "next": "stay" }
+        ]
+      },
+      "kiss": {
+        "scene": "OARE_StandingTwoHandsHoldingKiss",
+        "fallback": "OStim2PStandingHandHoldingKissMF",
+        "next": "embrace",
+        "say": [
+          { "who": "companion", "text": { "en": "...Oh.", "ru": "...Ох." } }
+        ]
+      },
+      "embrace": {
+        "scene": "OARE_StandingEmbraceKiss",
+        "fallback": ["OStim2PStandingCuddleHoldingHeadMF", "OStim2PStandingHugMF"],
+        "end": true,
+        "say": [
+          { "who": "companion", "text": { "en": "We should walk more often.", "ru": "Надо чаще гулять." } },
+          { "who": "player", "text": { "en": "Every evening, then.", "ru": "Значит, каждый вечер." } }
+        ]
+      },
+      "stay": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingHandHoldingLowMF",
+        "end": true,
+        "say": [
+          { "who": "companion", "text": { "en": "This is enough. This is good.", "ru": "Этого достаточно. Так хорошо." } }
+        ]
+      }
+    },
+    "sets": { "oare.walk.done": "+1" }
+  },
+  "oare-evening-walk-ff": {
+    "versionOf": "oare-evening-walk",
+    "pairing": "FF",
+    "start": "hands",
+    "beats": {
+      "hands": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "next": "both",
+        "say": [
+          { "who": "companion", "text": { "en": "The road can wait a little, can't it?", "ru": "Дорога ведь может немного подождать?" } },
+          { "who": "player", "text": { "en": "It has waited this long.", "ru": "Она и так долго ждала." } }
+        ]
+      },
+      "both": {
+        "scene": "OARE_StandingTwoHandsHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "prompt": { "en": "What now?", "ru": "Что теперь?" },
+        "say": [
+          { "who": "companion", "text": { "en": "You've gone quiet. Good quiet, I hope.", "ru": "Ты притих. Надеюсь, это хорошая тишина." } }
+        ],
+        "choices": [
+          { "text": { "en": "Lean in", "ru": "Наклониться ближе" }, "next": "kiss", "sets": { "oare.walk.kiss": "+1" } },
+          { "text": { "en": "Stay like this", "ru": "Остаться так" }, "next": "stay" }
+        ]
+      },
+      "kiss": {
+        "scene": "OARE_StandingTwoHandsHoldingKiss",
+        "fallback": "OStim2PStandingCloseFF",
+        "next": "embrace",
+        "say": [
+          { "who": "companion", "text": { "en": "...Oh.", "ru": "...Ох." } }
+        ]
+      },
+      "embrace": {
+        "scene": "OARE_StandingEmbraceKiss",
+        "fallback": "OStim2PSittingFF",
+        "end": true,
+        "say": [
+          { "who": "companion", "text": { "en": "We should walk more often.", "ru": "Надо чаще гулять." } },
+          { "who": "player", "text": { "en": "Every evening, then.", "ru": "Значит, каждый вечер." } }
+        ]
+      },
+      "stay": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "end": true,
+        "say": [
+          { "who": "companion", "text": { "en": "This is enough. This is good.", "ru": "Этого достаточно. Так хорошо." } }
+        ]
+      }
+    }
+  }
+}

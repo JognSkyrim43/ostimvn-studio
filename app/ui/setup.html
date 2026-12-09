@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OStim VN Studio: setup</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>OStim VN Studio</h1>
+    <p class="lead" id="lead">Let's find your game's scenes, so the Studio can list them and show them in 3D. This takes a minute.</p>
+  </header>
+
+  <!-- settings overview (?settings=1) -->
+  <section id="overview" hidden>
+    <h2>Settings</h2>
+    <dl class="facts">
+      <dt>Game data</dt><dd id="ovSource">…</dd>
+      <dt>Last scan</dt><dd id="ovScan">…</dd>
+      <dt>How you work</dt><dd><select id="ovGuide" aria-label="How you work"><option value="ai">With an AI assistant</option><option value="hand">By hand</option><option value="skip">No guide</option></select> <span class="dim">Guide in the Studio's top bar starts the tutorial again.</span></dd>
+      <dt>Your mods</dt><dd><code id="ovPacks"></code> <button data-open="packs">Open folder</button></dd>
+      <dt>Exported mods</dt><dd><code id="ovMods"></code> <button data-open="mods">Open folder</button></dd>
+      <dt>MO2 mods folder</dt><dd><span id="ovMo2"></span> <button id="pickMo2">Pick MO2 instance…</button></dd>
+    </dl>
+    <div class="row">
+      <button id="toSource">Change game data…</button>
+      <button id="toScan" class="primary">Rescan</button>
+      <span class="grow"></span>
+      <a class="button" href="/dev/studio/">Back to the Studio</a>
+    </div>
+  </section>
+
+  <!-- step 1: where the game data is -->
+  <section id="source" hidden>
+    <h2><span class="n">1</span> Where is your game?</h2>
+    <div id="mo2run" class="note ok" hidden></div>
+    <div id="mo2hint" class="note">
+      <strong>Run it from MO2 for the best results.</strong> Then the Studio sees exactly what your game sees.
+      In MO2: the executables menu (the gears next to Run) &gt; Edit Executables &gt; + &gt; Add from file, pick
+      <code>OStimVNStudio.exe</code>, and start it from MO2's Run list. Or pick your MO2 below: the Studio reads it (and never changes it).
+    </div>
+    <div id="found"></div>
+    <div class="row">
+      <input id="path" placeholder="Or paste a folder: your MO2 instance (where ModOrganizer.ini is) or the game's Data folder" aria-label="Folder">
+      <button id="browse">Browse…</button>
+      <button id="usePath">Use this folder</button>
+    </div>
+    <p class="bad" id="sourceErr" role="alert"></p>
+    <div class="row">
+      <button id="skip" class="quiet">Skip: use the Studio without my scenes</button>
+      <span class="grow"></span>
+      <button id="next1" class="primary" disabled>Next</button>
+    </div>
+  </section>
+
+  <!-- step 2: scan -->
+  <section id="scan" hidden>
+    <h2><span class="n">2</span> Scan your scenes</h2>
+    <p id="scanFrom" class="dim"></p>
+    <fieldset id="previewOpts">
+      <legend>3D previews</legend>
+      <label><input type="radio" name="pv" value="all" checked> <span><strong>Every installed scene</strong> (best: every scene plays in 3D; can take several minutes and about 1 GB for big animation packs)</span></label>
+      <label><input type="radio" name="pv" value="base"> <span><strong>Base OStim scenes only</strong> (quicker and smaller; other scenes play with stand-ins)</span></label>
+      <label><input type="radio" name="pv" value="none"> <span><strong>No 3D previews</strong> (just the scene list)</span></label>
+    </fieldset>
+    <p class="dim">The previews are made from your own game files and stay on this PC: never share them.</p>
+    <div class="progress" hidden><div class="bar"><span id="bar"></span></div><span id="step"></span></div>
+    <pre id="log" hidden></pre>
+    <p class="bad" id="scanErr" role="alert"></p>
+    <div class="row">
+      <button id="back2" class="quiet">Back</button>
+      <span class="grow"></span>
+      <button id="stop" hidden>Stop</button>
+      <button id="go" class="primary">Start scan</button>
+    </div>
+  </section>
+
+  <!-- step 3: done -->
+  <section id="done" hidden>
+    <h2><span class="n">3</span> Ready</h2>
+    <p id="summary"></p>
+    <p class="wn" id="warning" hidden></p>
+    <div id="guideAsk" hidden>
+      <h3>How do you want to make your mod?</h3>
+      <button class="choice guide" data-guide="ai"><span class="what"><strong>With an AI assistant</strong><br><span class="dim">Your AI app writes the stories and quests; you watch them appear in the Studio, play-test and fix by hand.</span></span></button>
+      <button class="choice guide" data-guide="hand"><span class="what"><strong>By hand</strong><br><span class="dim">You build everything in the editor, step by step.</span></span></button>
+      <button class="quiet" data-guide="skip">Skip, just open the Studio</button>
+    </div>
+    <div class="row" id="openRow">
+      <span class="grow"></span>
+      <a class="button primary" id="open" href="/dev/studio/">Open the Studio</a>
+    </div>
+  </section>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

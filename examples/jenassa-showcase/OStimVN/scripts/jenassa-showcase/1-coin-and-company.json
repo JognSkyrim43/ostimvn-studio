@@ -1,0 +1,1159 @@
+{
+  "jenassa-showcase": {
+    "title": {
+      "en": "Jenassa: Coin and Company",
+      "ru": "Дженасса: Монета и компания",
+      "uk": "Дженасса: Монета і компанія",
+      "de": "Jenassa: Münzen und Gesellschaft",
+      "fr": "Jenassa : Pièces et compagnie",
+      "es": "Jenassa: Monedas y compañía",
+      "it": "Jenassa: Monete e compagnia",
+      "pl": "Jenassa: Monety i towarzystwo",
+      "pt": "Jenassa: Moedas e Companhia",
+      "cs": "Jenassa: Mince a společnost",
+      "tr": "Jenassa: Para ve Dost",
+      "ja": "ジェナッサ:コイン・アンド・カンパニー",
+      "zh": "杰纳萨:佣金与伙伴",
+      "ko": "제나사: 코인 앤 컴퍼니"
+    },
+    "trigger": [
+      "manual",
+      "quest"
+    ],
+    "pairing": "FF",
+    "cast": {
+      "jenassa": {
+        "id": "Skyrim.esm|0B9982"
+      }
+    },
+    "setup": {
+      "positions": [
+        "player",
+        "jenassa"
+      ],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "start": "hire",
+    "beats": {
+      "hire": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The Drunken Huntsman. Pine smoke, wet fur and venison. The Dunmer by the hearth has watched you since the door opened.",
+              "ru": "«Пьяный охотник». Запах хвойного дыма, мокрого меха и оленины. Данмерка у очага следит за тобой с того момента, как открылась дверь.",
+              "uk": "«П'яний мисливець». Запах соснового диму, мокрого хутра й оленини. Данмерка біля вогнища стежить за тобою з тієї миті, як відчинилися двері.",
+              "de": "Der Betrunkene Jäger. Kiefernrauch, nasses Fell und Wildbret. Die Dunmer am Kamin beobachtet dich, seit die Tür aufgegangen ist.",
+              "fr": "Le Chasseur ivre. Fumée de pin, fourrure mouillée et venaison. La Dunmer près de l'âtre ne vous a pas quitté des yeux depuis que la porte s'est ouverte.",
+              "es": "El Cazador Ebrio. Humo de pino, pieles mojadas y venado. La dunmer junto al hogar te observa desde que se abrió la puerta.",
+              "it": "Il Cacciatore Ubriaco. Fumo di pino, pelliccia bagnata e selvaggina. La Dunmer accanto al focolare ti osserva da quando la porta si è aperta.",
+              "pl": "Pijany Łowca. Dym sosnowy, mokre futro i dziczyzna. Dunmerka przy palenisku obserwuje cię, odkąd tylko otworzyły się drzwi.",
+              "pt": "O Caçador Bêbado. Fumaça de pinho, pelo molhado e carne de veado. A Dunmer junto à lareira não tira os olhos de você desde que a porta se abriu.",
+              "cs": "Opilý lovec. Borovicový kouř, mokrá kožešina a zvěřina. Dunmerka u krbu tě sleduje od chvíle, kdy se otevřely dveře.",
+              "tr": "Sarhoş Avcı. Çam dumanı, ıslak kürk ve geyik eti kokusu. Ocağın başındaki Dunmer, kapı açıldığından beri seni izliyor.",
+              "ja": "酔いどれ狩人亭。松の煙と、濡れた毛皮と、鹿肉の匂い。暖炉のそばのダンマーは、あんたが扉を開けてからずっとこっちを見ている。",
+              "zh": "醉猎人酒馆。松木烟味、湿毛皮味,还有鹿肉的香气。壁炉边的黑暗精灵,从你推门进来就一直盯着你。",
+              "ko": "취한 사냥꾼 주점. 소나무 연기와 젖은 털가죽, 사슴고기 냄새. 난롯가의 던머가 당신이 문을 연 순간부터 줄곧 이쪽을 보고 있다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "You have the look of someone who walks into caves on purpose.",
+              "ru": "У тебя вид человека, который лезет в пещеры по собственной воле.",
+              "uk": "У тебе вигляд людини, що лізе в печери з власної волі.",
+              "de": "Du siehst aus wie jemand, der freiwillig in Höhlen spaziert.",
+              "fr": "Tu as la tête de quelqu'un qui entre dans les grottes exprès.",
+              "es": "Tienes pinta de alguien que entra en las cuevas a propósito.",
+              "it": "Hai la faccia di uno che entra nelle caverne di proposito.",
+              "pl": "Wyglądasz na kogoś, kto włazi do jaskiń z własnej woli.",
+              "pt": "Você tem cara de quem entra em cavernas de propósito.",
+              "cs": "Vypadáš jako někdo, kdo leze do jeskyní dobrovolně.",
+              "tr": "Mağaralara bile isteye giren birinin tavrı var sende.",
+              "ja": "わざわざ洞窟に踏み込むような顔をしてるね。",
+              "zh": "你这副样子,一看就是专爱往洞穴里钻的人。",
+              "ko": "일부러 동굴에 걸어 들어갈 얼굴이네."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Jenassa. If you need a blade, mine is sharp, quiet, and five hundred septims.",
+              "ru": "Дженасса. Если нужен клинок, то мой острый, тихий и стоит пятьсот септимов.",
+              "uk": "Дженасса. Якщо потрібен клинок, то мій гострий, тихий і коштує п'ятсот септимів.",
+              "de": "Jenassa. Wenn du eine Klinge brauchst: meine ist scharf, leise und kostet fünfhundert Septime.",
+              "fr": "Jenassa. Si tu cherches une lame, la mienne est affûtée, discrète, et coûte cinq cents septims.",
+              "es": "Jenassa. Si necesitas una espada, la mía es afilada, silenciosa y cuesta quinientos septims.",
+              "it": "Jenassa. Se ti serve una lama, la mia è affilata, silenziosa e costa cinquecento septim.",
+              "pl": "Jenassa. Jeśli potrzebujesz ostrza, moje jest ostre, ciche i kosztuje pięćset septimów.",
+              "pt": "Jenassa. Se precisa de uma lâmina, a minha é afiada, silenciosa e custa quinhentos septims.",
+              "cs": "Jenassa. Pokud potřebuješ čepel, ta moje je ostrá, tichá a stojí pět set septimů.",
+              "tr": "Jenassa. Bir kılıca ihtiyacın varsa, benimki keskin, sessiz ve beş yüz septim.",
+              "ja": "ジェナッサだ。剣が要るなら、あたしのは切れ味よし、音もなし、お代は500セプティム。",
+              "zh": "我叫杰纳萨。要是缺把剑,我这把又快又静,价码五百赛普汀。",
+              "ko": "제나사야. 검이 필요하면, 내 건 날카롭고 조용하고 값은 오백 셉팀."
+            },
+            "emotion": "happy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Five hundred. For one sword.",
+              "ru": "Пятьсот. За один меч.",
+              "uk": "П'ятсот. За один меч.",
+              "de": "Fünfhundert. Für ein Schwert.",
+              "fr": "Cinq cents. Pour une seule épée.",
+              "es": "Quinientos. Por una sola espada.",
+              "it": "Cinquecento. Per una sola spada.",
+              "pl": "Pięćset. Za jeden miecz.",
+              "pt": "Quinhentos. Por uma espada.",
+              "cs": "Pět set. Za jeden meč.",
+              "tr": "Beş yüz. Tek bir kılıç için.",
+              "ja": "500。剣一本で?",
+              "zh": "五百。就为一把剑?",
+              "ko": "오백. 검 한 자루에?"
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "For one sword that comes back. The cheap ones tend not to.",
+              "ru": "За один меч, который возвращается. Дешёвые обычно не возвращаются.",
+              "uk": "За один меч, що повертається. Дешеві зазвичай не повертаються.",
+              "de": "Für ein Schwert, das zurückkommt. Die billigen tun das selten.",
+              "fr": "Pour une épée qui revient. Les moins chères, en général, non.",
+              "es": "Por una espada que vuelve. Las baratas suelen no hacerlo.",
+              "it": "Per una spada che torna indietro. Quelle economiche di solito no.",
+              "pl": "Za jeden miecz, który wraca. Tanie zwykle nie wracają.",
+              "pt": "Por uma espada que volta. As baratas costumam não voltar.",
+              "cs": "Za jeden meč, který se vrací. Ty levné obvykle ne.",
+              "tr": "Geri dönen tek bir kılıç için. Ucuzlar genelde dönmez.",
+              "ja": "ちゃんと戻ってくる剣一本でね。安いのは大抵戻ってこない。",
+              "zh": "为一把能活着回来的剑。便宜货通常回不来。",
+              "ko": "살아서 돌아오는 검 한 자루에. 싼 것들은 대개 못 돌아오거든."
+            }
+          }
+        ],
+        "prompt": {
+          "en": "What do you say?",
+          "ru": "Что скажешь?",
+          "uk": "Що скажеш?",
+          "de": "Was sagst du?",
+          "fr": "Qu'en dis-tu ?",
+          "es": "¿Qué dices?",
+          "it": "Che ne dici?",
+          "pl": "Co powiesz?",
+          "pt": "O que me diz?",
+          "cs": "Co řekneš?",
+          "tr": "Ne diyorsun?",
+          "ja": "どうする?",
+          "zh": "你怎么说?",
+          "ko": "어떻게 할래?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "Pay her price",
+              "ru": "Заплатить её цену",
+              "uk": "Заплатити її ціну",
+              "de": "Ihren Preis zahlen",
+              "fr": "Payer son prix",
+              "es": "Pagar su precio",
+              "it": "Pagare il suo prezzo",
+              "pl": "Zapłacić jej cenę",
+              "pt": "Pagar o preço dela",
+              "cs": "Zaplatit její cenu",
+              "tr": "Istediği ücreti öde",
+              "ja": "言い値を払う",
+              "zh": "照她的价付钱",
+              "ko": "그녀의 값을 치른다"
+            },
+            "next": "paid",
+            "sets": {
+              "jenassa.deal": 1
+            }
+          },
+          {
+            "text": {
+              "en": "Haggle",
+              "ru": "Поторговаться",
+              "uk": "Поторгуватися",
+              "de": "Feilschen",
+              "fr": "Marchander",
+              "es": "Regatear",
+              "it": "Contrattare",
+              "pl": "Potargować się",
+              "pt": "Pechinchar",
+              "cs": "Usmlouvat cenu",
+              "tr": "Pazarlık et",
+              "ja": "値切る",
+              "zh": "讨价还价",
+              "ko": "흥정한다"
+            },
+            "next": "haggle",
+            "sets": {
+              "jenassa.deal": 2,
+              "jenassa.trust": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "Ask why she sells her sword",
+              "ru": "Спросить, почему она продаёт свой меч",
+              "uk": "Спитати, чому вона продає свій меч",
+              "de": "Fragen, warum sie ihr Schwert verkauft",
+              "fr": "Demander pourquoi elle vend son épée",
+              "es": "Preguntar por qué vende su espada",
+              "it": "Chiederle perché vende la sua spada",
+              "pl": "Zapytać, czemu sprzedaje swój miecz",
+              "pt": "Perguntar por que ela vende a espada",
+              "cs": "Zeptat se, proč prodává svůj meč",
+              "tr": "Kılıcını neden sattığını sor",
+              "ja": "なぜ剣を売るのか訊く",
+              "zh": "问她为什么卖剑",
+              "ko": "왜 검을 파는지 묻는다"
+            },
+            "next": "past",
+            "sets": {
+              "jenassa.deal": 3,
+              "jenassa.trust": "+1"
+            }
+          }
+        ],
+        "test": 2
+      },
+      "paid": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "No haggling? Either you're rich or you're reckless.",
+              "ru": "Не торгуешься? Ты или богат, или безрассуден.",
+              "uk": "Не торгуєшся? Ти або багатий, або безрозсудний.",
+              "de": "Kein Feilschen? Entweder bist du reich oder leichtsinnig.",
+              "fr": "Tu ne marchandes pas ? Soit tu es riche, soit tu es inconscient.",
+              "es": "¿Sin regatear? O eres rico o eres un temerario.",
+              "it": "Non contratti nemmeno? O sei ricco o sei incosciente.",
+              "pl": "Bez targowania? Albo jesteś bogaty, albo lekkomyślny.",
+              "pt": "Sem pechinchar? Ou você é rico, ou é imprudente.",
+              "cs": "Žádné smlouvání? Buď jsi bohatý, nebo bezohledný.",
+              "tr": "Pazarlık yok mu? Ya zenginsin ya da pervasız.",
+              "ja": "値切らないの? 金持ちか、無謀か、どっちかだね。",
+              "zh": "不还价?要么你有钱,要么你莽。",
+              "ko": "흥정 안 해? 부자거나 무모하거나 둘 중 하나겠네."
+            },
+            "emotion": "surprised"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "I'm the Dragonborn. It's usually both.",
+              "ru": "Я Довакин. Обычно и то и другое.",
+              "uk": "Я Довакін. Зазвичай і те, й інше.",
+              "de": "Ich bin das Drachenblut. Meistens trifft beides zu.",
+              "fr": "Je suis l'Enfant de dragon. D'ordinaire, les deux.",
+              "es": "Soy el Sangre de dragón. Normalmente, ambas cosas.",
+              "it": "Sono il Sangue di drago. Di solito, entrambe le cose.",
+              "pl": "Jestem Dovahkiinem. Zwykle jedno i drugie.",
+              "pt": "Eu sou o Dragonborn. Geralmente é as duas coisas.",
+              "cs": "Jsem Dovahkiin. Většinou obojí.",
+              "tr": "Ben Dragonborn'um. Genelde ikisi de.",
+              "ja": "ドラゴンボーンだ。たいていは両方だよ。",
+              "zh": "我是龙裔。通常两样都占。",
+              "ko": "난 드래곤본이야. 보통은 둘 다지."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Then we'll get along. Reckless pays well.",
+              "ru": "Тогда поладим. Безрассудные платят хорошо.",
+              "uk": "Тоді порозуміємося. Безрозсудні платять добре.",
+              "de": "Dann werden wir uns verstehen. Leichtsinn zahlt sich aus.",
+              "fr": "Alors on va bien s'entendre. L'inconscience paie bien.",
+              "es": "Entonces nos llevaremos bien. La temeridad paga bien.",
+              "it": "Allora andremo d'accordo. L'incoscienza paga bene.",
+              "pl": "To się dogadamy. Lekkomyślni dobrze płacą.",
+              "pt": "Então vamos nos dar bem. Imprudência paga bem.",
+              "cs": "Pak si budeme rozumět. Bezohlední platí dobře.",
+              "tr": "O zaman anlaşırız. Pervasızlık iyi para eder.",
+              "ja": "なら気が合いそうだ。無謀は稼げる。",
+              "zh": "那我们处得来。莽撞的人给钱大方。",
+              "ko": "그럼 잘 맞겠네. 무모한 사람은 벌이가 좋거든."
+            },
+            "emotion": "happy"
+          }
+        ],
+        "next": "table"
+      },
+      "haggle": {
+        "say": [
+          {
+            "who": "player",
+            "text": {
+              "en": "Three hundred, and you keep whatever the bandits were carrying.",
+              "ru": "Триста, а всё, что было у бандитов, оставишь себе.",
+              "uk": "Триста, а все, що було в бандитів, залишиш собі.",
+              "de": "Dreihundert, und du behältst, was die Banditen bei sich hatten.",
+              "fr": "Trois cents, et tu gardes tout ce que les bandits transportaient.",
+              "es": "Trescientos, y tú te quedas con lo que lleven los bandidos.",
+              "it": "Trecento, e ti tieni quello che portavano i banditi.",
+              "pl": "Trzysta, a to, co mieli przy sobie bandyci, zatrzymasz dla siebie.",
+              "pt": "Trezentos, e você fica com o que os bandidos estiverem carregando.",
+              "cs": "Tři sta a všechno, co měli banditi u sebe, si necháš.",
+              "tr": "Üç yüz, haydutların üstünde ne varsa sen alırsın.",
+              "ja": "300。それと、山賊が持ってた物は全部あんたのものだ。",
+              "zh": "三百,强盗身上搜到的东西全归你。",
+              "ko": "삼백. 그리고 산적이 가진 건 전부 네 거야."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Three hundred. In this weather?",
+              "ru": "Триста? В такую погоду?",
+              "uk": "Триста? У таку погоду?",
+              "de": "Dreihundert. Bei diesem Wetter?",
+              "fr": "Trois cents. Par ce temps ?",
+              "es": "¿Trescientos? ¿Con este tiempo?",
+              "it": "Trecento. Con questo tempo?",
+              "pl": "Trzysta? W taką pogodę?",
+              "pt": "Trezentos? Com esse tempo?",
+              "cs": "Tři sta? V tomhle počasí?",
+              "tr": "Üç yüz mü? Bu havada mı?",
+              "ja": "300? この天気で?",
+              "zh": "三百?这种天气?",
+              "ko": "삼백? 이런 날씨에?"
+            },
+            "emotion": "angry"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Four, and I keep their boots. Bandits have terrible taste in everything but boots.",
+              "ru": "Четыреста, а сапоги забираю я. У бандитов ужасный вкус во всём, кроме сапог.",
+              "uk": "Чотириста, а чоботи забираю я. У бандитів жахливий смак у всьому, крім чобіт.",
+              "de": "Vierhundert, und ich behalte ihre Stiefel. Banditen haben bei allem einen miserablen Geschmack, außer bei Stiefeln.",
+              "fr": "Quatre cents, et je garde leurs bottes. Les bandits ont un goût épouvantable en tout, sauf pour les bottes.",
+              "es": "Cuatrocientos, y me quedo con sus botas. Los bandidos tienen un gusto horrible para todo menos para las botas.",
+              "it": "Quattrocento, e io mi tengo i loro stivali. I banditi hanno un gusto pessimo in tutto tranne che negli stivali.",
+              "pl": "Czterysta, a buty zatrzymuję ja. Bandyci mają okropny gust we wszystkim poza butami.",
+              "pt": "Quatrocentos, e eu fico com as botas deles. Bandido tem gosto horrível pra tudo, menos pra botas.",
+              "cs": "Čtyři sta a boty si nechám já. Banditi mají hrozný vkus na všechno kromě bot.",
+              "tr": "Dört yüz, botları da ben alırım. Haydutların botlar dışında her konuda zevki berbattır.",
+              "ja": "400。それと山賊のブーツはあたしがもらう。山賊は何でも趣味が最悪だけど、ブーツだけは別だ。",
+              "zh": "四百,强盗的靴子归我。强盗什么品味都差,唯独靴子挑得不错。",
+              "ko": "사백. 대신 산적 부츠는 내가 갖는다. 산적들은 뭐든 취향이 최악인데, 부츠만큼은 안목이 있거든."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Done.",
+              "ru": "По рукам.",
+              "uk": "По руках.",
+              "de": "Abgemacht.",
+              "fr": "Marché conclu.",
+              "es": "Hecho.",
+              "it": "Affare fatto.",
+              "pl": "Stoi.",
+              "pt": "Fechado.",
+              "cs": "Platí.",
+              "tr": "Anlaştık.",
+              "ja": "決まりだ。",
+              "zh": "成交。",
+              "ko": "좋아, 계약 성립."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "You've got teeth, Dragonborn. Good. Save them for the bandits.",
+              "ru": "У тебя есть зубы, Довакин. Хорошо. Побереги их для бандитов.",
+              "uk": "У тебе є зуби, Довакіне. Добре. Бережи їх для бандитів.",
+              "de": "Du hast Zähne, Drachenblut. Gut. Heb sie dir für die Banditen auf.",
+              "fr": "Tu as des dents, Enfant de dragon. Bien. Garde-les pour les bandits.",
+              "es": "Tienes dientes, Sangre de dragón. Bien. Guárdalos para los bandidos.",
+              "it": "Hai i denti, Sangue di drago. Bene. Tienili per i banditi.",
+              "pl": "Masz zęby, Dovahkiinie. Dobrze. Zachowaj je dla bandytów.",
+              "pt": "Você tem dentes, Dragonborn. Ótimo. Guarde-os para os bandidos.",
+              "cs": "Máš zuby, Dovahkiine. Dobře. Nechej si je pro bandity.",
+              "tr": "Dişin varmış, Dragonborn. Güzel. Onları haydutlara sakla.",
+              "ja": "歯があるじゃないか、ドラゴンボーン。いいね。その歯は山賊に取っときな。",
+              "zh": "你有点牙口嘛,龙裔。好。留着去对付强盗吧。",
+              "ko": "이빨이 있네, 드래곤본. 좋아. 그건 산적한테 아껴 둬."
+            },
+            "emotion": "happy"
+          }
+        ],
+        "next": "table"
+      },
+      "past": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Why does anyone? I left Morrowind with ash in my lungs and nothing in my purse.",
+              "ru": "А почему вообще кто-то этим занимается? Я покинула Морровинд с пеплом в лёгких и пустым кошельком.",
+              "uk": "А чому взагалі хтось цим займається? Я покинула Морровінд із попелом у легенях і порожнім гаманцем.",
+              "de": "Warum tut man das wohl? Ich habe Morrowind mit Asche in der Lunge und leerem Beutel verlassen.",
+              "fr": "Pourquoi quiconque le fait ? J'ai quitté Morrowind avec de la cendre dans les poumons et rien dans la bourse.",
+              "es": "¿Por qué lo hace cualquiera? Dejé Morrowind con ceniza en los pulmones y nada en la bolsa.",
+              "it": "Perché lo fa chiunque? Ho lasciato Morrowind con la cenere nei polmoni e niente nella borsa.",
+              "pl": "A czemu ktokolwiek to robi? Opuściłam Morrowind z popiołem w płucach i pustą sakiewką.",
+              "pt": "Por que alguém faz isso? Deixei Morrowind com cinzas nos pulmões e nada na bolsa.",
+              "cs": "A proč to dělá kdokoli? Opustila jsem Morrowind s popelem v plicích a prázdným měšcem.",
+              "tr": "Herkes neden yapar ki? Morrowind'den ciğerlerimde kül, kesemde hiçbir şey olmadan ayrıldım.",
+              "ja": "誰だってそうだろ? モロウィンドを出たとき、肺は灰まみれ、財布は空っぽだった。",
+              "zh": "谁不是呢?我离开晨风省的时候,肺里全是灰,口袋里一个子儿都没有。",
+              "ko": "누군들 안 그래? 모로윈드를 떠날 때 폐엔 재가 가득했고 지갑엔 아무것도 없었어."
+            },
+            "emotion": "sad"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "A few years in Riften taught me which guards look away. Then I decided I'd rather be the one they watch.",
+              "ru": "Пара лет в Рифтене научила меня, какие стражники отводят взгляд. Потом я решила, что лучше уж буду той, за кем они следят.",
+              "uk": "Кілька років у Рифтені навчили мене, які вартові відводять очі. Потім я вирішила, що краще буду тією, за ким вони стежать.",
+              "de": "Ein paar Jahre in Rifton haben mir beigebracht, welche Wachen wegsehen. Dann habe ich beschlossen, lieber die zu sein, die sie beobachten.",
+              "fr": "Quelques années à Faillaise m'ont appris quels gardes détournent le regard. Puis j'ai décidé que je préférais être celle qu'ils surveillent.",
+              "es": "Unos años en Riften me enseñaron qué guardias miran hacia otro lado. Luego decidí que prefería ser a quien vigilan.",
+              "it": "Qualche anno a Riften mi ha insegnato quali guardie guardano altrove. Poi ho deciso che preferivo essere quella che sorvegliano.",
+              "pl": "Kilka lat w Riften nauczyło mnie, którzy strażnicy odwracają wzrok. Potem uznałam, że wolę być tą, którą obserwują.",
+              "pt": "Uns anos em Riften me ensinaram quais guardas fazem vista grossa. Aí decidi que prefiro ser eu quem eles vigiam.",
+              "cs": "Pár let v Riftenu mě naučilo, kteří strážní se dívají jinam. Pak jsem se rozhodla, že budu radši ta, na kterou se dívají.",
+              "tr": "Riften'deki birkaç yıl bana hangi muhafızların görmezden geldiğini öğretti. Sonra, izlenen taraf olmaya karar verdim.",
+              "ja": "リフテンで何年か過ごして、どの衛兵が見て見ぬふりをするか覚えた。で、見られる側になることにしたのさ。",
+              "zh": "在裂谷城混了几年,我学会了看哪些守卫会睁一只眼闭一只眼。后来我想,与其被人盯着,不如当盯人的那个。",
+              "ko": "리프텐에서 몇 년 지내면서 어느 경비병이 눈감아 주는지 배웠지. 그러다 생각했어, 감시당하느니 감시하는 쪽이 낫겠다고."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "And now?",
+              "ru": "А теперь?",
+              "uk": "А тепер?",
+              "de": "Und jetzt?",
+              "fr": "Et maintenant ?",
+              "es": "¿Y ahora?",
+              "it": "E adesso?",
+              "pl": "A teraz?",
+              "pt": "E agora?",
+              "cs": "A teď?",
+              "tr": "Peki şimdi?",
+              "ja": "それで今は?",
+              "zh": "那现在呢?",
+              "ko": "그래서 지금은?"
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Now I'm telling a stranger my life story. You're better at this than you look.",
+              "ru": "А теперь я рассказываю незнакомцу историю своей жизни. У тебя это получается лучше, чем кажется по виду.",
+              "uk": "А тепер я розповідаю незнайомцю історію свого життя. У тебе це виходить краще, ніж здається з вигляду.",
+              "de": "Jetzt erzähle ich einem Fremden meine Lebensgeschichte. Du bist darin besser, als du aussiehst.",
+              "fr": "Et voilà que je raconte ma vie à un inconnu. Tu es meilleur à ce jeu que tu n'en as l'air.",
+              "es": "Y ahora le cuento mi vida a un desconocido. Se te da mejor de lo que aparentas.",
+              "it": "Ora racconto la storia della mia vita a uno sconosciuto. Sei più bravo di quanto sembri.",
+              "pl": "A teraz opowiadam obcemu historię swojego życia. Jesteś w tym lepszy, niż wyglądasz.",
+              "pt": "Agora estou contando a história da minha vida pra um estranho. Você é melhor nisso do que parece.",
+              "cs": "A teď vyprávím cizinci příběh svého života. Jsi v tom lepší, než vypadáš.",
+              "tr": "Şimdi bir yabancıya hayat hikâyemi anlatıyorum. Göründüğünden daha iyisin bu işte.",
+              "ja": "今は見ず知らずの男に身の上話をしてる。あんた、見かけより聞き上手だね。",
+              "zh": "现在我正对一个陌生人讲我的人生故事。你比看上去会聊。",
+              "ko": "지금은 낯선 사람한테 내 인생 이야기를 늘어놓고 있지. 보기보다 말 잘 들어주네."
+            },
+            "emotion": "shy"
+          }
+        ],
+        "next": "table"
+      },
+      "table": {
+        "scene": "OARE_Standing",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Hours pass. The bard runs out of songs and starts on the ones nobody asked for.",
+              "ru": "Проходят часы. У барда кончаются песни, и он принимается за те, которые никто не просил.",
+              "uk": "Минають години. У барда закінчуються пісні, і він береться за ті, яких ніхто не просив.",
+              "de": "Die Stunden vergehen. Dem Barden gehen die Lieder aus, und er fängt mit denen an, die niemand hören wollte.",
+              "fr": "Les heures passent. Le barde est à court de chansons et se met à celles que personne n'a demandées.",
+              "es": "Pasan las horas. Al bardo se le acaban las canciones y empieza con las que nadie ha pedido.",
+              "it": "Passano le ore. Il bardo finisce le canzoni e comincia con quelle che nessuno ha chiesto.",
+              "pl": "Mijają godziny. Bardowi kończą się pieśni i zaczyna te, o które nikt nie prosił.",
+              "pt": "As horas passam. O bardo fica sem canções e começa a tocar as que ninguém pediu.",
+              "cs": "Plynou hodiny. Bardovi dojdou písně a pustí se do těch, o které nikdo nestál.",
+              "tr": "Saatler geçer. Ozanın şarkıları biter, kimsenin istemediklerine başlar.",
+              "ja": "時間が過ぎていく。吟遊詩人は持ち歌が尽きて、誰も頼んでない曲を弾き始めた。",
+              "zh": "几个小时过去了。吟游诗人唱完了会唱的歌,开始唱没人点的那些。",
+              "ko": "시간이 흐른다. 음유시인은 레퍼토리가 바닥나서 아무도 청하지 않은 노래를 부르기 시작한다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "So. The Dragonborn hires a Dunmer in a hunters' tavern. Of all the blades in Whiterun, why mine?",
+              "ru": "Итак. Довакин нанимает данмерку в охотничьей таверне. Из всех клинков Вайтрана почему именно мой?",
+              "uk": "Отже. Довакін наймає данмерку в мисливській таверні. З усіх клинків Вайтрану чому саме мій?",
+              "de": "Also. Das Drachenblut heuert eine Dunmer in einer Jägertaverne an. Von allen Klingen in Weißlauf, warum meine?",
+              "fr": "Alors. L'Enfant de dragon engage une Dunmer dans une taverne de chasseurs. Parmi toutes les lames de Blancherive, pourquoi la mienne ?",
+              "es": "Así que el Sangre de dragón contrata a una dunmer en una taberna de cazadores. De todas las espadas de Carrera Blanca, ¿por qué la mía?",
+              "it": "Dunque. Il Sangue di drago assolda una Dunmer in una taverna di cacciatori. Fra tutte le lame di Whiterun, perché la mia?",
+              "pl": "A więc. Dovahkiin najmuje Dunmerkę w myśliwskiej karczmie. Ze wszystkich ostrzy w Whiterun, czemu moje?",
+              "pt": "Então. O Dragonborn contrata uma Dunmer numa taverna de caçadores. De todas as lâminas de Whiterun, por que a minha?",
+              "cs": "Takže. Dovahkiin najímá Dunmerku v lovecké hospodě. Ze všech čepelí ve Whiterunu, proč zrovna ta moje?",
+              "tr": "Demek öyle. Dragonborn, avcıların meyhanesinde bir Dunmer tutuyor. Whiterun'daki onca kılıç arasında neden benimki?",
+              "ja": "で、だ。ドラゴンボーンが狩人の酒場でダンマーを雇う。ホワイトランにある剣の中から、なぜあたしの?",
+              "zh": "所以啊。龙裔在猎人酒馆里雇了个黑暗精灵。白漫城那么多剑客,为什么偏偏是我?",
+              "ko": "자. 드래곤본이 사냥꾼 주점에서 던머를 고용한다. 화이트런의 그 많은 검 중에 왜 내 검이지?"
+            }
+          }
+        ],
+        "prompt": {
+          "en": "Why her?",
+          "ru": "Почему она?",
+          "uk": "Чому вона?",
+          "de": "Warum sie?",
+          "fr": "Pourquoi elle ?",
+          "es": "¿Por qué ella?",
+          "it": "Perché lei?",
+          "pl": "Czemu ona?",
+          "pt": "Por que ela?",
+          "cs": "Proč ona?",
+          "tr": "Neden o?",
+          "ja": "なぜ彼女なのか?",
+          "zh": "为什么选她?",
+          "ko": "왜 그녀일까?"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "You look like trouble. I like trouble.",
+              "ru": "Ты похожа на неприятности. А я люблю неприятности.",
+              "uk": "Ти схожа на неприємності. А я люблю неприємності.",
+              "de": "Du siehst nach Ärger aus. Ich mag Ärger.",
+              "fr": "Tu as l'air d'un problème. J'aime les problèmes.",
+              "es": "Pareces un problema. Me gustan los problemas.",
+              "it": "Hai l'aria di una che dà guai. Mi piacciono i guai.",
+              "pl": "Wyglądasz na kłopoty. Lubię kłopoty.",
+              "pt": "Você tem cara de encrenca. Eu gosto de encrenca.",
+              "cs": "Vypadáš jako průšvih. A já průšvihy miluju.",
+              "tr": "Başına bela gibi görünüyorsun. Ben belayı severim.",
+              "ja": "厄介事の匂いがする。俺は厄介事が好きでね。",
+              "zh": "你看着就像麻烦。我喜欢麻烦。",
+              "ko": "말썽꾼처럼 보여서. 난 말썽이 좋거든."
+            },
+            "next": "flirt",
+            "sets": {
+              "jenassa.trust": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "You're the best. I asked around.",
+              "ru": "Ты лучшая. Я наводил справки.",
+              "uk": "Ти найкраща. Я розпитував.",
+              "de": "Du bist die Beste. Ich habe mich umgehört.",
+              "fr": "Tu es la meilleure. Je me suis renseigné.",
+              "es": "Eres la mejor. Pregunté por ahí.",
+              "it": "Sei la migliore. Mi sono informato.",
+              "pl": "Jesteś najlepsza. Wypytywałem.",
+              "pt": "Você é a melhor. Perguntei por aí.",
+              "cs": "Jsi nejlepší. Vyptával jsem se.",
+              "tr": "En iyisi sensin. Etrafa sordum.",
+              "ja": "あんたが最高だって聞いた。あちこち訊いて回ったんだ。",
+              "zh": "你是最好的。我四处打听过了。",
+              "ko": "네가 최고라더군. 여기저기 물어봤어."
+            },
+            "next": "honest",
+            "sets": {
+              "jenassa.trust": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "You were the cheapest.",
+              "ru": "Ты была самой дешёвой.",
+              "uk": "Ти була найдешевшою.",
+              "de": "Du warst die Billigste.",
+              "fr": "Tu étais la moins chère.",
+              "es": "Eras la más barata.",
+              "it": "Eri la più economica.",
+              "pl": "Byłaś najtańsza.",
+              "pt": "Você era a mais barata.",
+              "cs": "Byla jsi nejlevnější.",
+              "tr": "En ucuz olan sendin.",
+              "ja": "一番安かったからさ。",
+              "zh": "因为你最便宜。",
+              "ko": "제일 싸서."
+            },
+            "next": "cheap",
+            "sets": {
+              "jenassa.trust": "-1"
+            }
+          }
+        ],
+        "test": 1
+      },
+      "flirt": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Trouble. Hm.",
+              "ru": "Неприятности. Хм.",
+              "uk": "Неприємності. Хм.",
+              "de": "Ärger. Hm.",
+              "fr": "Un problème. Hm.",
+              "es": "Un problema. Hm.",
+              "it": "Guai. Hm.",
+              "pl": "Kłopoty. Hm.",
+              "pt": "Encrenca. Hm.",
+              "cs": "Průšvih. Hm.",
+              "tr": "Bela. Hm.",
+              "ja": "厄介事、ね。",
+              "zh": "麻烦,嗯。",
+              "ko": "말썽이라. 흠."
+            },
+            "emotion": "surprised"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Most people say that like a warning. You say it like an invitation.",
+              "ru": "Большинство говорит это как предупреждение. А ты как приглашение.",
+              "uk": "Більшість кажуть це як застереження. А ти як запрошення.",
+              "de": "Die meisten sagen das wie eine Warnung. Du sagst es wie eine Einladung.",
+              "fr": "La plupart des gens disent ça comme un avertissement. Toi, tu le dis comme une invitation.",
+              "es": "La mayoría lo dice como una advertencia. Tú lo dices como una invitación.",
+              "it": "La maggior parte della gente lo dice come un avvertimento. Tu lo dici come un invito.",
+              "pl": "Większość ludzi mówi to jak ostrzeżenie. Ty mówisz to jak zaproszenie.",
+              "pt": "A maioria diz isso como um aviso. Você diz como um convite.",
+              "cs": "Většina lidí to říká jako varování. Ty to říkáš jako pozvání.",
+              "tr": "Çoğu kişi bunu bir uyarı gibi söyler. Sen davet gibi söylüyorsun.",
+              "ja": "たいていの奴はそれを警告みたいに言う。あんたのは誘い文句に聞こえる。",
+              "zh": "大多数人说这话是在警告。你说起来倒像是邀请。",
+              "ko": "대부분은 그 말을 경고처럼 하는데, 넌 초대처럼 말하네."
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Maybe it is one.",
+              "ru": "Может, так и есть.",
+              "uk": "Може, так і є.",
+              "de": "Vielleicht ist es eine.",
+              "fr": "Peut-être que c'en est une.",
+              "es": "Quizá lo sea.",
+              "it": "Forse lo è.",
+              "pl": "Może to i jest zaproszenie.",
+              "pt": "Talvez seja.",
+              "cs": "Možná to pozvání je.",
+              "tr": "Belki de öyledir.",
+              "ja": "そうかもしれない。",
+              "zh": "也许就是。",
+              "ko": "어쩌면 초대일지도."
+            }
+          }
+        ],
+        "next": "night"
+      },
+      "honest": {
+        "scene": "OARE_StandingTwoHandsHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "You asked around. About me.",
+              "ru": "Ты наводил справки. Обо мне.",
+              "uk": "Ти розпитував. Про мене.",
+              "de": "Du hast dich umgehört. Über mich.",
+              "fr": "Tu t'es renseigné. Sur moi.",
+              "es": "Preguntaste por ahí. Sobre mí.",
+              "it": "Ti sei informato. Su di me.",
+              "pl": "Wypytywałeś. O mnie.",
+              "pt": "Você perguntou por aí. Sobre mim.",
+              "cs": "Vyptával ses. Na mě.",
+              "tr": "Etrafa sormuşsun. Benim hakkımda.",
+              "ja": "訊いて回った。あたしのことを。",
+              "zh": "你四处打听过。打听我。",
+              "ko": "물어봤다고. 내 얘기를."
+            },
+            "emotion": "happy"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "And what did they say? Don't spare my feelings. I keep very few of them.",
+              "ru": "И что же сказали? Меня можно не щадить, чувств у меня почти не осталось.",
+              "uk": "І що ж сказали? Мене можна не щадити, почуттів у мене майже не лишилося.",
+              "de": "Und was haben sie gesagt? Schon mich nicht. Ich habe kaum Gefühle übrig.",
+              "fr": "Et que t'a-t-on dit ? Ne m'épargne pas. Il m'en reste très peu, des sentiments.",
+              "es": "¿Y qué dijeron? No me ahorres nada. Me quedan muy pocos sentimientos.",
+              "it": "E cosa hanno detto? Non risparmiare i miei sentimenti. Ne tengo pochissimi.",
+              "pl": "I co powiedzieli? Nie oszczędzaj moich uczuć. Mam ich niewiele.",
+              "pt": "E o que disseram? Não poupe meus sentimentos. Sobraram pouquíssimos.",
+              "cs": "A co řekli? Neušetřuj mé city. Mám jich pramálo.",
+              "tr": "Peki ne dediler? Duygularımı esirgeme. Pek azı kaldı zaten.",
+              "ja": "で、なんて言われた? 気は遣わなくていい。そんなもの、ほとんど持ち合わせてないからね。",
+              "zh": "他们怎么说的?别顾及我的感受,我本来也没几分感受。",
+              "ko": "뭐라고 하던데? 기분 생각해 줄 필요 없어. 그런 건 거의 안 갖고 다니니까."
+            }
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "That you've never left a client behind.",
+              "ru": "Что ты ни разу не бросала клиента.",
+              "uk": "Що ти жодного разу не кидала клієнта.",
+              "de": "Dass du nie einen Auftraggeber zurückgelassen hast.",
+              "fr": "Que tu n'as jamais abandonné un client.",
+              "es": "Que nunca has dejado atrás a un cliente.",
+              "it": "Che non hai mai lasciato indietro un cliente.",
+              "pl": "Że nigdy nie zostawiłaś klienta na pastwę losu.",
+              "pt": "Que você nunca abandonou um cliente.",
+              "cs": "Že jsi nikdy nenechala klienta za sebou.",
+              "tr": "Bir müşteriyi asla yarı yolda bırakmadığını.",
+              "ja": "依頼人を置き去りにしたことは一度もない、ってさ。",
+              "zh": "说你从没丢下过雇主。",
+              "ko": "의뢰인을 두고 간 적이 한 번도 없다고."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "That one's true. Don't spread it. It's bad for the mystery.",
+              "ru": "Это правда. Только не распространяйся, это вредит загадочности.",
+              "uk": "Це правда. Тільки не розповсюджуй, це шкодить таємничості.",
+              "de": "Das stimmt. Erzähl es nicht weiter. Das schadet dem Geheimnisvollen.",
+              "fr": "Celle-là est vraie. Ne le répète pas. Ça nuit au mystère.",
+              "es": "Esa es cierta. No lo cuentes. Es malo para el misterio.",
+              "it": "Quella è vera. Non spargere la voce. Fa male al mistero.",
+              "pl": "To prawda. Nie rozpowiadaj tego, szkodzi tajemniczości.",
+              "pt": "Essa é verdade. Não espalhe. Faz mal pro mistério.",
+              "cs": "To je pravda. Nešiř to dál, škodí to tajemnosti.",
+              "tr": "Bu doğru. Yayma. Gizemime zarar verir.",
+              "ja": "それは本当だ。広めないでくれよ。謎めいた雰囲気が台無しになる。",
+              "zh": "这倒是真的。别传出去,会毁了我的神秘感。",
+              "ko": "그건 사실이야. 소문내지 마. 신비감이 깨지니까."
+            },
+            "emotion": "shy"
+          }
+        ],
+        "next": "night"
+      },
+      "cheap": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "The cheapest. I'll have that carved on my tomb.",
+              "ru": "Самой дешёвой. Так и выбью на своей могиле.",
+              "uk": "Найдешевшою. Так і вирізьблю на своїй могилі.",
+              "de": "Die Billigste. Das lasse ich mir auf den Grabstein meißeln.",
+              "fr": "La moins chère. Je le ferai graver sur ma tombe.",
+              "es": "La más barata. Haré que lo graben en mi tumba.",
+              "it": "La più economica. Me lo farò scolpire sulla tomba.",
+              "pl": "Najtańsza. Każę to wyryć na swoim grobie.",
+              "pt": "A mais barata. Vou mandar gravar isso no meu túmulo.",
+              "cs": "Nejlevnější. Nechám si to vytesat na hrob.",
+              "tr": "En ucuzu. Mezar taşıma bunu yazdıracağım.",
+              "ja": "一番安かった、ね。墓石に彫っておくよ。",
+              "zh": "最便宜。我要把这句刻在我的墓碑上。",
+              "ko": "제일 싸서라. 내 묘비에 새겨 두지."
+            },
+            "emotion": "angry"
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Fine. Cheap blades still cut. Just don't expect me to laugh at your jokes.",
+              "ru": "Ладно. Дешёвые клинки тоже режут. Только не жди, что я буду смеяться над твоими шутками.",
+              "uk": "Гаразд. Дешеві клинки теж ріжуть. Тільки не чекай, що я сміятимусь з твоїх жартів.",
+              "de": "Schön. Billige Klingen schneiden trotzdem. Erwarte nur nicht, dass ich über deine Witze lache.",
+              "fr": "Soit. Les lames bon marché coupent quand même. N'attends juste pas que je rie de tes blagues.",
+              "es": "Bien. Las espadas baratas también cortan. Pero no esperes que me ría de tus chistes.",
+              "it": "Va bene. Le lame economiche tagliano lo stesso. Solo non aspettarti che rida alle tue battute.",
+              "pl": "Dobra. Tanie ostrza też tną. Tylko nie oczekuj, że będę się śmiać z twoich żartów.",
+              "pt": "Tudo bem. Lâmina barata também corta. Só não espere que eu ria das suas piadas.",
+              "cs": "Dobrá. I levné čepele řežou. Jen nečekej, že se budu smát tvým vtipům.",
+              "tr": "Peki. Ucuz kılıçlar da keser. Yeter ki şakalarına gülmemi bekleme.",
+              "ja": "いいさ。安物の刃でも切れる。ただし、あんたの冗談で笑うとは思わないでくれ。",
+              "zh": "行。便宜的刀照样能砍人。只是别指望我会被你的笑话逗笑。",
+              "ko": "좋아. 싼 칼도 베이긴 베여. 다만 네 농담에 웃어 줄 거라곤 기대하지 마."
+            }
+          }
+        ],
+        "next": "night"
+      },
+      "night": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "The fire burns low. Upstairs, someone snores loud enough to wake a draugr.",
+              "ru": "Огонь догорает. Наверху кто-то храпит так, что и драугра разбудит.",
+              "uk": "Вогонь догорає. Нагорі хтось хропе так, що й драугра розбудить.",
+              "de": "Das Feuer brennt nieder. Oben schnarcht jemand laut genug, um einen Draugr zu wecken.",
+              "fr": "Le feu faiblit. À l'étage, quelqu'un ronfle assez fort pour réveiller un draugr.",
+              "es": "El fuego languidece. Arriba, alguien ronca tan fuerte que despertaría a un draugr.",
+              "it": "Il fuoco si spegne. Al piano di sopra qualcuno russa abbastanza forte da svegliare un draugr.",
+              "pl": "Ogień dogasa. Na górze ktoś chrapie tak głośno, że obudziłby draugra.",
+              "pt": "O fogo está baixo. No andar de cima, alguém ronca alto o bastante para acordar um draugr.",
+              "cs": "Oheň dohořívá. Nahoře někdo chrápe tak hlasitě, že by vzbudil i draugra.",
+              "tr": "Ateş sönmeye yüz tutmuş. Üst katta biri bir draugr'u uyandıracak kadar yüksek sesle horluyor.",
+              "ja": "火が弱まっていく。二階では誰かが、ドラウグルも目を覚ますほどのいびきをかいている。",
+              "zh": "火渐渐弱了。楼上有人鼾声如雷,连亡灵都要被吵醒。",
+              "ko": "불이 잦아든다. 위층에서 누군가 드라우거도 깨울 만큼 크게 코를 곤다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "It's late, Dragonborn. Either you have a room here, or you're about to ask for one.",
+              "ru": "Уже поздно, Довакин. Либо у тебя здесь есть комната, либо ты сейчас попросишь её снять.",
+              "uk": "Вже пізно, Довакіне. Або в тебе тут є кімната, або ти зараз її попросиш.",
+              "de": "Es ist spät, Drachenblut. Entweder hast du hier ein Zimmer, oder du willst gleich eins.",
+              "fr": "Il est tard, Enfant de dragon. Soit tu as une chambre ici, soit tu vas bientôt en demander une.",
+              "es": "Es tarde, Sangre de dragón. O tienes una habitación aquí o estás a punto de pedir una.",
+              "it": "È tardi, Sangue di drago. O hai una stanza qui, o stai per chiederne una.",
+              "pl": "Późno już, Dovahkiinie. Albo masz tu pokój, albo zaraz o niego poprosisz.",
+              "pt": "Já é tarde, Dragonborn. Ou você tem um quarto aqui, ou está prestes a pedir um.",
+              "cs": "Je pozdě, Dovahkiine. Buď tu máš pokoj, nebo si o něj za chvíli řekneš.",
+              "tr": "Geç oldu, Dragonborn. Ya burada odan var ya da şimdi isteyeceksin.",
+              "ja": "もう遅いよ、ドラゴンボーン。ここに部屋を取ってるか、これから取ろうとしてるかのどっちかだろ。",
+              "zh": "不早了,龙裔。你要么已经订了房,要么正打算开口订一间。",
+              "ko": "밤이 깊었어, 드래곤본. 여기 방을 잡아 놨거나, 지금 잡으려던 참이겠지."
+            }
+          }
+        ],
+        "prompt": {
+          "en": "Before the night ends…",
+          "ru": "Пока ночь не кончилась…",
+          "uk": "Поки ніч не скінчилася…",
+          "de": "Bevor die Nacht endet …",
+          "fr": "Avant la fin de la nuit…",
+          "es": "Antes de que acabe la noche…",
+          "it": "Prima che la notte finisca…",
+          "pl": "Zanim noc się skończy…",
+          "pt": "Antes que a noite acabe…",
+          "cs": "Než noc skončí…",
+          "tr": "Gece bitmeden…",
+          "ja": "夜が終わる前に…",
+          "zh": "夜色未尽之前……",
+          "ko": "밤이 끝나기 전에…"
+        },
+        "choices": [
+          {
+            "text": {
+              "en": "Kiss her",
+              "ru": "Поцеловать её",
+              "uk": "Поцілувати її",
+              "de": "Sie küssen",
+              "fr": "L'embrasser",
+              "es": "Besarla",
+              "it": "Baciarla",
+              "pl": "Pocałować ją",
+              "pt": "Beijá-la",
+              "cs": "Políbit ji",
+              "tr": "Onu öp",
+              "ja": "彼女にキスする",
+              "zh": "吻她",
+              "ko": "그녀에게 키스한다"
+            },
+            "next": "kiss",
+            "sets": {
+              "jenassa.kissed": 1,
+              "jenassa.trust": "+1"
+            }
+          },
+          {
+            "text": {
+              "en": "Take her hand",
+              "ru": "Взять её за руку",
+              "uk": "Взяти її за руку",
+              "de": "Ihre Hand nehmen",
+              "fr": "Lui prendre la main",
+              "es": "Tomarle la mano",
+              "it": "Prenderle la mano",
+              "pl": "Wziąć ją za rękę",
+              "pt": "Pegar a mão dela",
+              "cs": "Vzít ji za ruku",
+              "tr": "Elini tut",
+              "ja": "彼女の手を取る",
+              "zh": "牵起她的手",
+              "ko": "그녀의 손을 잡는다"
+            },
+            "next": "hand"
+          },
+          {
+            "text": {
+              "en": "Say good night",
+              "ru": "Пожелать спокойной ночи",
+              "uk": "Побажати на добраніч",
+              "de": "Gute Nacht sagen",
+              "fr": "Souhaiter bonne nuit",
+              "es": "Dar las buenas noches",
+              "it": "Dire buonanotte",
+              "pl": "Powiedzieć dobranoc",
+              "pt": "Dar boa noite",
+              "cs": "Popřát dobrou noc",
+              "tr": "İyi geceler de",
+              "ja": "おやすみを言う",
+              "zh": "道晚安",
+              "ko": "잘 자라고 말한다"
+            },
+            "next": "goodnight"
+          }
+        ],
+        "test": 0
+      },
+      "kiss": {
+        "scene": "OARE_StandingKiss",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": {
+              "en": "For a moment the whole tavern seems to hold its breath.",
+              "ru": "На миг вся таверна словно затаила дыхание.",
+              "uk": "На мить уся таверна ніби затамувала подих.",
+              "de": "Einen Moment lang scheint die ganze Taverne den Atem anzuhalten.",
+              "fr": "Un instant, toute la taverne semble retenir son souffle.",
+              "es": "Por un momento, toda la taberna parece contener el aliento.",
+              "it": "Per un istante l'intera taverna sembra trattenere il fiato.",
+              "pl": "Przez chwilę cała karczma zdaje się wstrzymywać oddech.",
+              "pt": "Por um instante, a taverna inteira parece prender a respiração.",
+              "cs": "Na okamžik jako by celá hospoda zadržela dech.",
+              "tr": "Bir an için bütün meyhane nefesini tutmuş gibi olur.",
+              "ja": "一瞬、酒場じゅうが息を止めたようだった。",
+              "zh": "一时间,整座酒馆仿佛都屏住了呼吸。",
+              "ko": "한순간, 주점 전체가 숨을 죽인 듯하다."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Well. That wasn't in the contract.",
+              "ru": "Ну надо же. Этого в контракте не было.",
+              "uk": "Ну надо ж. Цього в контракті не було.",
+              "de": "Nun. Das stand nicht im Vertrag.",
+              "fr": "Eh bien. Ce n'était pas dans le contrat.",
+              "es": "Vaya. Eso no estaba en el contrato.",
+              "it": "Bene. Questo non era nel contratto.",
+              "pl": "No proszę. Tego nie było w umowie.",
+              "pt": "Bem. Isso não estava no contrato.",
+              "cs": "No vida. Tohle ve smlouvě nebylo.",
+              "tr": "Eh. Bu sözleşmede yoktu.",
+              "ja": "へえ。契約にはなかったな。",
+              "zh": "嗯。合同里可没写这一条。",
+              "ko": "흠. 계약서엔 없던 일인데."
+            },
+            "emotion": "surprised"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Should I add a clause?",
+              "ru": "Добавить пункт?",
+              "uk": "Додати пункт?",
+              "de": "Soll ich eine Klausel ergänzen?",
+              "fr": "Je devrais ajouter une clause ?",
+              "es": "¿Añado una cláusula?",
+              "it": "Aggiungo una clausola?",
+              "pl": "Mam dodać punkt?",
+              "pt": "Quer que eu acrescente uma cláusula?",
+              "cs": "Mám přidat bod?",
+              "tr": "Bir madde ekleyeyim mi?",
+              "ja": "条項を足すか?",
+              "zh": "要我加一条条款吗?",
+              "ko": "조항을 하나 추가할까?"
+            },
+            "emotion": "aroused"
+          }
+        ],
+        "next": "clause"
+      },
+      "clause": {
+        "scene": "OARE_StandingEmbraceKiss",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Add several. I read contracts very slowly.",
+              "ru": "Добавь несколько. Контракты я читаю очень медленно.",
+              "uk": "Додай кілька. Контракти я читаю дуже повільно.",
+              "de": "Gleich mehrere. Ich lese Verträge sehr langsam.",
+              "fr": "Ajoutes-en plusieurs. Je lis les contrats très lentement.",
+              "es": "Añade varias. Leo los contratos muy despacio.",
+              "it": "Aggiungine diverse. Leggo i contratti molto lentamente.",
+              "pl": "Dodaj kilka. Umowy czytam bardzo powoli.",
+              "pt": "Acrescente várias. Eu leio contratos bem devagar.",
+              "cs": "Přidej jich několik. Smlouvy čtu velmi pomalu.",
+              "tr": "Birkaç tane ekle. Sözleşmeleri çok yavaş okurum.",
+              "ja": "いくつでも足しな。あたしは契約書を読むのが遅いんだ。",
+              "zh": "多加几条。我读合同读得很慢。",
+              "ko": "여러 개 추가해. 난 계약서를 아주 천천히 읽거든."
+            },
+            "emotion": "aroused"
+          }
+        ],
+        "next": "dawn"
+      },
+      "hand": {
+        "scene": "OARE_StandingHandHolding",
+        "fallback": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Your hands are warm. Mine are always cold. Dunmer blood, or bad habits. Nobody's ever sure which.",
+              "ru": "У тебя тёплые руки. А у меня вечно холодные. То ли кровь данмеров, то ли дурные привычки. Никто не знает точно.",
+              "uk": "У тебе теплі руки. А в мене завжди холодні. Чи то кров данмерів, чи то погані звички. Ніхто не знає напевно.",
+              "de": "Deine Hände sind warm. Meine sind immer kalt. Dunmer-Blut oder schlechte Angewohnheiten. Man weiß nie genau, was von beidem.",
+              "fr": "Tes mains sont chaudes. Les miennes sont toujours froides. Le sang dunmer, ou de mauvaises habitudes. Personne n'a jamais su lequel.",
+              "es": "Tus manos están calientes. Las mías siempre están frías. Sangre dunmer o malos hábitos. Nadie sabe nunca cuál de las dos.",
+              "it": "Le tue mani sono calde. Le mie sono sempre fredde. Sangue dunmer o cattive abitudini. Nessuno è mai sicuro quale.",
+              "pl": "Masz ciepłe dłonie. Moje są zawsze zimne. Krew Dunmerów albo złe nawyki. Nikt nie wie, co z tego.",
+              "pt": "Suas mãos são quentes. As minhas vivem frias. Sangue Dunmer ou maus hábitos. Ninguém nunca tem certeza.",
+              "cs": "Máš teplé ruce. Moje jsou pořád studené. Dunmerská krev, nebo špatné návyky. Nikdo neví, co z toho.",
+              "tr": "Ellerin sıcak. Benimkiler hep soğuk. Dunmer kanı ya da kötü alışkanlıklar. Hangisi olduğunu kimse bilmez.",
+              "ja": "あんたの手、温かいね。あたしのはいつも冷たい。ダンマーの血か、悪い癖か。どっちなのか誰にもわからない。",
+              "zh": "你的手好暖。我的总是冰凉。是黑暗精灵的血,还是坏习惯,谁也说不准。",
+              "ko": "네 손 따뜻하네. 내 손은 늘 차가워. 던머의 피 때문인지 나쁜 버릇 때문인지, 아무도 몰라."
+            },
+            "emotion": "shy"
+          },
+          {
+            "who": "player",
+            "text": {
+              "en": "Then I'll keep them warm.",
+              "ru": "Тогда я буду их согревать.",
+              "uk": "Тоді я їх зігріватиму.",
+              "de": "Dann halte ich sie warm.",
+              "fr": "Alors je les garderai au chaud.",
+              "es": "Entonces las mantendré calientes.",
+              "it": "Allora le terrò al caldo.",
+              "pl": "To będę je ogrzewał.",
+              "pt": "Então vou mantê-las aquecidas.",
+              "cs": "Tak jim budu dělat teplo.",
+              "tr": "O zaman onları ısıtırım.",
+              "ja": "なら、俺が温めておくよ。",
+              "zh": "那我来把它们焐热。",
+              "ko": "그럼 내가 계속 따뜻하게 해 줄게."
+            }
+          },
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Careful. I might hold you to that.",
+              "ru": "Осторожнее. Я ведь могу и потребовать.",
+              "uk": "Обережніше. Я ж можу й вимагати.",
+              "de": "Vorsicht. Ich könnte dich beim Wort nehmen.",
+              "fr": "Attention. Je pourrais te prendre au mot.",
+              "es": "Cuidado. Podría tomarte la palabra.",
+              "it": "Attento. Potrei prenderti in parola.",
+              "pl": "Ostrożnie. Mogę cię z tego rozliczyć.",
+              "pt": "Cuidado. Eu posso te cobrar isso.",
+              "cs": "Opatrně. Ještě tě za slovo chytnu.",
+              "tr": "Dikkat et. Sözünü tutmanı isteyebilirim.",
+              "ja": "気をつけな。本気にするかもよ。",
+              "zh": "小心点。我可能会当真。",
+              "ko": "조심해. 진짜로 믿어 버릴 수도 있으니까."
+            }
+          }
+        ],
+        "next": "dawn"
+      },
+      "goodnight": {
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Good night, then. I'll be here at dawn, sharpened and sober. Mostly sober.",
+              "ru": "Тогда спокойной ночи. На рассвете я буду здесь, наточенная и трезвая. Почти трезвая.",
+              "uk": "Тоді на добраніч. На світанку я буду тут, нагострена й твереза. Майже твереза.",
+              "de": "Dann gute Nacht. Im Morgengrauen bin ich hier, geschliffen und nüchtern. Größtenteils nüchtern.",
+              "fr": "Bonne nuit, alors. Je serai là à l'aube, affûtée et sobre. Enfin, presque sobre.",
+              "es": "Buenas noches, entonces. Estaré aquí al amanecer, afilada y sobria. Casi sobria.",
+              "it": "Allora buonanotte. Sarò qui all'alba, affilata e sobria. Quasi sobria.",
+              "pl": "Dobranoc, w takim razie. O świcie będę tutaj, naostrzona i trzeźwa. Prawie trzeźwa.",
+              "pt": "Boa noite, então. Estarei aqui ao amanhecer, afiada e sóbria. Quase sóbria.",
+              "cs": "Tak dobrou noc. Za úsvitu tu budu, nabroušená a střízlivá. Skoro střízlivá.",
+              "tr": "İyi geceler o zaman. Şafakta burada olurum, bilenmiş ve ayık. Neredeyse ayık.",
+              "ja": "じゃあ、おやすみ。夜明けにはここにいるよ。研ぎ澄まして、しらふでね。ほぼしらふで。",
+              "zh": "那就晚安了。天亮时我会在这儿,刀磨得锋利,人是清醒的。大部分清醒。",
+              "ko": "그럼 잘 자. 새벽엔 여기 있을 거야. 날 세우고, 멀쩡한 정신으로. 거의 멀쩡하게."
+            }
+          }
+        ],
+        "next": "dawn"
+      },
+      "dawn": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          {
+            "who": "jenassa",
+            "text": {
+              "en": "Dawn, Dragonborn. Don't make me come looking for you.",
+              "ru": "Рассвет, Довакин. Не заставляй меня тебя искать.",
+              "uk": "Світанок, Довакіне. Не змушуй мене тебе шукати.",
+              "de": "Morgengrauen, Drachenblut. Zwing mich nicht, dich suchen zu kommen.",
+              "fr": "L'aube, Enfant de dragon. Ne m'oblige pas à venir te chercher.",
+              "es": "Amanece, Sangre de dragón. No me obligues a ir a buscarte.",
+              "it": "Alba, Sangue di drago. Non costringermi a venirti a cercare.",
+              "pl": "Świt, Dovahkiinie. Nie każ mi cię szukać.",
+              "pt": "Amanheceu, Dragonborn. Não me obrigue a ir te procurar.",
+              "cs": "Úsvit, Dovahkiine. Nenuť mě tě hledat.",
+              "tr": "Şafak oldu, Dragonborn. Seni aramaya gelmek zorunda bırakma beni.",
+              "ja": "夜明けだ、ドラゴンボーン。探しに行かせないでくれよ。",
+              "zh": "天亮了,龙裔。别逼我去找你。",
+              "ko": "새벽이야, 드래곤본. 날 찾으러 오게 만들지 마."
+            },
+            "emotion": "default"
+          },
+          {
+            "who": "narrator",
+            "text": {
+              "en": "Whatever the contract says, you suspect it will be renegotiated.",
+              "ru": "Что бы ни говорилось в контракте, ты подозреваешь, что его пересмотрят.",
+              "uk": "Що б не говорилося в контракті, ти підозрюєш, що його переглянуть.",
+              "de": "Was auch immer im Vertrag steht, du ahnst, dass er neu verhandelt wird.",
+              "fr": "Quoi que dise le contrat, tu soupçonnes qu'il sera renégocié.",
+              "es": "Sea lo que sea que diga el contrato, sospechas que será renegociado.",
+              "it": "Qualunque cosa dica il contratto, sospetti che verrà rinegoziato.",
+              "pl": "Cokolwiek mówi umowa, podejrzewasz, że zostanie renegocjowana.",
+              "pt": "Seja o que o contrato diga, você suspeita que ele será renegociado.",
+              "cs": "Ať už smlouva říká cokoli, tušíš, že se bude přehodnocovat.",
+              "tr": "Sözleşmede ne yazarsa yazsın, yeniden pazarlık edileceğinden şüphelenirsin.",
+              "ja": "契約書に何と書いてあろうと、そのうち結び直すことになる気がしてくる。",
+              "zh": "不管合同上怎么写,你隐约觉得迟早要重新谈。",
+              "ko": "계약서에 뭐라고 쓰여 있든, 조만간 다시 협상하게 될 것 같다."
+            }
+          }
+        ],
+        "end": true
+      }
+    },
+    "sets": {
+      "jenassa.ch1": 1
+    },
+    "memory": "{player} hired {jenassa} as a sellsword at the Drunken Huntsman in Whiterun, and they talked by the fire until late. {jenassa} promised to be ready at dawn.",
+    "memoryInterrupted": "{player} talked with {jenassa} about hiring her sword at the Drunken Huntsman, but the evening was cut short."
+  }
+}

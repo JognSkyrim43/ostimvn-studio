@@ -1,0 +1,40 @@
+{
+  "lydia-aela-campfire": {
+    "title": { "en": "Stories by the fire" },
+    "pairing": "MFF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" }, "aela": { "id": "Skyrim.esm|01A696" } },
+    "setup": {
+      "positions": ["player", "lydia", "aela"],
+      "dominant": ["player"],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "requires": { "nearby": { "aela": 2000 } },
+    "start": "fire",
+    "beats": {
+      "fire": {
+        "scene": "OStim3PStandingMFF",
+        "say": [
+          { "who": "narrator", "text": "The fire cracks. {aela} drops a brace of rabbits beside it." },
+          { "who": "aela", "text": "Your housecarl says you once fell off a horse. Twice." },
+          { "who": "lydia", "text": "Three times. I was being kind." }
+        ],
+        "next": "laugh"
+      },
+      "laugh": {
+        "scene": "OA3PP_3PStandingKissF1HoldF2Hand",
+        "fallback": "OStim3PStandingMFF",
+        "say": [
+          { "who": "player", "text": "The horse was cursed. Everyone knows that." },
+          { "who": "aela", "text": "Cursed. Of course it was.", "emotion": "happy" },
+          { "who": "narrator", "text": "{partners} trade a look across the fire." }
+        ],
+        "end": true
+      }
+    },
+    "trigger": ["manual", "quest"],
+    "memory": "{lydia} and {aela} sat with {player} by a campfire, roasting the rabbits {aela} had caught and laughing about the times {player} fell off a horse."
+  }
+}

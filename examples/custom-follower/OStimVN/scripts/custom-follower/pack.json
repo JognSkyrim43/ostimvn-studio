@@ -1,0 +1,11 @@
+{
+  "name": "Ingrid, a follower of her own",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Example 4: a new NPC from the mod's own plugin, with a portrait pack and scripts bound to her id.",
+  "category": "Examples",
+  "summary": "A new NPC from the mod's own plugin, with portraits.",
+  "order": 2,
+  "requires": [],
+  "status": "draft"
+}

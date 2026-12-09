@@ -1,0 +1,44 @@
+{
+  "ingrid-meeting": {
+    "title": { "en": "Ingrid: a new friend" },
+    "trigger": "quest",
+    "cast": { "ingrid": { "id": "OSVEx_Ingrid.esp|000801" } },
+    "setup": { "positions": ["player", "ingrid"], "undress": false, "auto": false },
+    "requires": { "quest": { "OSVEx_Ingrid.esp|000802": ">=10" } },
+    "start": "greet",
+    "beats": {
+      "greet": {
+        "scene": "OStim2PStandingApartMF",
+        "next": "pat",
+        "say": [
+          { "who": "ingrid", "emotion": "happy", "text": { "en": "You actually came back! Nobody comes back to Ivarstead." } },
+          { "who": "player", "text": { "en": "I said I would." } }
+        ]
+      },
+      "pat": {
+        "scene": "OStim2PStandingHeadPattingMF",
+        "end": true,
+        "say": [
+          { "who": "ingrid", "emotion": "shy", "text": { "en": "Hey! I'm not a mabbit. ...Fine. Once more." } }
+        ]
+      }
+    }
+  },
+  "ingrid-chat": {
+    "title": { "en": "Ingrid: small talk" },
+    "trigger": "manual",
+    "priority": 5,
+    "cast": { "ingrid": { "id": "OSVEx_Ingrid.esp|000801" } },
+    "requires": { "flags": { "ingrid.met": ">=1" } },
+    "start": "chat",
+    "beats": {
+      "chat": {
+        "end": true,
+        "say": [
+          { "who": "ingrid", "text": { "en": "Did you know the steps to High Hrothgar number seven thousand? I counted. Twice." } }
+        ]
+      }
+    },
+    "sets": { "ingrid.chats": "+1" }
+  }
+}

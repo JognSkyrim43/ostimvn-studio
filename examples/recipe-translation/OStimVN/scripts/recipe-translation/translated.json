@@ -1,0 +1,36 @@
+{
+  "recipe-translation": {
+    "title": { "en": "A warm hand", "de": "Eine warme Hand" },
+    "pairing": "MF",
+    "cast": { "companion": {} },
+    "setup": { "positions": ["player", "companion"], "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "cold",
+    "beats": {
+      "cold": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "companion", "text": { "en": "Your hands are cold, {player}.", "de": "Deine Hände sind kalt, {player}." } },
+          { "who": "player", "text": { "en": "Then warm them.", "de": "Dann wärm sie." } }
+        ],
+        "prompt": { "en": "What do you do?", "de": "Was tust du?" },
+        "choices": [
+          { "text": { "en": "Hold out your hands", "de": "Halte deine Hände hin" }, "next": "hands" },
+          { "text": { "en": "Laugh", "de": "Lachen" }, "next": "laugh" }
+        ]
+      },
+      "hands": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "say": [
+          { "who": "companion", "text": { "en": "Better?", "de": "Besser?" }, "emotion": "happy" }
+        ],
+        "end": true
+      },
+      "laugh": {
+        "say": [
+          { "who": "companion", "text": { "en": "Suit yourself.", "de": "Wie du willst." } }
+        ],
+        "end": true
+      }
+    }
+  }
+}

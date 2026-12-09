@@ -1,0 +1,64 @@
+{
+  "recipe-flags-ch1": {
+    "title": "Chapter 1: The bridge",
+    "pairing": "MF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": { "positions": ["player", "lydia"], "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "bridge",
+    "beats": {
+      "bridge": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "lydia", "text": "The bridge is out. We go around, or we wade." }
+        ],
+        "choices": [
+          { "text": "Take her hand and wade", "next": "wade", "sets": { "recipe.trust": "+1" } },
+          { "text": "Go around", "next": "around" }
+        ]
+      },
+      "wade": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "say": [ { "who": "lydia", "text": "Cold! Don't let go.", "emotion": "happy" } ],
+        "end": true
+      },
+      "around": {
+        "say": [ { "who": "lydia", "text": "The long way, then. Sensible." } ],
+        "end": true
+      }
+    },
+    "sets": { "recipe.ch1": 1 }
+  },
+  "recipe-flags-ch2-warm": {
+    "title": "Chapter 2: Dry clothes",
+    "pairing": "MF",
+    "priority": 10,
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": { "positions": ["player", "lydia"], "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "requires": { "flags": { "recipe.ch1": 1, "recipe.trust": ">=1" } },
+    "start": "fire",
+    "beats": {
+      "fire": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [ { "who": "lydia", "text": "You held on the whole way across. I noticed.", "emotion": "shy" } ],
+        "end": true
+      }
+    },
+    "sets": { "recipe.ch2": 1 }
+  },
+  "recipe-flags-ch2-cool": {
+    "title": "Chapter 2: Dry clothes",
+    "pairing": "MF",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": { "positions": ["player", "lydia"], "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "requires": { "flags": { "recipe.ch1": 1, "recipe.trust": "==0" } },
+    "start": "fire",
+    "beats": {
+      "fire": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [ { "who": "lydia", "text": "Dry boots. The long way was worth it." } ],
+        "end": true
+      }
+    },
+    "sets": { "recipe.ch2": 1 }
+  }
+}

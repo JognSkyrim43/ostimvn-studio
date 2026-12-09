@@ -1,0 +1,79 @@
+{
+  "recipe-versions": {
+    "title": "Shelter from the rain",
+    "pairing": "MF",
+    "cast": { "companion": {} },
+    "setup": {
+      "positions": ["player", "companion"],
+      "dominant": ["player"],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "start": "rain",
+    "beats": {
+      "rain": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "narrator", "text": "The rain comes down hard. You both duck under the same ledge." },
+          { "who": "companion", "text": "Well. This is cosy." }
+        ],
+        "next": "close"
+      },
+      "close": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "player", "text": "Come closer. You're soaked." },
+          { "who": "companion", "text": "So are you, {player}.", "emotion": "happy" }
+        ],
+        "end": true
+      }
+    }
+  },
+  "recipe-versions-ff": {
+    "versionOf": "recipe-versions",
+    "pairing": "FF",
+    "start": "rain",
+    "beats": {
+      "rain": {
+        "scene": "OStim2PStandingCloseFF",
+        "say": [
+          { "who": "narrator", "text": "The rain comes down hard. You both duck under the same ledge." },
+          { "who": "companion", "text": "Well. This is cosy." }
+        ],
+        "next": "sit"
+      },
+      "sit": {
+        "scene": "OStim2PSittingFF",
+        "say": [
+          { "who": "player", "text": "Sit with me. It will pass." },
+          { "who": "companion", "text": "It had better, {player}.", "emotion": "happy" }
+        ],
+        "end": true
+      }
+    }
+  },
+  "recipe-versions-mm": {
+    "versionOf": "recipe-versions",
+    "pairing": "MM",
+    "start": "rain",
+    "beats": {
+      "rain": {
+        "scene": "OStim2PStandingApartMM",
+        "say": [
+          { "who": "narrator", "text": "The rain comes down hard. You both duck under the same ledge." },
+          { "who": "companion", "text": "Well. This is cosy." }
+        ],
+        "next": "wait"
+      },
+      "wait": {
+        "say": [
+          { "who": "player", "text": "It will pass." },
+          { "who": "companion", "text": "It had better, {player}.", "emotion": "happy" }
+        ],
+        "end": true
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene Preview</title>
+<style>
+:root{--bg:#16181d;--panel:#1f2229;--line:#30343d;--text:#d8dbe0;--dim:#8a909c;--acc:#d9a066;--warn:#e0b050;--bad:#e07070}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px system-ui,sans-serif;overflow:hidden}
+body{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh}
+#side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#side h1{font-size:13px;margin:12px 14px 6px;color:var(--dim);font-weight:600}
+#list{flex:1;min-height:0;overflow:auto}
+.sc{padding:7px 14px;cursor:pointer;border-left:3px solid transparent}
+.sc:hover{background:#262a32}.sc.on{border-left-color:var(--acc);background:#2a2e37}
+.sc small{display:block;color:var(--dim);font-size:11px}
+.badge{display:inline-block;border:1px solid var(--acc);color:var(--acc);border-radius:3px;padding:0 4px;font-size:10px;margin-left:6px;vertical-align:1px}
+#notes{border-top:1px solid var(--line);padding:8px 14px;max-height:25%;overflow:auto;color:var(--warn);font-size:12px}
+#notes:empty{display:none}
+#notes div{margin:2px 0}
+#main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#view{flex:1;min-height:0;position:relative}
+#view canvas{display:block}
+#err{position:absolute;left:10px;top:10px;right:10px;color:var(--bad);font-size:12px;white-space:pre-wrap;pointer-events:none}
+#info{position:absolute;left:10px;bottom:8px;color:var(--dim);font-size:12px;pointer-events:none}
+.row{display:flex;align-items:center;gap:8px;padding:6px 14px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap;min-height:40px}
+.row>b{color:var(--dim);font-weight:600;min-width:74px}
+button,select{background:#2a2e37;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}
+select{max-width:260px}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--acc)}
+#time{color:var(--dim);min-width:110px;text-align:right;font-variant-numeric:tabular-nums}
+label{color:var(--dim)}
+#crumbs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.crumb{padding:2px 6px;border:1px solid var(--line);border-radius:3px}.crumb.cur{border-color:var(--acc);color:var(--acc)}.crumb.done{color:var(--dim)}
+#msg{color:var(--warn)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="side"><h1 id="title">Scenes</h1><div id="list"></div><div id="notes"></div></div>
+<div id="main">
+  <div id="view"><div id="err"></div><div id="info"></div></div>
+  <div class="row" id="navrow"><b>Navigations</b><span id="navs"></span></div>
+  <div class="row" id="pathrow"><b>Go to</b><select id="goto"></select><button id="gobtn">Go</button><span id="crumbs"></span><span id="msg"></span><button id="jump" hidden>Jump with fade</button></div>
+  <div class="row" id="bar">
+    <button id="play">Pause</button><input id="scrub" type="range" min="0" max="1000" value="0"><span id="time"></span>
+    <label>Speed <select id="spd"><option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
+    <label id="spdvar" hidden>Variant <select id="spdsel"></select></label>
+    <label><input id="joints" type="checkbox"> Joints</label>
+    <button id="resetcam">Reset camera</button>
+  </div>
+</div>
+<pre id="debug" hidden></pre>
+<pre id="autotest" hidden></pre>
+<script type="module" src="anim.js"></script>
+</body></html>

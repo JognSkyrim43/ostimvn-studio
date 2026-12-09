@@ -1,0 +1,66 @@
+{
+  "recipe-branching": {
+    "title": "The letter",
+    "pairing": "MF",
+    "cast": { "companion": {} },
+    "setup": { "positions": ["player", "companion"], "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "letter",
+    "beats": {
+      "letter": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "companion", "text": "A courier brought this for you. I didn't read it." },
+          { "who": "companion", "text": "Much." }
+        ],
+        "prompt": "What do you say?",
+        "choices": [
+          { "text": "Thank {companion}", "next": "thanks", "sets": { "recipe.branch.kind": "+1" } },
+          { "text": "Ask what it says", "next": "ask" },
+          { "text": "Say nothing", "next": "quiet", "sets": { "recipe.branch.quiet": 1 } }
+        ],
+        "test": 0
+      },
+      "thanks": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "say": [
+          { "who": "player", "text": "Thank you. Truly." },
+          { "who": "companion", "text": "It was only a letter.", "emotion": "shy" }
+        ],
+        "next": "end"
+      },
+      "ask": {
+        "say": [
+          { "who": "player", "text": "Much? So what does it say?" },
+          { "who": "companion", "text": "That someone in Riften misses you. Should I be worried?" }
+        ],
+        "prompt": "Your answer:",
+        "choices": [
+          { "text": "Laugh it off", "next": "end" },
+          { "text": "Hug {companion}", "next": "hug", "sets": { "recipe.branch.kind": "+1" } }
+        ],
+        "test": 1
+      },
+      "hug": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "player", "text": "Not for a moment." }
+        ],
+        "next": "end"
+      },
+      "quiet": {
+        "say": [
+          { "who": "narrator", "text": "You fold the letter away. {companion} lets it go." }
+        ],
+        "next": "end"
+      },
+      "end": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "companion", "text": "Come on. The road won't walk itself." }
+        ],
+        "end": true
+      }
+    },
+    "memory": "On the road, {companion} handed {player} a letter a courier had brought, and swore she had hardly read it."
+  }
+}

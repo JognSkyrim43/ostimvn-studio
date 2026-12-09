@@ -1,0 +1,82 @@
+{
+  "osvex-inn-arrive": {
+    "title": "A room for the night",
+    "pairing": "MF",
+    "trigger": "quest",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "start": "door",
+    "beats": {
+      "door": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "Warm air, a fire, and the smell of stew. {lydia} pulls off her gloves."
+          },
+          { "who": "lydia", "text": "A roof. A real one. I'd almost forgotten." }
+        ],
+        "next": "close"
+      },
+      "close": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "player", "text": "Then let's stay the night." },
+          { "who": "lydia", "text": "I'll take the bed by the wall.", "emotion": "happy" }
+        ],
+        "end": true
+      }
+    },
+    "memory": "{lydia} and {player} took a room at an inn for the night, glad of a real roof after the road."
+  },
+  "osvex-inn-morning": {
+    "title": "Morning at the inn",
+    "pairing": "MF",
+    "trigger": "quest",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "start": "wake",
+    "beats": {
+      "wake": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "Grey light through the shutters. Someone downstairs is already singing."
+          },
+          { "who": "lydia", "text": "You snore, {player}. Just so you know." }
+        ],
+        "next": "laugh"
+      },
+      "laugh": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "player", "text": "I do not." },
+          {
+            "who": "lydia",
+            "text": "Like a bear in a barrel. Come on, the road's waiting.",
+            "emotion": "happy"
+          }
+        ],
+        "end": true
+      }
+    },
+    "memory": "{lydia} woke {player} at the inn in the morning and teased {player} for snoring like a bear in a barrel."
+  },
+  "osvex-inn-drink": {
+    "title": "A drink by the fire",
+    "pairing": "MF",
+    "trigger": "quest",
+    "cast": { "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "start": "drink",
+    "beats": {
+      "drink": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "narrator", "text": "Two mugs of mead, a corner table, the bard between songs." },
+          { "who": "lydia", "text": "To dry boots and no bandits.", "emotion": "happy" }
+        ],
+        "end": true
+      }
+    },
+    "memory": "{lydia} and {player} shared mead at a corner table by the inn's fire and drank to dry boots and no bandits."
+  }
+}

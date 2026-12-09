@@ -1,0 +1,32 @@
+{
+  "id": "osvex-farkas",
+  "name": "Farkas: Blood of the Wolf",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "A quest made in the Studio: talk to Farkas, follow him at night, and when that story ends he turns into a werewolf (a Transform effect, done by OStimVN.dll). The last start is a spell, Call the wolf. Requires OCreatures.",
+  "category": "Showcase",
+  "summary": "A three-stage quest: Farkas turns into a werewolf at the end of a story, and the next story plays its werewolf version. Requires OCreatures.",
+  "order": 2,
+  "requires": [
+    {
+      "name": "OCreatures",
+      "link": "https://www.loverslab.com/files/file/49059-ocreatures/",
+      "detect": {
+        "plugin": "OCreatures.esp",
+        "type": "werewolf",
+        "scene": "OCr"
+      },
+      "for": "the werewolf actor type: without it the werewolf story doesn't play"
+    },
+    {
+      "name": "OCreatures - FlufyFox Animation Pack",
+      "link": "https://www.loverslab.com/files/file/49059-ocreatures/",
+      "detect": {
+        "type": "werewolf",
+        "scene": "FlufyWerewolf"
+      },
+      "for": "the werewolf scenes FlufyWerewolfGoodBoy-1 and FlufyWerewolfVanhelsingHowl-1 (an animation pack for OCreatures)"
+    }
+  ],
+  "api": 2
+}

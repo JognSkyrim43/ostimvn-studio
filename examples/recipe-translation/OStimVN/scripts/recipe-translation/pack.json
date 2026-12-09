@@ -1,0 +1,11 @@
+{
+  "name": "Recipe: a translation",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "docs/recipes.md, recipe 8: English and German in one file.",
+  "category": "Recipes",
+  "summary": "English and German in one file.",
+  "order": 5,
+  "requires": [],
+  "language": "en"
+}

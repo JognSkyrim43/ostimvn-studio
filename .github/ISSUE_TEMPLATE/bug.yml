@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in OStim VN Studio doesn't work.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: { label: Studio version, description: "Settings > About, or the release file name" }
+    validations: { required: true }
+  - type: input
+    id: core
+    attributes: { label: OStim VN version, description: "MCM page, or the first line of OStimVN.log (if it matters)" }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce, description: "What you did, what you expected, what happened." }
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Error text or log
+      description: "What the Studio showed. Remove your user name from any paths."
+      render: text

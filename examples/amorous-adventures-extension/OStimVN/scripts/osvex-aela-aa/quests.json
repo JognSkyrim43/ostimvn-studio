@@ -1,0 +1,91 @@
+{
+  "plugin": "OSVEx_AelaAA.esp",
+  "extends": {
+    "plugin": "SexLab-AmorousAdventures.esp",
+    "name": "Amorous Adventures",
+    "url": "https://www.nexusmods.com/skyrimspecialedition/mods/48912"
+  },
+  "npcs": {
+    "aela": {
+      "id": "Skyrim.esm|01A696",
+      "name": "Aela",
+      "female": true,
+      "unique": true
+    }
+  },
+  "quests": {
+    "afterhunt": {
+      "title": "After the Hunt",
+      "type": "side",
+      "startsAfter": {
+        "SexLab-AmorousAdventures.esp|0376E9": ">=50"
+      },
+      "stages": [
+        {
+          "stage": 10,
+          "journal": "The Silver Hand is gone and Aela is my lover. She said to find her after dark.",
+          "objectives": [
+            {
+              "text": "Find Aela after dark",
+              "target": "aela",
+              "index": 10
+            }
+          ]
+        },
+        {
+          "stage": 20,
+          "journal": "Aela and I spent the night together. The huntress keeps her word.",
+          "complete": true,
+          "objectives": []
+        }
+      ],
+      "starts": [
+        {
+          "id": "hunt",
+          "npc": "aela",
+          "say": "Still hungry, huntress?",
+          "reply": "Always. Come with me.",
+          "story": "osvex-aela-aa-after-the-hunt",
+          "refuse": "Not now. After dark.",
+          "when": {
+            "stage": 10,
+            "hour": [
+              20,
+              4
+            ],
+            "factions": {
+              "SexLab-AmorousAdventures.esp|011AEC": ">=1"
+            },
+            "pairing": "MF"
+          },
+          "onEnd": {
+            "stage": 20,
+            "globals": {
+              "SexLab-AmorousAdventures.esp|504853": "days+5"
+            }
+          },
+          "endings": {
+            "original": {
+              "quests": {
+                "SexLab-AmorousAdventures.esp|504852": 50
+              }
+            }
+          },
+          "fids": {
+            "topic": "000802",
+            "info": "000803",
+            "branch": "000804"
+          }
+        }
+      ],
+      "fids": {
+        "quest": "000800",
+        "view": "000801"
+      },
+      "aliases": {
+        "aela": 0
+      }
+    }
+  },
+  "nextFormId": "000805"
+}

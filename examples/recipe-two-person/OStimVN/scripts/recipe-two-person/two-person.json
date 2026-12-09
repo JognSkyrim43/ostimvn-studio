@@ -1,0 +1,42 @@
+{
+  "recipe-two-person": {
+    "title": "A word on the road",
+    "pairing": "MF",
+    "cast": { "companion": {} },
+    "setup": {
+      "positions": ["player", "companion"],
+      "furniture": false,
+      "undress": false,
+      "auto": false,
+      "postDialogue": false
+    },
+    "start": "apart",
+    "beats": {
+      "apart": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "narrator", "text": "The wind drops. For a moment the road is silent." },
+          { "who": "companion", "text": "You've been quiet since the river, {player}." },
+          { "who": "player", "text": "Just thinking." }
+        ],
+        "next": "hands"
+      },
+      "hands": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "say": [
+          { "who": "companion", "text": "Thinking about what?", "emotion": "shy" },
+          { "who": "player", "text": "About how far we have come." }
+        ],
+        "next": "hug"
+      },
+      "hug": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "companion", "text": "Far enough to rest for a moment.", "emotion": "happy" },
+          { "who": "narrator", "text": "Neither of you is in a hurry to move on." }
+        ],
+        "end": true
+      }
+    }
+  }
+}

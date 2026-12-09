@@ -1,0 +1,87 @@
+{
+  "plugin": "OSVEx_Farkas.esp",
+  "npcs": { "farkas": { "id": "Skyrim.esm|01A692", "name": "Farkas", "female": false, "unique": true } },
+  "quests": {
+    "blood": {
+      "title": "Blood of the Wolf",
+      "type": "side",
+      "startsWithGame": true,
+      "stages": [
+        {
+          "stage": 10,
+          "journal": "Farkas wants a word with me, now that I know what the Circle is.",
+          "objectives": [{ "text": "Talk to Farkas", "target": "farkas", "index": 10 }]
+        },
+        {
+          "stage": 20,
+          "journal": "Farkas said he would show me something, at night.",
+          "objectives": [{ "text": "Find Farkas at night", "target": "farkas", "index": 20 }]
+        },
+        {
+          "stage": 30,
+          "journal": "Farkas showed me what he is. The wolf is waiting for me.",
+          "objectives": [{ "text": "Go to Farkas", "target": "farkas", "index": 30 }]
+        },
+        {
+          "stage": 40,
+          "journal": "Farkas trusts me with both his faces.",
+          "complete": true,
+          "objectives": []
+        }
+      ],
+      "starts": [
+        {
+          "id": "meet",
+          "npc": "farkas",
+          "say": "Farkas, got a moment?",
+          "reply": "For you? Always.",
+          "story": "farkas-meet",
+          "refuse": "Not now.",
+          "when": { "stage": 10, "quests": { "Skyrim.esm|06E803": ">=200" }, "form": "human" },
+          "onEnd": { "stage": 20 },
+          "fids": { "topic": "000802", "info": "000803", "branch": "000804" }
+        },
+        {
+          "id": "show",
+          "npc": "farkas",
+          "say": "You said you'd show me something.",
+          "reply": "Not here. Come down to the Underforge.",
+          "story": "farkas-show",
+          "refuse": "Not now. Later, when it's dark.",
+          "when": { "stage": 20, "hour": [20, 4], "quests": { "Skyrim.esm|06E803": ">=200" }, "form": "human" },
+          "onEnd": {
+            "stage": 30,
+            "transform": {
+              "npc": "farkas",
+              "into": "werewolf",
+              "back": true,
+              "requires": {
+                "quests": { "Skyrim.esm|06E803": ">=200" },
+                "property": {
+                  "quest": "Skyrim.esm|04B2D9",
+                  "script": "CompanionsHousekeepingScript",
+                  "name": "FarkasHasBeastBlood",
+                  "value": true
+                }
+              }
+            }
+          },
+          "fids": { "topic": "000805", "info": "000806", "branch": "000807" }
+        },
+        {
+          "id": "wolf",
+          "npc": "farkas",
+          "spell": "Call the wolf",
+          "stories": ["farkas-wolf", "farkas-watch"],
+          "refuse": "Farkas doesn't come.",
+          "when": { "stage": 30 },
+          "onEnd": { "stage": 40, "complete": true },
+          "fids": { "effect": "000808", "spell": "000809" }
+        }
+      ],
+      "fids": { "quest": "000800", "view": "000801" },
+      "aliases": { "farkas": 0 }
+    }
+  },
+  "nextFormId": "00080A"
+}

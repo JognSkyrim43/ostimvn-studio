@@ -1,0 +1,115 @@
+// Watch stories (docs/api.md section 12 in core): the Studio checker's rules for them, the checker's version
+// inheritance of watch and public (spec/ x-inherited), and the API version gate of the command-line checker and the
+// mock. No game needed. (The DLL and Papyrus wiring: ostimvn-core's tools/test-watch.js.)
+// usage: node tools/test-watch-checker.js   (exit code 1 on a failure)
+"use strict";
+const fs = require("fs"), os = require("os"), path = require("path");
+const { spawnSync } = require("child_process");
+const root = path.join(__dirname, "..");
+const CheckCore = require("../web/js/check-core.js");
+
+let failed = 0, passed = 0;
+function ok(name, cond) { if (cond) { passed++; return; } failed++; console.log(`FAIL ${name}`); }
+
+const L = (who, text) => ({ who, text: { en: text } });
+const base = () => ({
+  title: { en: "T" }, trigger: "test", watch: true, pairing: "FF",
+  cast: { a: { id: "Skyrim.esm|0A2C8E" }, b: { id: "Skyrim.esm|01A696" } },
+  setup: { positions: ["a", "b"] },
+  start: "s",
+  beats: {
+    s: { scene: "OStim2PStandingCloseFF", say: [L("narrator", "n"), L("a", "x"), L("player", "thought")], choices: [{ text: { en: "Go" }, next: "e" }, { text: { en: "Leave" }, next: "l" }] },
+    e: { say: [L("a", "end")], end: true },
+    l: { say: [L("player", "bye")], end: true, leave: true },
+  },
+});
+function run(mutate) {
+  const s = base();
+  if (mutate) mutate(s);
+  const r = CheckCore.check({ w: s }, {});
+  const items = r.items || [];
+  return { errors: items.filter((i) => i.level === "error" || i.type === "error").map((i) => i.msg || i.message || JSON.stringify(i)), all: items };
+}
+const has = (list, re) => list.some((m) => re.test(m));
+const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + (i.where || ""));
+
+{
+  const r = run();
+  ok("a plain watch story has no errors", r.errors.length === 0 || console.log(r.errors) );
+}
+{
+  const r = run((s) => { s.cast.player = {}; });
+  ok("a player role in a watch cast is an error", has(flat(r), /no player in the scene/));
+}
+{
+  const r = run((s) => { s.setup.positions = ["a", "b", "player"]; });
+  ok("setup.positions naming the player is an error", has(flat(r), /names the player/));
+}
+{
+  const r = run((s) => { s.beats.s.undress = { player: "all" }; });
+  ok("undress naming the player is an error", has(flat(r), /not in a watch scene/));
+}
+{
+  const r = run((s) => { s.beats.s.climax = "now"; });
+  ok("climax now on a non-end beat is an error", has(flat(r), /belongs on an end beat/));
+}
+{
+  const r = run((s) => { s.beats.s.leave = true; });
+  ok("leave on a non-end beat is an error", has(flat(r), /leave belongs on an end beat/));
+}
+{
+  const r = run((s) => { delete s.watch; s.beats.l.leave = true; s.pairing = "MF"; s.setup.positions = ["player", "a"]; delete s.cast.b; });
+  ok("leave in a player story is an error", has(flat(r), /leave is for watch stories/));
+}
+{
+  const r = run((s) => { s.beats.s.say = [L("a", "x")]; });
+  ok("a first beat without a narrator line is a warning", has(flat(r), /no narrator line/));
+}
+{
+  const r = run((s) => { s.watch = "yes"; });
+  ok("watch must be a boolean", has(flat(r), /must be true or false/));
+}
+{
+  const r = run((s) => { s.beats.e.then = { story: "w2", join: true }; });
+  ok("join to an unknown story is an error", has(flat(r), /w2|join/));
+}
+
+// versions take watch and public from their main story (spec/script.schema.json x-inherited, as the DLL)
+{
+  const version = CheckCore.effective({ main: { watch: true, public: true } }, { versionOf: "main" });
+  ok("versions inherit the main story's watch and public markers", version.watch === true && version.public === true);
+}
+
+// The command-line checker loads packs up to the spec API version.
+{
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "osv-watch-api-"));
+  const apis = [2, 3, 4];
+  const packDir = (api) => path.join(fixture, "api-" + api);
+  try {
+    for (const api of apis) {
+      const dir = packDir(api);
+      fs.mkdirSync(dir);
+      const id = "fixture-api-" + api;
+      const story = api === 3 ? base() : {
+        title: "Fixture", start: "end", beats: { end: { say: [L("narrator", "Done.")], end: true } },
+      };
+      fs.writeFileSync(path.join(dir, "pack.json"), JSON.stringify({ id, name: id, api }));
+      fs.writeFileSync(path.join(dir, "story.json"), JSON.stringify({ [id]: story }));
+    }
+    const check = spawnSync(process.execPath, [path.join(root, "tools/check-scripts.js"), fixture], { encoding: "utf8" });
+    ok("checker loads API 2 and 3 and skips API 4",
+      check.status === 0 && /^2 scripts,/m.test(check.stdout) && /needs API 4; this OStim VN has API 3/.test(check.stdout));
+    // the app's server loads packs by the same rule: app/src-tauri/src/studio.rs packs_up_to_the_spec_api_version_load
+  } finally {
+    for (const api of apis) {
+      const dir = packDir(api);
+      fs.rmSync(path.join(dir, "story.json"), { force: true });
+      fs.rmSync(path.join(dir, "pack.json"), { force: true });
+      if (fs.existsSync(dir)) fs.rmdirSync(dir);
+    }
+    fs.rmdirSync(fixture);
+  }
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

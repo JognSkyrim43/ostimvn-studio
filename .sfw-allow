@@ -1,0 +1,44 @@
+# Allowed by tools/sfw-check.js (the user's rule: OStim's codewords are fine, prose is not). One entry per line:
+#   <token>            anywhere
+#   <glob>: <token>    only in matching files
+#   image: <path>      an image someone looked at
+
+# OStim NG action types and aliases (SKSE/Plugins/OStim/actions), also its intimacy level name
+blowjob
+deepthroat
+deepthroating
+handjob
+footjob
+boobjob
+titjob
+rimjob
+cunnilingus
+anilingus
+fellatio
+cumshot
+foreplay
+# OStim's body-part requirement ids (actions' "requirements")
+penis
+testicles
+# OStim's equip object type and its "end on orgasm" setting names
+strapon
+end-on-orgasm
+# the Characters page's standard emotion key (ostimvn-core overlay/data/portraits.js)
+aroused
+
+# OStim NG's action table: every alias as OStim names it
+web/data/ostim-actions.json: anal
+# the auto-description's alias table and its cumshot prefix test (OStim action ids)
+web/js/scene-desc.js: anal
+web/js/scene-desc.js: ^cum
+
+# images looked at (placeholders from ostimvn-core, the app icons, the setup screenshots, the example portrait)
+image: app/src-tauri/icons/32x32.png
+image: app/src-tauri/icons/128x128.png
+image: app/src-tauri/icons/icon.png
+image: app/src-tauri/icons/icon.ico
+image: docs/images/studio/guide-button.webp
+image: docs/images/studio/home-guide.webp
+image: docs/images/studio/setup-ready.webp
+image: docs/images/studio/setup-scan.webp
+image: docs/images/studio/setup-where.webp

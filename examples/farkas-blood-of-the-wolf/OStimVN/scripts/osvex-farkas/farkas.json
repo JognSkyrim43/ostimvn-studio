@@ -1,0 +1,187 @@
+{
+  "farkas-meet": {
+    "title": "A word in Jorrvaskr",
+    "trigger": ["manual", "quest"],
+    "pairing": "MF",
+    "cast": { "farkas": { "id": "Skyrim.esm|01A692" } },
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "talk",
+    "beats": {
+      "talk": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "farkas", "text": "Kodlak says you know what we are now. All of it." },
+          { "who": "player", "text": "I know. It doesn't change anything." },
+          {
+            "who": "farkas",
+            "text": "Good. Then come find me tonight. There's something I want to show you."
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-meet-mm": {
+    "versionOf": "farkas-meet",
+    "pairing": "MM",
+    "start": "talk",
+    "beats": {
+      "talk": {
+        "scene": "OStim2PStandingApartMM",
+        "say": [
+          { "who": "farkas", "text": "Kodlak says you know what we are now. All of it." },
+          { "who": "player", "text": "I know. It doesn't change anything." },
+          {
+            "who": "farkas",
+            "text": "Good. Then come find me tonight. There's something I want to show you."
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-show": {
+    "title": "Something to show you",
+    "trigger": ["manual", "quest"],
+    "pairing": "MF",
+    "cast": { "farkas": { "id": "Skyrim.esm|01A692" } },
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "down",
+    "beats": {
+      "down": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "The Underforge is warm and dark. {farkas} sets his sword down against the stone."
+          },
+          { "who": "farkas", "text": "Don't run. Whatever you see, it's still me." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-show-mm": {
+    "versionOf": "farkas-show",
+    "pairing": "MM",
+    "start": "down",
+    "beats": {
+      "down": {
+        "scene": "OStim2PStandingApartMM",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "The Underforge is warm and dark. {farkas} sets his sword down against the stone."
+          },
+          { "who": "farkas", "text": "Don't run. Whatever you see, it's still me." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-wolf": {
+    "title": "The quiet wolf",
+    "trigger": ["manual", "quest"],
+    "pairing": [{ "sex": "F" }, { "type": "werewolf", "sex": "M" }],
+    "cast": { "farkas": { "id": "Skyrim.esm|01A692" } },
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "calm",
+    "beats": {
+      "calm": {
+        "scene": "FlufyWerewolfGoodBoy-1",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "The beast that was Farkas lowers its head. Its breathing slows when it knows your scent."
+          },
+          { "who": "player", "text": "It's me. You're safe." }
+        ],
+        "next": "rest"
+      },
+      "rest": {
+        "scene": "FlufyWerewolfVanhelsingHowl-1",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "{farkas} settles beside you, warm and heavy, until the change lets go of him."
+          }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-wolf-human": {
+    "versionOf": "farkas-wolf",
+    "pairing": "MF",
+    "start": "calm",
+    "beats": {
+      "calm": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "You call. Nothing answers but {farkas}, still a man, rubbing his neck."
+          },
+          { "who": "farkas", "text": "Not tonight. The wolf does what it wants. But I'm glad you came." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-wolf-human-mm": {
+    "versionOf": "farkas-wolf",
+    "pairing": "MM",
+    "start": "calm",
+    "beats": {
+      "calm": {
+        "scene": "OStim2PStandingApartMM",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "You call. Nothing answers but {farkas}, still a man, rubbing his neck."
+          },
+          { "who": "farkas", "text": "Not tonight. The wolf does what it wants. But I'm glad you came." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-watch": {
+    "title": "From the stairs",
+    "trigger": ["manual", "quest"],
+    "pairing": "M",
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "watch",
+    "beats": {
+      "watch": {
+        "scene": "OStim1PStandingM",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "You stay on the stairs. The wolf circles the forge once, twice, then lies down and watches you back."
+          },
+          { "who": "player", "text": "Easy. I'm not going anywhere." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "farkas-watch-f": {
+    "versionOf": "farkas-watch",
+    "pairing": "F",
+    "start": "watch",
+    "beats": {
+      "watch": {
+        "scene": "OStim1PStandingF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "You stay on the stairs. The wolf circles the forge once, twice, then lies down and watches you back."
+          },
+          { "who": "player", "text": "Easy. I'm not going anywhere." }
+        ],
+        "end": true
+      }
+    }
+  }
+}

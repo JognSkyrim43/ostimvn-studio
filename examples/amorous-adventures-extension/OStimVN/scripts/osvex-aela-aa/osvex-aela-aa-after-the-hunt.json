@@ -1,0 +1,70 @@
+{
+  "osvex-aela-aa-after-the-hunt": {
+    "title": "After the hunt",
+    "trigger": "quest",
+    "pairing": "MF",
+    "cast": { "aela": { "id": "Skyrim.esm|01A696" } },
+    "start": "meet",
+    "beats": {
+      "meet": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [
+          { "who": "aela", "text": "You smell of blood and pine smoke, {player}. Good." },
+          { "who": "player", "text": "The Silver Hand won't trouble the Companions again." },
+          { "who": "aela", "text": "No. Skjor can rest. And I can stop hunting long enough to look at you." }
+        ],
+        "next": "close"
+      },
+      "close": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          {
+            "who": "narrator",
+            "text": "She pulls you in by the belt, the way she'd drag a kill to the fire."
+          },
+          {
+            "who": "aela",
+            "text": "I said I'd be yours when the Hand was dead. I keep my word.",
+            "emotion": "happy"
+          },
+          { "who": "player", "text": "And after that?" },
+          { "who": "aela", "text": "After that, I choose you again. Every time." }
+        ],
+        "prompt": "Aela waits, grinning.",
+        "choices": [
+          { "text": "Play the new scene (OStim VN)", "next": "hunt" },
+          { "text": "Play the original scene (Amorous Adventures)", "next": "original" },
+          { "text": "Just hold her tonight", "next": "hold" }
+        ]
+      },
+      "hunt": {
+        "scene": "OStim2PCowgirlMF",
+        "say": [
+          { "who": "aela", "text": "Sit, Shield-Brother. Tonight the huntress keeps her catch.", "emotion": "happy" },
+          { "who": "narrator", "text": "She catches your wrists and laughs low in her throat." },
+          { "who": "aela", "text": "You're staying. Say it.", "emotion": "happy" },
+          { "who": "player", "text": "I'm staying." }
+        ],
+        "end": true,
+        "memory": "After the Silver Hand was destroyed, {aela} kept her word and spent the night with {player}, and made {player} promise to stay."
+      },
+      "original": {
+        "say": [
+          { "who": "aela", "text": "Then come here. You know the way.", "emotion": "happy" },
+          { "who": "narrator", "text": "Amorous Adventures plays its own scene with Aela next." }
+        ],
+        "end": true,
+        "memory": "After the Silver Hand was destroyed, {aela} kept her word and spent the night with {player}."
+      },
+      "hold": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "player", "text": "Stay like this a while." },
+          { "who": "aela", "text": "Hm. Soft. Don't tell Vilkas.", "emotion": "shy" }
+        ],
+        "end": true,
+        "memory": "After the Silver Hand was destroyed, {player} simply held {aela} through the night, and she let them, as long as Vilkas never hears of it."
+      }
+    }
+  }
+}

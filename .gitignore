@@ -1,0 +1,37 @@
+# build output, test scratch and release output
+/out/
+/release/
+*.log
+*.user
+.vs/
+*.7z
+__pycache__/
+*.pyc
+/.claude/
+/tools/osv-anim/target/
+/app/src-tauri/target/
+/app/src-tauri/gen/
+
+# machine-local paths (copy local.config.example.json) and personal strings for tools/privacy-check.js
+/local.config.json
+.privacy.local
+
+# local scene data (tools/ostimnet-data.js): third-party descriptions and phrase tables, never published
+/web/data/local/
+# the Jenassa example's portraits are made on your PC (examples/jenassa-showcase/README.md), never in the repo
+/examples/jenassa-showcase/OStimVN/portraits/
+
+# generated, never committed (tools/prepare.js makes them; the test runner and the exe build run it):
+# core at core.ref (tools/sync-core.js), the browser Studio's spec data, the MCP manifest
+/vendor/
+/web/js/spec.js
+/web/js/mcp/manifest.json
+# the example plugins built from quests.json (tools/build-examples.js); the Jenassa example's are hand-made
+/examples/*/*.esp
+/examples/*/SEQ/*.seq
+!/examples/jenassa-showcase/OSVEx_JenassaShowcase.esp
+!/examples/jenassa-showcase/SEQ/OSVEx_JenassaShowcase.seq
+# a copy of core's placeholder portrait (tools/build-examples.js)
+/examples/custom-follower/OStimVN/portraits/custom-follower/ingrid/default.png
+# dev mode's editable pack folder (app/src-tauri/src/layout.rs): your own packs, never committed
+/scripts/

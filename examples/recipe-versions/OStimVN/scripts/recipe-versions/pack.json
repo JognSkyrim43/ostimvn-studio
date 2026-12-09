@@ -1,0 +1,10 @@
+{
+  "name": "Recipe: versions for different pairings",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "docs/recipes.md, recipe 2: one story with MF, FF and MM versions.",
+  "category": "Recipes",
+  "summary": "One story with MF, FF and MM versions.",
+  "order": 2,
+  "requires": []
+}

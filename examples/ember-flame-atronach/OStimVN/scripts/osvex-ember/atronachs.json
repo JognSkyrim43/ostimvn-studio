@@ -1,0 +1,157 @@
+{
+  "fire-meet": {
+    "title": "A fire on the road",
+    "trigger": "quest",
+    "pairing": [{ "sex": "M" }, { "type": "atronachflame", "sex": "M" }],
+    "cast": { "atronach": {} },
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OCrAtronachFlameIdleMX",
+        "say": [
+          { "who": "narrator", "text": "Heat on your face, then a crackle like a campfire. A flame atronach has stopped to look at you." },
+          { "who": "player", "text": "Easy. I'm not here to fight.", "emotion": "surprised" },
+          { "who": "narrator", "text": "{atronach} turns slowly in the air and waits, as if you should know what comes next." }
+        ],
+        "prompt": "What do you do?",
+        "choices": [
+          { "text": "Hold out your hands to the heat", "next": "hands" },
+          { "text": "Offer a fire salt", "next": "salt", "sets": { "ember.salt": 1 } },
+          { "text": "Ask where it came from", "next": "ask" }
+        ]
+      },
+      "hands": {
+        "say": [
+          { "who": "narrator", "text": "The heat rolls over your palms, warm and even, never quite too much." },
+          { "who": "player", "text": "Now that is a good trick.", "emotion": "happy" }
+        ],
+        "next": "settle"
+      },
+      "salt": {
+        "say": [
+          { "who": "narrator", "text": "The fire salt flares white and is gone. The atronach burns a shade brighter." },
+          { "who": "player", "text": "That was a gift, not a promise. Don't look at me like that.", "emotion": "happy" },
+          { "who": "narrator", "text": "It looks at you exactly like that." }
+        ],
+        "next": "settle"
+      },
+      "ask": {
+        "say": [
+          { "who": "narrator", "text": "It answers with a hiss and a burst of embers. You understand none of it." },
+          { "who": "player", "text": "I'll take that as \"Oblivion, mostly\".", "emotion": "shy" }
+        ],
+        "next": "settle"
+      },
+      "settle": {
+        "say": [
+          { "who": "player", "text": "You're not so frightening up close.", "emotion": "happy" },
+          { "who": "narrator", "text": "{atronach} drifts nearer, and the air around you smells of hot stone." }
+        ],
+        "prompt": "What now?",
+        "choices": [
+          { "text": "Stay by the warmth a little longer", "next": "more", "sets": { "ember.stays": "+1" } },
+          { "text": "Say goodbye", "next": "bye" }
+        ]
+      },
+      "more": {
+        "say": [
+          { "who": "narrator", "text": "A little longer turns into a while. Nobody is counting." },
+          { "who": "player", "text": "All right. Now I really have to go.", "emotion": "happy" }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "say": [
+          { "who": "player", "text": "Stay out of trouble, friend.", "emotion": "default" },
+          { "who": "narrator", "text": "{atronach} flickers once and drifts off. The road feels colder at once." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "fire-alone": {
+    "title": "A fire passes by",
+    "trigger": "quest",
+    "pairing": "F",
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OStim1PStandingF",
+        "say": [
+          { "who": "narrator", "text": "A flame atronach drifts past, slows, and looks you over." },
+          { "who": "player", "text": "Hello, you. Are you on patrol?", "emotion": "surprised" },
+          { "who": "narrator", "text": "It hangs in the air beside you, crackling, which seems to be the whole plan." }
+        ],
+        "prompt": "What do you do?",
+        "choices": [
+          { "text": "Warm your hands", "next": "hands" },
+          { "text": "Offer a fire salt", "next": "salt", "sets": { "ember.salt": 1 } }
+        ]
+      },
+      "hands": {
+        "say": [
+          { "who": "narrator", "text": "The heat soaks into your fingers. A slow, happy sigh, and it's yours." },
+          { "who": "player", "text": "There we go. Everybody needs a warm fire now and then.", "emotion": "happy" }
+        ],
+        "next": "bye"
+      },
+      "salt": {
+        "say": [
+          { "who": "player", "text": "Here. I hear you like these.", "emotion": "happy" },
+          { "who": "narrator", "text": "The fire salt is gone in a white flash. The atronach turns, hopefully, toward your pack." }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "say": [
+          { "who": "player", "text": "Go on, then. Mind the trees.", "emotion": "default" },
+          { "who": "narrator", "text": "The atronach drifts off down the road and doesn't look back. Atronachs are like that." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "fire-alone-m": {
+    "versionOf": "fire-alone",
+    "pairing": "M",
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OStim1PStandingM",
+        "say": [
+          { "who": "narrator", "text": "A flame atronach drifts past, slows, and looks you over." },
+          { "who": "player", "text": "Hello, you. Are you on patrol?", "emotion": "surprised" },
+          { "who": "narrator", "text": "It hangs in the air beside you, crackling, which seems to be the whole plan." }
+        ],
+        "prompt": "What do you do?",
+        "choices": [
+          { "text": "Warm your hands", "next": "hands" },
+          { "text": "Offer a fire salt", "next": "salt", "sets": { "ember.salt": 1 } }
+        ]
+      },
+      "hands": {
+        "say": [
+          { "who": "narrator", "text": "The heat soaks into your fingers. A slow, happy sigh, and it's yours." },
+          { "who": "player", "text": "There we go. Everybody needs a warm fire now and then.", "emotion": "happy" }
+        ],
+        "next": "bye"
+      },
+      "salt": {
+        "say": [
+          { "who": "player", "text": "Here. I hear you like these.", "emotion": "happy" },
+          { "who": "narrator", "text": "The fire salt is gone in a white flash. The atronach turns, hopefully, toward your pack." }
+        ],
+        "next": "bye"
+      },
+      "bye": {
+        "say": [
+          { "who": "player", "text": "Go on, then. Mind the trees.", "emotion": "default" },
+          { "who": "narrator", "text": "The atronach drifts off down the road and doesn't look back. Atronachs are like that." }
+        ],
+        "end": true
+      }
+    }
+  }
+}

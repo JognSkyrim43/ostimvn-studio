@@ -1,0 +1,32 @@
+{
+ "_comment": "The offline game index's fixture (tools/lib/game-index.js; app/src-tauri/src/gameindex.rs): what the Studio MCP's find tools answer when no load order is set (the mock, the tests). Real form ids; the journal and dialogue text are made-up stand-ins, not the game's.",
+ "npcs": [
+  {"id": "Skyrim.esm|0A2C8E", "edid": "HousecarlWhiterun", "name": "Lydia", "female": true, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01A696", "edid": "Aela", "name": "Aela the Huntress", "female": true, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01A692", "edid": "Farkas", "name": "Farkas", "female": false, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01A694", "edid": "Vilkas", "name": "Vilkas", "female": false, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01347B", "edid": "CamillaValerius", "name": "Camilla Valerius", "female": true, "unique": true, "race": "Skyrim.esm|013744", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01347A", "edid": "LucanValerius", "name": "Lucan Valerius", "female": false, "unique": true, "race": "Skyrim.esm|013744", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01347F", "edid": "Sven", "name": "Sven", "female": false, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|0918E2", "edid": "Uthgerd", "name": "Uthgerd the Unbroken", "female": true, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|013BAB", "edid": "Ysolda", "name": "Ysolda", "female": true, "unique": true, "race": "Skyrim.esm|013746", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|0B9982", "edid": "Jenassa", "name": "Jenassa", "female": true, "unique": true, "race": "Skyrim.esm|013749", "plugin": "Skyrim.esm"}
+ ],
+ "places": [
+  {"id": "Skyrim.esm|01F877", "edid": "WhiterunJorrvaskrLocation", "name": "Jorrvaskr", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|013163", "edid": "RiverwoodLocation", "name": "Riverwood", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01CB8C", "edid": "RiverwoodSleepingGiantInnLocation", "name": "Sleeping Giant Inn", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|01F86D", "edid": "WhiterunBanneredMareLocation", "name": "The Bannered Mare", "plugin": "Skyrim.esm"},
+  {"id": "Skyrim.esm|018A56", "edid": "WhiterunLocation", "name": "Whiterun", "plugin": "Skyrim.esm"}
+ ],
+ "quests": [
+  {"id": "Skyrim.esm|039645", "edid": "MS13", "name": "The Golden Claw", "plugin": "Skyrim.esm",
+   "stages": [{"stage": 10, "journal": ["(fixture) The trader in Riverwood wants a stolen claw back."]}, {"stage": 100, "journal": ["(fixture) The claw is back with the trader."]}, {"stage": 110, "journal": ["(fixture) The claw is back with Camilla."]}],
+   "objectives": [{"index": 10, "text": "(fixture) Get the claw back"}]}
+ ],
+ "dialogue": [
+  {"id": "Skyrim.esm|0F0001", "plugin": "Skyrim.esm", "topic": "", "quest": "Skyrim.esm|039645", "speakers": ["Skyrim.esm|01347B"], "stages": [{"quest": "Skyrim.esm|039645", "op": "==", "value": 10}], "text": "(fixture) Be careful out there. My brother and I will wait at the shop."},
+  {"id": "Skyrim.esm|0F0002", "plugin": "Skyrim.esm", "topic": "", "quest": "Skyrim.esm|039645", "prompt": "(fixture) What happened here?", "speakers": ["Skyrim.esm|01347B"], "text": "(fixture) Someone broke in and took one thing only: a gold ornament."},
+  {"id": "Skyrim.esm|0F0003", "plugin": "Skyrim.esm", "topic": "", "quest": "Skyrim.esm|039645", "speakers": ["Skyrim.esm|01347A"], "text": "(fixture) Get it back and the reward is yours."}
+ ]
+}

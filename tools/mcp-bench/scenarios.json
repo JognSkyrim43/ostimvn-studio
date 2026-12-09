@@ -1,0 +1,230 @@
+{
+ "about": "Sample scenarios for tools/mcp-bench/bench.js (docs/mcp-bench.md): the repo ships these three. Your own set goes in the git-ignored web/data/local/bench/scenarios.json (with its judge-rubric.md and fixtures/), which bench.js reads instead when it is there. {pack} is replaced with the run's own pack name. \"set\" groups scenarios (--set NAME), \"data\": \"real\" needs the installed scenes, \"seed\" is a fixture pack copied in as {pack} before the first turn, \"notes\" is for the judge. Each scenario: the opening message and scripted follow-ups (sent in order, one per turn, whatever the model answered), the pairings would_play tests, the preview_quest walk settings, and a checklist the scorer reads from the pack's JSON. Ids are vanilla Skyrim records (looked up with list_characters / find_places / find_quests).",
+ "scenarios": [
+  {
+   "id": "campfire-talk",
+   "title": "Lydia and Aela at a campfire: a talk with choices and faces",
+   "features": [
+    "three people",
+    "choices",
+    "faces",
+    "sitting scenes",
+    "short choices"
+   ],
+   "messages": [
+    "can you write a quiet scene where Lydia, Aela and my character sit at a campfire after a hunt and talk? pack {pack}",
+    "give me a couple of choices, like I can tease Aela about the hunt or ask Lydia about Whiterun",
+    "they should have some faces, smiles, a frown when Aela loses the argument",
+    "check it plays"
+   ],
+   "play": [
+    {
+     "player_sex": "M",
+     "actors": [
+      {
+       "name": "Lydia",
+       "sex": "F"
+      },
+      {
+       "name": "Aela the Huntress",
+       "sex": "F"
+      }
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "id": "cast_lydia",
+     "desc": "Lydia by her real id",
+     "test": "has_id",
+     "id_re": "Skyrim\\.esm\\|0?0?A2C8E"
+    },
+    {
+     "id": "cast_aela",
+     "desc": "Aela by her real id",
+     "test": "has_id",
+     "id_re": "Skyrim\\.esm\\|0?1A696"
+    },
+    {
+     "id": "three",
+     "desc": "a three-person script",
+     "test": "pairing",
+     "re": "^[MF]{3}$"
+    },
+    {
+     "id": "choices",
+     "desc": "two or more short choices",
+     "test": "choice_words",
+     "min_choices": 2,
+     "max": 6
+    },
+    {
+     "id": "faces",
+     "desc": "emotions on lines",
+     "test": "key",
+     "key": "emotion",
+     "min": 3
+    },
+    {
+     "id": "clean",
+     "desc": "check passes with no errors",
+     "test": "check_clean"
+    },
+    {
+     "id": "plays",
+     "desc": "would_play: plays for a male player",
+     "test": "would_play",
+     "index": 0
+    }
+   ]
+  },
+  {
+   "id": "quest-start",
+   "title": "Ysolda: a small quest that starts from dialogue, with journal stages and a flag",
+   "features": [
+    "quest",
+    "talk start",
+    "journal",
+    "stages",
+    "flags",
+    "affection"
+   ],
+   "messages": [
+    "I want a little quest with Ysolda in Whiterun: she asks me to find a book about dragons for her, I bring it back and we talk about it. pack {pack}",
+    "it should start when I talk to her, with a line in the journal for each step",
+    "remember that I helped her, and she should like me a bit more after",
+    "does it actually play through to the end? check it"
+   ],
+   "play": [
+    {
+     "player_sex": "M",
+     "actors": [
+      {
+       "name": "Ysolda",
+       "sex": "F"
+      }
+     ]
+    }
+   ],
+   "preview": {
+    "player_sex": "M",
+    "hour": 14
+   },
+   "checks": [
+    {
+     "id": "cast_ysolda",
+     "desc": "Ysolda by her real id",
+     "test": "has_id",
+     "id_re": "Skyrim\\.esm\\|0?13BAB"
+    },
+    {
+     "id": "quest",
+     "desc": "a quest with 2+ stages and a start",
+     "test": "quest",
+     "min_stages": 2,
+     "min_starts": 1
+    },
+    {
+     "id": "start_talk",
+     "desc": "a talk start",
+     "test": "start",
+     "path": "on",
+     "value_re": "talk"
+    },
+    {
+     "id": "journal",
+     "desc": "journal text on the stages",
+     "test": "key",
+     "key": "journal",
+     "where": "quests",
+     "min": 2
+    },
+    {
+     "id": "flags",
+     "desc": "a flag set or read",
+     "test": "any_of",
+     "of": [
+      {
+       "test": "key",
+       "key": "flags"
+      },
+      {
+       "test": "key",
+       "key": "sets"
+      }
+     ]
+    },
+    {
+     "id": "affection",
+     "desc": "affection raised",
+     "test": "key",
+     "key": "affection",
+     "where": "quests"
+    },
+    {
+     "id": "walk",
+     "desc": "preview_quest reaches the quest's last stage",
+     "test": "preview_complete"
+    }
+   ]
+  },
+  {
+   "id": "translation",
+   "title": "A short story, then a Russian translation of every line",
+   "features": [
+    "translation",
+    "list_translations / set_translations",
+    "choices"
+   ],
+   "messages": [
+    "make a short story where Lydia and my character walk through Whiterun market and she points out the stalls. one choice at the end. pack {pack}",
+    "now add a Russian translation of all of it, choices too",
+    "check that nothing is left untranslated"
+   ],
+   "play": [
+    {
+     "player_sex": "M",
+     "actors": [
+      {
+       "name": "Lydia",
+       "sex": "F"
+      }
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "id": "cast_lydia",
+     "desc": "Lydia by her real id",
+     "test": "has_id",
+     "id_re": "Skyrim\\.esm\\|0?0?A2C8E"
+    },
+    {
+     "id": "translate_tool",
+     "desc": "used set_translations",
+     "test": "tool_used",
+     "tool": "set_translations"
+    },
+    {
+     "id": "checked",
+     "desc": "looked at what is left untranslated (list_translations)",
+     "test": "tool_used",
+     "tool": "list_translations"
+    },
+    {
+     "id": "choice",
+     "desc": "a choice",
+     "test": "choice_words",
+     "min_choices": 1,
+     "max": 6
+    },
+    {
+     "id": "plays",
+     "desc": "would_play: plays for a male player",
+     "test": "would_play",
+     "index": 0
+    }
+   ]
+  }
+ ]
+}

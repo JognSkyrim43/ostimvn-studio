@@ -1,0 +1,17 @@
+{
+  "id": "Skyrim.esm|0B9982",
+  "name": "Jenassa",
+  "folder": "jenassa",
+  "sex": "female",
+  "race": "dunmer",
+  "provider": "openrouter",
+  "model": "google/gemini-nano-banana-2.1",
+  "look": "Jenassa, as in the attached in-game screenshot.",
+  "outfit": "Her patched dark leather armour from the screenshot.",
+  "keep": "same face, same glowing red eyes, same pale ash skin, same long dark brown wavy hair with a centre part, same thin dark markings on the forehead and chin, same pointed ears, same dark cowl scarf, same stitched dark leather armour with pauldrons and gloves",
+  "refs": [
+    "ref-ingame.png"
+  ],
+  "facing": "left",
+  "prompt": "Highly detailed photoreal 3D character render in the style of a modern Skyrim character portrait: realistic skin texture, realistic hair strands, realistic leather and cloth, cinematic lighting (not an illustration, not a painting, not cartoon, not anime). Soft warm tavern light with a subtle cool rim light from camera-right.\nThe attached image is an in-game screenshot of this exact character, Jenassa, a Dunmer sellsword in her thirties: keep her likeness exactly. Same face shape and features, same glowing red eyes, same pale ash-grey skin, same long dark brown wavy hair with a centre part falling past the shoulders, same thin dark ritual markings on the forehead and chin, same pointed elf ears, same knowing half-smile with closed lips.\nSame outfit as in the screenshot: a dark charcoal cloth cowl around the neck, a worn dark brown leather cuirass with rows of pale stitches and two pale leather tabs on the chest, rounded stitched leather pauldrons over short torn sleeves, bare upper arms, dark stitched leather gloves and bracers.\nNew pose and framing: standing, head-to-hips bust, the body turned three-quarters toward the viewer's left, the head turned slightly toward the same side, eyes looking just past the camera, arms folded loosely across her waist. Centred. The top of the head about 8% below the top edge, the eyes about a quarter of the way down. Crop at the hips: the body continues past the bottom edge of the image.\nIsolated on a perfectly flat solid magenta #FF00FF background: no gradient, no floor, no chair, no wall, no shadow, no magenta spill or reflection on the subject. Nothing magenta, pink or purple on the subject. 1024x1024."
+}

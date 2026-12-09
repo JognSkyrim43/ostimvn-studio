@@ -1,0 +1,73 @@
+{
+  "ember-warm": {
+    "title": "Warm hands",
+    "trigger": ["manual", "quest"],
+    "pairing": [{ "sex": "M" }, { "type": "atronachflame", "sex": "M" }],
+    "cast": { "ember": { "id": "Skyrim.esm|0204C0" } },
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "hello",
+    "beats": {
+      "hello": {
+        "scene": "OCrAtronachFlameIdleMX",
+        "say": [
+          { "who": "narrator", "text": "{ember} hovers close, and the cold goes out of your fingers at once." },
+          { "who": "player", "text": "Better than any hearth, Ember.", "emotion": "happy" }
+        ],
+        "next": "glow"
+      },
+      "glow": {
+        "say": [
+          { "who": "narrator", "text": "The flames settle to a low, steady glow, as if Ember is trying not to singe your sleeves." },
+          { "who": "player", "text": "Thank you. Same time tomorrow?", "emotion": "happy" }
+        ],
+        "end": true
+      }
+    }
+  },
+  "ember-sparks": {
+    "title": "Watching the sparks",
+    "trigger": ["manual", "quest"],
+    "pairing": "F",
+    "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
+    "start": "sparks",
+    "beats": {
+      "sparks": {
+        "scene": "OStim1PStandingF",
+        "say": [
+          { "who": "narrator", "text": "Ember throws a shower of sparks into the dark, then another, brighter one." },
+          { "who": "player", "text": "Show-off. Do it again.", "emotion": "happy" }
+        ],
+        "next": "fade"
+      },
+      "fade": {
+        "say": [
+          { "who": "narrator", "text": "The last sparks drift down and wink out in the snow." },
+          { "who": "player", "text": "One more. Then we're done. Probably." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "ember-sparks-m": {
+    "versionOf": "ember-sparks",
+    "pairing": "M",
+    "start": "sparks",
+    "beats": {
+      "sparks": {
+        "scene": "OStim1PStandingM",
+        "say": [
+          { "who": "narrator", "text": "Ember throws a shower of sparks into the dark, then another, brighter one." },
+          { "who": "player", "text": "Show-off. Do it again.", "emotion": "happy" }
+        ],
+        "next": "fade"
+      },
+      "fade": {
+        "say": [
+          { "who": "narrator", "text": "The last sparks drift down and wink out in the snow." },
+          { "who": "player", "text": "One more. Then we're done. Probably." }
+        ],
+        "end": true
+      }
+    }
+  }
+}

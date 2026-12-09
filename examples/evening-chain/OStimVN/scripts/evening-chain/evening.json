@@ -1,0 +1,142 @@
+{
+  "evening-chain": {
+    "title": "An evening in three parts",
+    "trigger": ["manual", "quest"],
+    "pairing": "MF",
+    "setup": { "furniture": false, "auto": false, "postDialogue": false },
+    "start": "meet",
+    "beats": {
+      "meet": {
+        "scene": "OStim2PStandingHandHoldingLowMF",
+        "say": [
+          { "who": "partner", "text": "You kept me waiting, {player}." },
+          { "who": "player", "text": "The road was long. I'm here now." }
+        ],
+        "next": "close"
+      },
+      "close": {
+        "scene": "OStim2PStandingHugMF",
+        "say": [
+          { "who": "narrator", "text": "She pulls you close and doesn't let go for a while." },
+          { "who": "partner", "text": "Stay a little. Sit with me." }
+        ],
+        "choices": [{ "text": "Sit down with her", "next": "gloves" }, { "text": "Say good night", "next": "bye" }]
+      },
+      "gloves": {
+        "scene": "OStim2PUndressGloves1MF",
+        "fallback": "OStim2PStandingHugMF",
+        "say": [{ "who": "narrator", "text": "She pulls off her gloves, one finger at a time, and drops them on the table." }],
+        "next": "sit"
+      },
+      "sit": {
+        "scene": "OStim2PStandingKissEmbraceMF",
+        "say": [{ "who": "player", "text": "Lead the way." }],
+        "end": true,
+        "then": { "story": "evening-chain-chair", "furniture": "chair", "fallback": "evening-chain-stay" }
+      },
+      "bye": {
+        "scene": "OStim2PStandingApartMF",
+        "say": [{ "who": "partner", "text": "Another time, then." }],
+        "end": true
+      }
+    }
+  },
+  "evening-chain-chair": {
+    "title": "By the fire",
+    "trigger": "quest",
+    "pairing": "MF",
+    "setup": { "furniture": { "type": "chair" }, "auto": false, "postDialogue": false },
+    "start": "lap",
+    "beats": {
+      "lap": {
+        "scene": "OStimChair2PSittingOnLapMF",
+        "say": [
+          { "who": "narrator", "text": "You sit, and she settles on your lap." },
+          { "who": "partner", "text": "Better. Much better." }
+        ],
+        "next": "talk"
+      },
+      "talk": {
+        "scene": "OStimChair2PSittingKneelingMF",
+        "undress": { "partner": ["feet"] },
+        "say": [
+          { "who": "narrator", "text": "She kicks her boots off and warms her feet at the fire." },
+          { "who": "partner", "text": "You look tired. There are beds upstairs, if you want to rest." }
+        ],
+        "choices": [{ "text": "Go up and rest", "next": "bed" }, { "text": "Stay by the fire", "next": "stay" }]
+      },
+      "bed": {
+        "say": [{ "who": "player", "text": "Rest sounds good." }],
+        "end": true,
+        "then": { "story": "evening-chain-bed", "furniture": "bed" }
+      },
+      "stay": {
+        "dress": { "partner": ["feet"] },
+        "say": [{ "who": "partner", "text": "Just this, then. It's enough. Help me with my boots?" }],
+        "end": true
+      }
+    }
+  },
+  "evening-chain-bed": {
+    "title": "Rest",
+    "trigger": "quest",
+    "pairing": "MF",
+    "setup": { "furniture": { "type": "bed" }, "auto": false, "postDialogue": false },
+    "start": "sit",
+    "onClimax": { "everyone": "after" },
+    "beats": {
+      "sit": {
+        "scene": "OStim2PSittingMF",
+        "undress": { "everyone": ["hands", "feet"] },
+        "equip": { "partner": "light" },
+        "say": [
+          { "who": "narrator", "text": "The furs are warm. You sit side by side and pull off your gloves and boots." },
+          { "who": "partner", "text": "No more roads tonight.", "expression": "kiss" }
+        ],
+        "next": "lie"
+      },
+      "lie": {
+        "scene": "OStim2PBothLyingMF",
+        "excitement": { "partner": 40, "player": 30 },
+        "climax": { "player": "hold" },
+        "say": [
+          { "who": "narrator", "text": "You lie back under the furs and she tells you about her day." },
+          { "who": "partner", "text": "Don't fall asleep yet. I'm not done." }
+        ],
+        "next": "slow"
+      },
+      "slow": {
+        "expression": { "partner": "kiss" },
+        "climax": { "player": "allow" },
+        "say": [
+          { "who": "narrator", "text": "The fire burns low. Her voice gets slower." },
+          { "who": "partner", "text": "Sleep now, {player}." }
+        ],
+        "end": true
+      },
+      "after": {
+        "mute": { "partner": true },
+        "unequip": { "partner": "light" },
+        "say": [
+          { "who": "narrator", "text": "It is quiet. The fire burns down while you rest." },
+          { "who": "partner", "text": "Good night, {player}." }
+        ],
+        "end": true
+      }
+    }
+  },
+  "evening-chain-stay": {
+    "title": "No chair here",
+    "trigger": "quest",
+    "pairing": "MF",
+    "setup": { "furniture": false, "auto": false, "postDialogue": false },
+    "start": "stand",
+    "beats": {
+      "stand": {
+        "scene": "OStim2PStandingHugFromBehindMF",
+        "say": [{ "who": "partner", "text": "Nowhere to sit. Then hold me here." }],
+        "end": true
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "plugin": "OSVEx_InnNight.esp",
+  "npcs": {
+    "lydia": { "id": "Skyrim.esm|0A2C8E", "name": "Lydia", "ref": "Skyrim.esm|0A2C94", "female": true, "unique": true }
+  },
+  "quests": {
+    "inn": {
+      "title": "A Room for the Night",
+      "type": "side",
+      "startsWithGame": true,
+      "stages": [
+        {
+          "stage": 10,
+          "journal": "Lydia says she could use a proper bed. The next inn we pass, we stop.",
+          "objectives": [{ "text": "Take Lydia to an inn", "target": "lydia", "index": 10 }]
+        },
+        {
+          "stage": 20,
+          "journal": "We took a room at the inn.",
+          "objectives": [{ "text": "Sleep at the inn", "target": "lydia", "index": 20 }]
+        },
+        {
+          "stage": 30,
+          "journal": "A night under a roof, and Lydia in a good mood the next morning.",
+          "complete": true,
+          "objectives": []
+        }
+      ],
+      "starts": [
+        {
+          "id": "arrive",
+          "on": "arrive",
+          "npc": "lydia",
+          "story": "osvex-inn-arrive",
+          "when": { "stage": 10, "pairing": "MF", "where": { "places": ["inn"], "near": 1500, "sneaking": false } },
+          "onEnd": { "stage": 20 },
+          "fids": { "effect": "000802" }
+        },
+        {
+          "id": "morning",
+          "on": "wake",
+          "npc": "lydia",
+          "story": "osvex-inn-morning",
+          "when": { "stage": 20, "pairing": "MF", "where": { "places": ["inn"], "indoors": true, "near": 1500 } },
+          "onEnd": { "stage": 30 },
+          "fids": { "effect": "000803" }
+        },
+        {
+          "id": "drink",
+          "npc": "lydia",
+          "say": "Join me for a drink?",
+          "reply": "One. Then sleep.",
+          "story": "osvex-inn-drink",
+          "when": { "stage": 20, "pairing": "MF", "where": { "places": ["inn"], "indoors": true, "sneaking": false } },
+          "onEnd": { "flags": { "osvex-inn.drinks": "+1" } },
+          "fids": { "topic": "000804", "info": "000805", "branch": "000806" }
+        }
+      ],
+      "fids": { "quest": "000800", "view": "000801" },
+      "aliases": { "lydia": 0 }
+    }
+  },
+  "nextFormId": "000807"
+}

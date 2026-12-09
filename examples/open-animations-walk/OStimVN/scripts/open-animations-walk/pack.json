@@ -1,0 +1,19 @@
+{
+  "name": "An evening walk (Open Animations RE)",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "Example 6: a script built on another mod's animations. Needs Open Animations RE for OStim Standalone; without it the script stays off.",
+  "category": "Examples",
+  "summary": "A story on another mod's animations (Open Animations RE).",
+  "order": 3,
+  "requires": [
+    {
+      "name": "Open Animations RE",
+      "link": "https://www.nexusmods.com/skyrimspecialedition/mods/98732",
+      "detect": {
+        "scene": "OARE_"
+      },
+      "for": "every beat's scene; without it the story is off (reason scenes)"
+    }
+  ]
+}

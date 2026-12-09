@@ -1,0 +1,330 @@
+/* Build mode: the layout (script list and beat outline on the left, the script document or its map in the middle),
+   the checks, and the script and beat operations. window.BuildMode.init(Store, el); BuildMode.refresh() redraws all. */
+(function () {
+  "use strict";
+  const { h, clear, clone } = BuildUtil;
+
+  window.BuildMode = {
+    init(Store, root) {
+      let view = "story", result = { items: [], errors: 0, warnings: 0 }, timer = 0;
+
+      const listEl = h("div", { class: "bl-scripts" }), outEl = h("nav", { class: "bl-outline", "aria-label": "Scene steps" });
+      const side = h("aside", { class: "bl-side" },
+        h("div", { class: "bl-sidehead" }, h("h2", { text: "Stories" }), h("button", { class: "add", text: "+ New story", title: "A new story in this mod", onclick: () => newScript() })),
+        listEl, outEl);
+      const brokenEl = h("div", { class: "bl-broken", hidden: true, role: "alert" });
+      const barEl = h("div", { class: "bl-bar" }), whoEl = h("div", { class: "bl-who" }), docEl = h("div", { class: "bl-doc", tabIndex: -1 }), mapEl = h("div", { class: "bl-map", hidden: true });
+      const main = h("main", { class: "bl-main" }, brokenEl, barEl, whoEl, docEl, mapEl);
+      root.append(h("div", { class: "bl" }, side, main));
+
+      const ctx = {
+        changed() { Store.changed(Store.state.scriptId); },
+        structural(scrollId, focusKey) { ctx.changed(); doc.render(); renderOutline(); recheckSoon(); if (scrollId) { Store.select(Store.state.scriptId, scrollId); doc.scrollTo(scrollId, !focusKey); } if (focusKey) focus(focusKey); },
+        rerenderBeat(bid, focusKey, caret) { doc.renderBeat(bid); renderOutline(); recheckSoon(); if (focusKey) focus(focusKey, caret); },
+        refreshHead() { doc.renderHead(); recheckSoon(); },
+        focusKey: (k, caret) => focus(k, caret),
+        selectBeat(bid) { if (Store.state.beatId !== bid) Store.select(Store.state.scriptId, bid); },
+        titleChanged() { renderList(); },
+        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, newScript, dupScript, delScript, chainTo,
+        mainOf, members,
+        editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
+      };
+      const versions = BuildVersions({ mainOf, members, freeId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
+        probs: (id) => probsOf((i) => i.scriptId === id),
+        insertAfterMembers(mainId, id, sc) {
+          // in the main script's file, after the story's last member (file order is the order versions are tried in)
+          const f = Store.fileOf(mainId), file = Store.state.pack.files[f], after = members(mainId).filter((m) => Store.fileOf(m) === f).pop();
+          const ent = Object.entries(file); for (const [k] of ent) delete file[k];
+          for (const [k, val] of ent) { file[k] = val; if (k === after) file[id] = sc; }
+        } });
+      const doc = BuildDoc(docEl, ctx);
+      const map = BuildGraph(mapEl, { status: beatStatus, open: (id) => { setView("story"); Store.select(Store.state.scriptId, id); doc.scrollTo(id, true); } });
+
+      function focus(key, caret) {
+        const f = docEl.querySelector(`[data-key="${CSS.escape(key)}"]`);
+        if (!f) return;
+        f.focus({ preventScroll: false });
+        if (caret && f.setSelectionRange) { const n = caret === "start" ? 0 : f.value.length; f.setSelectionRange(n, n); }
+        f.scrollIntoView({ block: "nearest" });
+      }
+
+      // ---------------------------------------------------------------- checks
+      function recheck() {
+        // scene ids the list doesn't have: ask the server once (base OStim's, or a likely typo); a recheck follows
+        const ids = [];
+        for (const sc of Object.values(Store.scripts())) for (const b of Object.values((sc && sc.beats) || {})) if (b) ids.push(b.scene, ...[].concat(b.fallback == null ? [] : b.fallback));
+        BuildUtil.askScenes(ids);
+        result = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
+          sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires });
+        // an empty line or choice is work in progress, not a fault: a warning that says what to do (a new story starts with one)
+        for (const i of result.items) if (i.level === "error" && i.msg === "no text" && / (line|choice) \d+$/.test(i.where)) {
+          i.level = "warn"; i.msg = / line \d+$/.test(i.where) ? "is empty: type what is said, or remove the line" : "is empty: type what the player picks";
+          result.errors--; result.warnings++;
+        }
+        // Missing scene sources and the effective stand-ins appear in Check and the story header.
+        if (window.Requirements && Store.state.pack) for (const w of Requirements.sceneWarnings(Store.scripts(), Store.state.pack.meta, Store.state)) { result.items.push(w); result.warnings++; }
+        // the same id in two files of the pack: the later file wins (edits go there)
+        for (const [id, files] of Object.entries(Store.duplicates())) {
+          result.items.push({ level: "warn", where: `script '${id}'`, msg: `is in ${files.join(" and ")}: the game takes the one in ${files[files.length - 1]}, and edits go there. Delete or rename the other one in a text editor.`, scriptId: id, beatId: "" });
+          result.warnings++;
+        }
+        renderBroken(); renderList(); renderOutline(); renderBar(); if (!versions.isOpen()) renderWho(); doc.problems(result.items);
+        if (view === "map") map.render();
+      }
+      function recheckSoon() { clearTimeout(timer); timer = setTimeout(recheck, 150); }
+      function countsBy(key, filter) {
+        const out = {};
+        for (const i of result.items) {
+          if (filter && !filter(i)) continue;
+          const k = i[key]; if (!k) continue;
+          const c = (out[k] = out[k] || { error: 0, warn: 0 }); c[i.level === "error" ? "error" : "warn"]++;
+        }
+        return out;
+      }
+      function beatStatus() { return countsBy("beatId", (i) => i.scriptId === Store.state.scriptId); }
+      // the problems that match, as { error, warn, msgs } for BuildUtil.probIcon (a warning mark with them in its tooltip)
+      function probsOf(filter) {
+        const c = { error: 0, warn: 0, msgs: [] };
+        for (const i of result.items) if (filter(i)) { c[i.level === "error" ? "error" : "warn"]++; c.msgs.push(BuildUtil.words(String(i.where).replace(/^script '[^']*'\s*/, "").replace(/^beat '[^']*'\s*/, "") + (i.where ? ": " : "") + i.msg)); }
+        return c;
+      }
+      const countTag = (c) => BuildUtil.probIcon(c);
+
+      // ---------------------------------------------------------------- broken files (they load as nothing and are never saved)
+      function renderBroken() {
+        clear(brokenEl);
+        const b = Store.broken(), files = Object.keys(b);
+        brokenEl.hidden = !files.length;
+        if (!files.length) return;
+        const many = files.length > 1;
+        brokenEl.append(h("strong", { text: many ? `${files.length} files of this mod don't load` : `${files[0]} doesn't load` }),
+          h("span", { text: many ? " and are read-only here: the Studio never writes them. Fix them in a text editor, then reload the pack."
+            : " and is read-only here: the Studio never writes it. Fix it in a text editor, then reload the pack." }),
+          h("ul", {}, files.map((f) => h("li", {}, h("code", { text: f }), ": " + b[f]))));
+      }
+
+      // ---------------------------------------------------------------- versions (docs/versions.md section 2)
+      // a story is its main script and the scripts with versionOf = its id, in file order
+      function mainOf(id) { const s = Store.scripts()[id]; return s && typeof s.versionOf === "string" && Store.scripts()[s.versionOf] ? s.versionOf : id; }
+      function members(mainId) { const all = Store.scripts(); return [mainId].concat(Object.keys(all).filter((k) => all[k] && all[k].versionOf === mainId)); }
+      function renderWho() { clear(whoEl); const st = versions.strip(); if (st) whoEl.append(st); whoEl.hidden = !st; }
+
+      // ---------------------------------------------------------------- left: scripts
+      function renderList() {
+        clear(listEl);
+        if (!Store.state.pack) { listEl.append(h("p", { class: "dim pad", text: "No mod open." })); return; }
+        const scripts = Store.scripts();
+        // versions are not listed on their own: they show as tabs of their story; their problems count on the story's row
+        const ids = Object.keys(scripts).filter((id) => mainOf(id) === id);
+        const cur = mainOf(Store.state.scriptId);
+        ids.forEach((id) => {
+          const ms = members(id), c = probsOf((i) => ms.includes(i.scriptId));
+          listEl.append(h("button", { class: "it" + (id === cur ? " on" : ""), "aria-current": id === cur ? "true" : null, onclick: () => { versions.close(); Store.select(id); } },
+            h("span", { class: "ti", text: BuildUtil.titleOf(scripts[id], Store.state.lang) || id }), countTag(c),
+            h("span", { class: "id", text: ms.length > 1 ? `${ms.length} versions: ${ms.map((m) => BuildUtil.pairingName(CheckCore.effective(scripts, scripts[m]).pairing)).join(", ")}` : BuildUtil.pairingName(CheckCore.effective(scripts, scripts[id]).pairing) })));
+        });
+        if (!ids.length) listEl.append(h("p", { class: "dim pad", text: "No stories yet. Start one with + New story." }));
+      }
+
+      // ---------------------------------------------------------------- left: outline
+      function renderOutline() {
+        clear(outEl);
+        const s = Store.script(); if (!s || !s.beats) return;
+        const so = BuildUtil.storyOrder(s);
+        outEl.append(h("h2", { text: "Scene steps", title: "A scene step is one moment of the story: a scene and the lines said in it" }));
+        const row = (t, lost) => {
+          const b = s.beats[t.id];
+          const lbl = t.via && t.via.choice != null ? BuildUtil.textIn(t.via.text, Store.state.lang) || BuildUtil.textIn(t.via.text, BuildUtil.mainLang()) : "";
+          if (t.ref) return h("button", { class: "ol ref", style: `--d:${t.depth}`, title: "Goes back to " + t.id, onclick: () => go(t.id) },
+            lbl ? h("span", { class: "via", text: lbl }) : null, h("span", { class: "nm", text: "back to " + t.id }));
+          return h("button", { class: "ol" + (t.id === Store.state.beatId ? " on" : "") + (lost ? " lost" : ""), style: `--d:${t.depth}`, "data-beat": t.id, onclick: () => go(t.id),
+            title: b && b.scene ? BuildUtil.sceneName(b.scene) : "" },
+            lbl ? h("span", { class: "via", text: lbl }) : null,
+            h("span", { class: "nm", text: t.id }), b && b.end ? h("span", { class: "endm", title: "The story ends after this scene step", text: "story ends" }) : null,
+            countTag(probsOf((i) => i.scriptId === Store.state.scriptId && i.beatId === t.id)));
+        };
+        so.tree.forEach((t) => outEl.append(row(t)));
+        if (so.lost.length) { outEl.append(h("h3", { text: "Not reached" })); so.lost.forEach((id) => outEl.append(row({ id, depth: 0 }, true))); }
+        const scriptProbs = result.items.filter((i) => i.scriptId === Store.state.scriptId && !i.beatId);
+        if (scriptProbs.length) outEl.append(h("button", { class: "ol olset", title: "Problems in the story's settings: show them", onclick: () => { setView("story"); docEl.scrollTo({ top: 0 }); } },
+          h("span", { class: "nm", text: "Story settings" }), countTag(probsOf((i) => i.scriptId === Store.state.scriptId && !i.beatId))));
+      }
+      function go(id) { setView("story"); Store.select(Store.state.scriptId, id); doc.scrollTo(id, false); }
+
+      // ---------------------------------------------------------------- toolbar over the document
+      function renderBar() {
+        clear(barEl);
+        const s = Store.script();
+        if (!s) return;
+        const seg = h("div", { class: "seg", role: "tablist" }, [["story", "Story"], ["map", "Map"]].map(([v, t]) =>
+          h("button", { role: "tab", "aria-selected": String(view === v), class: view === v ? "on" : "", text: t, onclick: () => setView(v) })));
+        barEl.append(seg);
+        const mine = CheckCore.groupSceneAssets(result.items.filter((i) =>
+          i.scriptId === Store.state.scriptId || i.assetClass === "body setup"));
+        const e = mine.filter((i) => i.level === "error").length, w = mine.length - e;
+        barEl.append(h("span", { class: "grow" }));
+        const n = e + w;
+        if (n) barEl.append(h("button", { class: "probs" + (e ? " e" : " w"), title: "Scroll to the first problem in this version",
+          onclick: () => { setView("story"); const f = docEl.querySelector(".prob.p-error, .prob.p-warn") || docEl.querySelector(".p-error, .p-warn"); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); const i = f.closest(".beat, .card"); const t = i && i.querySelector("textarea, input"); if (t && f.classList.contains("prob")) t.focus({ preventScroll: true }); } } },
+          BuildUtil.probIcon({ error: e, warn: w }), `Show ${n === 1 ? "the problem" : "the " + n + " problems"}`));
+        else barEl.append(h("span", { class: "okmsg", text: "No problems found" }));
+        barEl.append(h("button", { class: "primary big", text: "Play from the start", title: "Play this version in Play mode (unsaved edits included)", onclick: () => Store.play(Store.state.scriptId) }));
+      }
+      function setView(v) {
+        if (v === view) return;
+        view = v; docEl.hidden = v !== "story"; mapEl.hidden = v !== "map";
+        if (v === "map") map.render(); else doc.growAll();
+        renderBar();
+      }
+
+      // ---------------------------------------------------------------- scripts
+      const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
+      function freeId(base) { const all = Store.scripts(); if (!all[base]) return base; let n = 2; while (all[base + "-" + n]) n++; return base + "-" + n; }
+      function putScript(id, sc) {
+        const p = Store.state.pack; if (!p) return;
+        const f = Store.writableFile(Store.fileOf(Store.state.scriptId));
+        p.files[f][id] = sc;
+        Store.changed(id); Store.select(id);
+        all(); setTimeout(() => { const t = docEl.querySelector('[data-key="title"]'); if (t) { t.focus(); t.select(); } }, 0);
+      }
+      function newScript() {
+        if (!Store.state.pack) return;
+        versions.close();
+        putScript(freeId("new-story"), { title: "New story", trigger: "manual", start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
+      }
+      /** "Move them to a bed": a new story on that furniture with the same people (CheckCore.chainStory), in this story's
+          file, that the end beat leads on to; this story stays open. -> the new id, or "" */
+      function chainTo(furniture) {
+        const p = Store.state.pack, id = Store.state.scriptId, all = Store.scripts(), s = Store.script();
+        if (!p || !s) return "";
+        const main = s.versionOf != null ? s.versionOf : id;
+        const slots = CheckCore.seatedSlots(all, s, Store.state.scenes);
+        const scene = CheckCore.furnitureScene(Store.state.scenes, furniture, slots, BuildUtil.isBase);
+        const nid = freeId(main + "-" + String(furniture).toLowerCase());
+        const sc = CheckCore.chainStory(all, id, furniture, { scene: scene || undefined, say: [ReviewKey.assignId({ who: "narrator", text: "" })] });
+        p.files[Store.writableFile(Store.fileOf(id))][nid] = sc;
+        Store.changed(nid);
+        renderList();
+        return nid;
+      }
+      function dupScript() {
+        const src = Store.script(); if (!src) return;
+        const c = clone(src);
+        if (c.versionOf != null) { Object.assign(c, CheckCore.effective(Store.scripts(), src)); delete c.versionOf; }   // a copy of a version is a story of its own
+        putScript(freeId(Store.state.scriptId + "-copy"), c);
+      }
+      async function delScript(anchor) {
+        const id = Store.state.scriptId; if (!id) return;
+        const isVersion = mainOf(id) !== id, vs = isVersion ? [] : members(id).slice(1);
+        const what = isVersion ? `the ${BuildUtil.pairingName(CheckCore.effective(Store.scripts(), Store.script()).pairing)} version` : `the story '${BuildUtil.titleOf(Store.script(), Store.state.lang) || id}'`;
+        const ok = await BuildUtil.ask(anchor, { text: `Delete ${what}?`, danger: true, yes: "Delete", no: "Keep it",
+          detail: (vs.length ? `Its ${vs.length} other version${vs.length > 1 ? "s stay but lose" : " stays but loses"} the title, cast and settings they take from it. ` : "") + "It is gone from the file when you save; Undo brings it back." });
+        if (!ok) return;
+        const back = isVersion ? mainOf(id) : "";
+        Store.removeScript(id); if (back) Store.select(back); if (!Store.state.scriptId) Store.emit("script", ""); all();
+      }
+      /** renames a script; returns "" or why it can't */
+      function renameScript(from, to) {
+        if (to === from) return "";
+        if (!ID_RE.test(to)) return "Use lower-case letters, digits and dashes.";
+        if (Store.scripts()[to]) return `A story or version '${to}' exists.`;
+        const f = Store.fileOf(from), file = Store.state.pack.files[f], ent = Object.entries(file);
+        for (const [k] of ent) delete file[k];
+        for (const [k, v] of ent) file[k === from ? to : k] = v;
+        // its versions follow the new id
+        for (const [fn, data] of Object.entries(Store.state.pack.files)) for (const v of Object.values(data)) if (v && v.versionOf === from) { v.versionOf = to; Store.changedFile(fn); }
+        Store.state.scriptId = to; Store.changedFile(f); Store.emit("script", to); return "";
+      }
+
+      // ---------------------------------------------------------------- beats
+      function uniqueId(s, base) { let n = 1; while (s.beats[base + n]) n++; return base + n; }
+      function newBeat() {
+        const s = Store.script(), id = uniqueId(s, "beat");
+        s.beats[id] = { say: [], end: true };
+        return id;
+      }
+      function addAfter(after) {
+        const s = Store.script(), b = s.beats[after]; if (!b) return "";
+        const id = uniqueId(s, "beat"), nb = { say: [] };
+        if (b.end) { delete b.end; b.next = id; nb.end = true; }
+        else if (b.next != null) { nb.next = b.next; b.next = id; }
+        else if (Array.isArray(b.choices)) { b.choices.push({ text: "", next: id }); nb.end = true; }
+        else { b.next = id; nb.end = true; }
+        // keep the key order of the file close to the story: insert after `after`
+        const ent = Object.entries(s.beats); for (const [k] of ent) delete s.beats[k];
+        for (const [k, v] of ent) { s.beats[k] = v; if (k === after) s.beats[id] = nb; }
+        return id;
+      }
+      // "Add a scene step at the end": linked from the last beat (in story order) that ends the story, so the start reaches it
+      function addAtEnd() {
+        const s = Store.script(), so = BuildUtil.storyOrder(s), reached = so.order.filter((id) => !so.lost.includes(id));
+        const last = reached.slice().reverse().find((id) => s.beats[id] && s.beats[id].end);
+        return last ? addAfter(last) : newBeat();
+      }
+      /** renames a beat; returns "" or why it can't */
+      function renameBeat(from, to) {
+        const s = Store.script();
+        if (!to) return "A scene step needs a name.";
+        if (to === from) return "";
+        if (!/^[\w-]+$/.test(to)) return "Use letters, digits, _ and - (no spaces).";
+        if (s.beats[to]) return `A scene step '${to}' exists.`;
+        const ent = Object.entries(s.beats); for (const [k] of ent) delete s.beats[k];
+        for (const [k, v] of ent) s.beats[k === from ? to : k] = v;
+        for (const b of Object.values(s.beats)) { if (b.next === from) b.next = to; if (Array.isArray(b.next)) for (const n of b.next) if (n && n.beat === from) n.beat = to; (Array.isArray(b.choices) ? b.choices : []).forEach((c) => { if (c && c.next === from) c.next = to; }); }
+        if (s.start === from) s.start = to;
+        if (Store.state.beatId === from) Store.state.beatId = to;
+        ctx.structural(null, to + ":id");
+        return "";
+      }
+      async function deleteBeat(id, anchor) {
+        const s = Store.script();
+        if (Object.keys(s.beats).length < 2) return;
+        if (!(await BuildUtil.ask(anchor, { text: `Delete the scene step '${id}'?`, detail: "Direct links follow its next step when available. Routes and choices pointing here are removed.", danger: true, yes: "Delete scene step", no: "Keep it" }))) return;
+        const gone = s.beats[id]; delete s.beats[id];
+        for (const b of Object.values(s.beats)) {
+          if (b.next === id) {
+            if (CheckCore.nextTargets(gone.next).some((t) => t !== id && s.beats[t])) b.next = clone(gone.next);
+            else { delete b.next; b.end = true; }
+          }
+          if (Array.isArray(b.next)) {
+            b.next = b.next.filter((n) => !n || n.beat !== id);
+            if (!b.next.length) { delete b.next; b.end = true; }
+          }
+          if (Array.isArray(b.choices)) {
+            b.choices = b.choices.filter((c) => !c || c.next !== id);
+            if (!b.choices.length) { delete b.choices; delete b.prompt; b.end = true; }
+          }
+        }
+        if (s.start === id) s.start = Object.keys(s.beats)[0];
+        Store.state.beatId = s.start; ctx.structural();
+      }
+
+      // ---------------------------------------------------------------- events
+      function all() { renderList(); renderOutline(); renderBar(); renderWho(); doc.render(); if (view === "map") map.render(); recheck(); }
+      BuildMode.refresh = all;
+      BuildMode.newStory = newScript;
+      BuildUtil.onAsked.push(recheckSoon);
+      // undo / redo (js/build/history.js): after a restore, show the beat the change was made at
+      BuildHistory.init(Store, { reveal(sid, bid, key) {
+        if (view !== "story") setView("story");
+        if (bid) doc.scrollTo(bid, false);
+        if (key && docEl.querySelector(`[data-key="${CSS.escape(key)}"]`)) focus(key, "end");
+      } });
+      Store.on("actorTypes", () => { if (versions.isOpen()) renderWho(); });
+      Store.on("pack", () => { versions.close(); view = "story"; docEl.hidden = false; mapEl.hidden = true; all(); docEl.scrollTop = 0; });
+      Store.on("script", () => { all(); docEl.scrollTop = 0; });
+      Store.on("beat", (id) => {
+        docEl.querySelectorAll("section.beat.sel").forEach((x) => x.classList.remove("sel"));
+        const sec = docEl.querySelector(`section.beat[data-beat="${CSS.escape(id || "")}"]`); if (sec) sec.classList.add("sel");
+        outEl.querySelectorAll(".ol.on").forEach((x) => x.classList.remove("on"));
+        const o = outEl.querySelector(`.ol[data-beat="${CSS.escape(id || "")}"]`); if (o) o.classList.add("on");
+        if (view === "map") map.render();
+      });
+      Store.on("lang", () => all());
+      Store.on("scenes", () => { BuildScenePick.close(); doc.render(); recheck(); });
+      Store.on("change", recheckSoon);
+      Store.on("mode", (m) => { if (m === "build") doc.growAll(); else BuildScenePick.close(); });
+      all();
+    },
+  };
+})();

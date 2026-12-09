@@ -1,0 +1,19 @@
+{
+  "id": "osvex-aela-aa",
+  "name": "Aela: after the hunt (Amorous Adventures)",
+  "author": "OStim VN examples",
+  "version": "1.0.0",
+  "description": "An extension of Amorous Adventures: once Aela is your lover there (her quest Hunting The Huntress at stage 50), a new quest starts with one story for her. Its plugin has SexLab-AmorousAdventures.esp as a master and holds none of its files.",
+  "category": "Examples",
+  "summary": "Extend a mod: a story for Aela that starts after Amorous Adventures' romance, and sets its cooldown.",
+  "order": 3,
+  "requires": [
+    {
+      "name": "Amorous Adventures for OStim",
+      "link": "https://www.nexusmods.com/skyrimspecialedition/mods/48912",
+      "detect": { "plugin": "SexLab-AmorousAdventures.esp" },
+      "for": "the quest it extends: the plugin needs it as a master, without it the game won't load the plugin"
+    }
+  ],
+  "api": 2
+}

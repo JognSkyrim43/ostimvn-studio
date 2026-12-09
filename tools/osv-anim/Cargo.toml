@@ -1,0 +1,15 @@
+[package]
+name = "osv-anim"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Decodes OStim scene animations (Skyrim SE .hkx) into the OStim VN scene preview export"
+publish = false
+
+[dependencies]
+color-eyre = "0.6.5"
+log = "0.4"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[profile.release]
+debug = false

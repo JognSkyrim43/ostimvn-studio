@@ -1,0 +1,156 @@
+/* Play mode: toolbar, the 3D stage, the overlay page laid over it, the log. Tokens from studio.css. */
+#play.pl { display: flex; flex-direction: column; }
+#play.pl[hidden] { display: none; }
+.pl-bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.pl-bar label { color: var(--dim); display: inline-flex; align-items: center; gap: 5px; }
+.pl-bar select { max-width: 260px; }
+.pl-bar input:not([type]) { padding: 3px 6px; width: 8em; }
+.pl-cast { display: inline-flex; gap: 10px; flex-wrap: wrap; }
+.pl-status { margin-left: auto; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 46%; font-variant-numeric: tabular-nums; }
+.pl-status.edited { color: var(--acc); }
+.pl-bar button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
+
+.pl-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.pl-fit-note { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding: 5px 12px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; }
+.pl-fit-note[hidden] { display: none; }
+.pl-fit-note span { max-height: 5em; overflow: auto; overflow-wrap: anywhere; }
+.pl-fit-note button { padding: 0 6px; }
+/* what the scene step does in game, under the scene */
+.pl-fx { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 5px 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; }
+.pl-fx[hidden] { display: none; }
+.pl-fx-h { color: var(--dim); }
+.pl-fx-list { display: contents; }
+.pl-fx-list span { border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
+.pl-fx-act { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.pl-fx-act button { padding: 2px 8px; font-size: 12px; }
+.pl-stage { position: absolute; inset: 0; }
+.pl-stage .stage3d-canvas { display: block; }
+.stage3d-ph { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  border: 1px dashed var(--line); border-radius: 6px; padding: 18px 28px; background: rgba(22, 24, 29, .7); }
+.stage3d-ph[hidden] { display: none; }
+.stage3d-ph .nm { font-size: 20px; color: var(--text); }
+.stage3d-ph .sub { margin-top: 4px; color: var(--dim); font-size: 12px; }
+/* creature slots (stage.setSlots): the 3D label is a sprite over the mannequin; with no preview, a line on the card */
+.stage3d-ph .slots { margin-top: 6px; color: #cfe3c8; font-size: 12px; }
+.stage3d-ph .slots[hidden] { display: none; }
+
+/* the overlay page: transparent, over the stage; "Look around" lets the mouse through to the camera */
+.pl-page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
+.pl-page.look { pointer-events: none; }
+.pl-page[hidden] { display: none; }
+.pl-cursor { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 5px; padding: 5px 8px 5px 12px; color: var(--text); z-index: 2; }
+.pl-cursor[hidden] { display: none; }
+.pl-cursor span { color: var(--dim); }
+.pl-ended { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 14px 20px; text-align: center; z-index: 2; }
+.pl-ended[hidden] { display: none; }
+.pl-ended p { margin: 0 0 10px; }
+
+.pl-log { position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 90%); background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; z-index: 3; }
+.pl-log[hidden] { display: none; }
+.pl-log-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; color: var(--dim); border-bottom: 1px solid var(--line); }
+.pl-log-body { flex: 1; overflow: auto; padding: 6px 10px; font: 12px ui-monospace, Consolas, monospace; }
+.pl-log-body div { margin: 2px 0; overflow-wrap: anywhere; }
+.pl-log-body time { color: var(--dim); }
+.pl-log-body .error { color: var(--bad); }
+.pl-log-body .event { color: var(--acc); }
+.pl-log-body .page { color: var(--dim); }
+/* flags kept across plays in the session */
+.pl-flags { position: absolute; top: 0; left: 0; width: min(340px, 80%); max-height: 60%; background: var(--panel); border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line); display: flex; flex-direction: column; z-index: 5; }
+.pl-flags[hidden] { display: none; }
+.pl-flags .dim { color: var(--dim); font-family: inherit; }
+
+/* would it play? (js/play/wouldplay.js): the toolbar verdict, the check panel, the blocked-start box */
+.pl-verdict.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.pl-verdict.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.pl-check { position: absolute; top: 0; left: 0; bottom: 0; width: min(400px, 92%); background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; z-index: 5; }
+.pl-check[hidden] { display: none; }
+.pl-check-body { flex: 1; overflow: auto; padding: 8px 12px 14px; line-height: 1.45; }
+.pl-check-body p { margin: 0 0 8px; }
+.pl-check-body h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--dim); text-transform: none; }
+.pl-check .pl-v { font-weight: 600; }
+.pl-check .pl-v.ok { color: var(--ok); } .pl-check .pl-v.bad { color: var(--bad); }
+.pl-check .pl-d { overflow-wrap: anywhere; }
+.pl-check .dim { color: var(--dim); }
+.pl-routes { list-style: none; margin: 0; padding: 0; }
+.pl-routes li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.pl-routes li .res { flex: none; }
+.pl-routes li.ok .res { color: var(--ok); } .pl-routes li.bad .res { color: var(--bad); } .pl-routes li.off { color: var(--dim); }
+.pl-gs { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.pl-gs input.num { width: 5em; }
+.pl-flagedit label { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.pl-flagedit label code { min-width: 8em; overflow-wrap: anywhere; }
+.pl-flagedit input[type="number"] { width: 5em; padding: 3px 6px; }
+.pl-flagadd { display: flex; gap: 6px; margin-top: 6px; }
+.pl-flagadd input:first-child { flex: 1; min-width: 0; padding: 3px 6px; }
+.pl-flagadd input[type="number"] { width: 4.5em; padding: 3px 6px; }
+.pl-check-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.pl-check button.primary, .pl-ended button.primary { background: var(--acc); color: #1b1d22; border-color: var(--acc); }
+.pl-ended { max-width: min(560px, 90%); }
+.pl-ended .pl-why { color: var(--dim); overflow-wrap: anywhere; }
+.pl-ended button[hidden] { display: none; }
+.pl-place { color: var(--dim); white-space: nowrap; }
+.pl-qmenu { flex-wrap: wrap; gap: 4px; align-items: center; }
+.pl-qgame label { font-size: 12px; }
+
+/* the toolbar's More menu: the actors, the game's checks, stand-ins, flags, camera, log, End scene */
+.pl-more { position: relative; flex: none; }
+.pl-more summary { list-style: none; cursor: pointer; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.pl-more summary::-webkit-details-marker { display: none; }
+.pl-more[open] summary { border-color: var(--dim); }
+.pl-more .caret { color: var(--dim); font-size: 11px; }
+.pl-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); display: inline-block; }
+.pl-dot[hidden] { display: none; }
+.pl-more-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: max-content; max-width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+.pl-more-list .pl-place { white-space: normal; }
+.pl-more-cast { display: flex; flex-direction: column; gap: 6px; }
+.pl-more-h { color: var(--dim); font-size: 12px; }
+.pl-more-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.pl-more-list label { color: var(--dim); display: inline-flex; align-items: center; gap: 5px; }
+.pl-more-list input:not([type]) { padding: 3px 6px; width: 10em; }
+
+/* a side panel takes its strip of the view; the overlay page fills the rest, so the dialogue box is never under it */
+.pl-view { --pl-side: min(400px, 42%); }
+.pl-quest, .pl-check, .pl-flags { width: var(--pl-side) !important; }
+.pl-flags { max-height: none; bottom: 0; }
+/* an iframe is a replaced element: left and right alone don't stretch it, so its width is set */
+.pl-view.side-l .pl-page { left: var(--pl-side); width: calc(100% - var(--pl-side)); }
+.pl-view.side-r .pl-page { width: calc(100% - min(420px, 42%)); }
+.pl-view.side-l.side-r .pl-page { width: calc(100% - var(--pl-side) - min(420px, 42%)); }
+.pl-view.side-l .pl-cursor, .pl-view.side-l .pl-note, .pl-view.side-l .pl-ended, .pl-view.side-l .pl-empty { left: calc(var(--pl-side) + (100% - var(--pl-side)) / 2); }
+
+/* no story to play, and a scene step the page can't go on from */
+.pl-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 2; width: min(460px, calc(100% - 32px)); text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px 24px; }
+.pl-empty[hidden], .pl-note[hidden] { display: none; }
+.pl-empty-t { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.pl-empty-s { margin: 0 0 14px; color: var(--dim); line-height: 1.45; }
+.pl-empty-row, .pl-note-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pl-empty button[hidden], .pl-note button[hidden] { display: none; }
+.pl-view.is-empty .pl-stage { visibility: hidden; }
+.pl-note { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); z-index: 2; width: min(540px, calc(100% - 32px));
+  background: var(--panel); border: 1px solid color-mix(in srgb, var(--acc) 55%, var(--line)); border-radius: 8px; padding: 14px 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, .4); }
+.pl-note-t { margin: 0 0 4px; font-weight: 600; }
+.pl-note-s { margin: 0 0 12px; color: var(--dim); line-height: 1.45; }
+.pl-note-row { justify-content: flex-start; }
+.pl-empty button.primary, .pl-note button.primary { background: var(--acc); color: #1b1d22; border-color: var(--acc); }
+.pl-qwait p { margin: 0 0 4px; }
+
+/* narrow screens: the toolbar wraps, a side panel is the top part of the view and the page the part under it */
+@media (max-width: 760px) {
+  .pl-bar { gap: 6px 8px; padding: 6px 10px; }
+  .pl-bar > label { min-width: 0; flex: 1 1 140px; }
+  .pl-bar select { max-width: none; flex: 1; min-width: 0; }
+  .pl-status { order: 10; flex-basis: 100%; max-width: none; margin-left: 0; font-size: 12px; }
+  .pl-more { margin-left: auto; }
+  .pl-view { --pl-side: 100%; }
+  .pl-quest, .pl-check, .pl-flags, .pl-log { width: 100% !important; bottom: auto !important; height: 52%; max-height: none; border-right: 0; border-left: 0; border-bottom: 1px solid var(--line); }
+  .pl-view.side-l .pl-page, .pl-view.side-r .pl-page, .pl-view.side-l.side-r .pl-page { left: 0; width: 100%; top: 52%; height: 48%; }
+  .pl-view.side-l .pl-cursor, .pl-view.side-l .pl-note, .pl-view.side-l .pl-ended, .pl-view.side-l .pl-empty { left: 50%; }
+  .pl-view.side-l .pl-note { bottom: 2%; }
+}
