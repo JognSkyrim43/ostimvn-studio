@@ -1,0 +1,44 @@
+# Nexus Mods, run by hand (Actions > nexus > Run workflow): uploads the Studio archive (OStimVN-Studio-<version>.7z)
+# of a published GitHub release into the Nexus Studio file group of the OStim VN mod page, as a new version (the
+# previous one is archived). dry_run (the default) only reads from Nexus and prints the plan. The player file and the
+# mod page are ostimvn-core's nexus workflow.
+name: nexus
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub release tag (for example, v0.13.0)
+        type: string
+        default: ''
+      dry_run:
+        description: Read only. Print the upload plan without changing Nexus
+        type: boolean
+        default: true
+concurrency:
+  group: nexus
+permissions:
+  contents: read
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "Enter a published release tag such as v0.13.0"
+            exit 1
+          fi
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the GitHub release's Studio archive to Nexus Mods
+        uses: ./.github/actions/nexus-release
+        with:
+          tag: ${{ inputs.tag }}
+          dry_run: ${{ inputs.dry_run }}
+          api_key: ${{ secrets.NEXUS_API_KEY }}
+          game_domain: ${{ vars.NEXUS_GAME_DOMAIN }}
+          mod_id: ${{ vars.NEXUS_MOD_ID }}
+          studio_file_id: ${{ vars.NEXUS_STUDIO_FILE_ID }}

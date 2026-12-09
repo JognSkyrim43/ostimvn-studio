@@ -5,15 +5,17 @@
 #                                     uses the system WebView2) plus its licences. Installed like any mod and added as
 #                                     an MO2 executable, like BodySlide. Needs -StudioExe (or the cargo build of
 #                                     app\src-tauri in its target\release folder); left out with a warning without it
-#   release\OStimVN-Jenassa-<ver>.7z  the optional example story mod (examples\jenassa-showcase: plugin, SEQ, scripts,
-#                                     the story pack; its portraits are made by each user), installed as its own mod
+#   release\OStimVN-Jenassa-<ver>.7z  only with -Jenassa: the optional example story mod (examples\jenassa-showcase:
+#                                     plugin, SEQ, scripts, the story pack), installed as its own mod. For Nexus only,
+#                                     never a GitHub release asset (GitHub stays SFW)
 #   release\SHA256SUMS.txt            every OStimVN-* archive in the folder
 # The version is the repo's VERSION. Core's files come from vendor\ostimvn-core (THIRD-PARTY-NOTICES.md,
 # lib\pex-scrub.js), which tools\prepare.js fills from core at core.ref (it runs first).
 # Every staged folder must pass tools\privacy-check.js, or nothing is packed. Without 7-Zip the files are .zip.
-# usage: tools\release.ps1 [-StudioExe <OStimVNStudio.exe>] [-Out <folder>]
+# usage: tools\release.ps1 [-StudioExe <OStimVNStudio.exe>] [-Out <folder>] [-Jenassa]
 param(
 	[string]$StudioExe = "",
+	[switch]$Jenassa,
 	[string]$Out = (Join-Path $PSScriptRoot "..\release")
 )
 $ErrorActionPreference = "Stop"
@@ -75,6 +77,8 @@ tools/osv-anim/). Third-party notices: THIRD-PARTY-NOTICES.txt and THIRD-PARTY-L
 } else { Write-Warning "no Studio exe ($StudioExe): build it with cargo build --release in app\src-tauri; OStimVN-Studio-$version is left out" }
 
 # 3. the Jenassa example as its own mod (the folder as it is, minus the writers' README and TEST.md, plus a short README.txt)
+$jenassa = $null
+if ($Jenassa) {
 $exampleDir = Join-Path $root "examples\jenassa-showcase"
 $examplePack = Get-Content -Raw (Join-Path $exampleDir "OStimVN\scripts\jenassa-showcase\pack.json") | ConvertFrom-Json
 if ($examplePack.status -eq "draft") { throw "examples\jenassa-showcase is a draft (pack.json status): it is not finished" }
@@ -99,12 +103,14 @@ those terms."). Chapter 2 plays later, with Jenassa hired as a follower, from th
 
 Licence: CC0-1.0 (an OStim VN example; see the OStim VN repository's examples folder for the source).
 "@), $utf8)
+}
 
 # 4. no personal or machine data in what ships
 $vendor = @()
 if ($studioLic) { $vendor += @("--vendor", $studioLic) }   # third-party licence texts, as their authors wrote them
 $appDirs = if (Test-Path $studioApp) { @("--dir", $studioApp) } else { @() }
-node (Join-Path $root "tools\privacy-check.js") --no-tracked --dir $jenassa @appDirs @vendor
+$jenassaDirs = if ($jenassa) { @("--dir", $jenassa) } else { @() }
+node (Join-Path $root "tools\privacy-check.js") --no-tracked @jenassaDirs @appDirs @vendor
 if ($LASTEXITCODE) { throw "privacy check failed on the staged release: nothing packed" }
 
 # 5. archives (entries in a fixed order with the commit's time, so a commit packs the same bytes again)
@@ -142,7 +148,7 @@ function New-ModArchive([string]$dir, [string]$name) {
 	}
 }
 if (-not $sevenZip) { Write-Warning "7-Zip is not installed: the mod files are .zip for now; plan.md wants .7z" }
-New-ModArchive $jenassa "OStimVN-Jenassa-$version"
+if ($jenassa) { New-ModArchive $jenassa "OStimVN-Jenassa-$version" }
 if (Test-Path $studioApp) { New-ModArchive $studioApp "OStimVN-Studio-$version" }
 
 $sums = Get-ChildItem $Out -File | Where-Object { $_.Name -like "OStimVN-*" } | Sort-Object Name | ForEach-Object {
