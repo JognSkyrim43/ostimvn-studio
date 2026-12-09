@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $vendorCore = Join-Path $root "vendor\ostimvn-core"
-# a file of the repo root while the Studio still lives in this repo (VERSION, LICENSE): studio\<name>, else ..\<name>
+# a file of the repo root while the Studio still lives in this repo (VERSION, LICENSE, LICENSE-EXCEPTIONS.md): studio\<name>, else ..\<name>
 function Get-RootFile([string]$name) {
 	foreach ($f in (Join-Path $root $name), (Join-Path $root "..\$name")) { if (Test-Path $f) { return (Resolve-Path $f).Path } }
 	throw "no $name in $root or the folder above"
@@ -48,6 +48,7 @@ if (Test-Path $StudioExe) {
 	New-Item -ItemType Directory -Force $appDir | Out-Null
 	Copy-Item $StudioExe (Join-Path $appDir "OStimVNStudio.exe")
 	Copy-Item (Get-RootFile "LICENSE") (Join-Path $appDir "LICENSE.txt")
+	Copy-Item (Get-RootFile "LICENSE-EXCEPTIONS.md") (Join-Path $appDir "LICENSE-EXCEPTIONS.md")
 	Copy-Item (Join-Path $vendorCore "THIRD-PARTY-NOTICES.md") (Join-Path $appDir "THIRD-PARTY-NOTICES.txt")
 	# the crates' own licence texts (they name their authors' addresses: shipped as they are, see step 4)
 	$studioLic = Join-Path $appDir "THIRD-PARTY-LICENSES-studio.txt"
@@ -71,7 +72,7 @@ It also runs on its own (double-click the exe): then it looks for your MO2 insta
 Needs the Microsoft Edge WebView2 Runtime (part of Windows 10 and 11; the Studio says so if it is missing).
 The 3D previews are made from your own game files and stay on your PC: never share them.
 
-Licence: GNU GPL version 3 or later (LICENSE.txt). Source: https://github.com/JognSkyrim43/ostimvn-studio (app/,
+Licence: GNU GPL version 3 or later (LICENSE.txt), with CC0 exceptions and an additional permission (LICENSE-EXCEPTIONS.md). Source: https://github.com/JognSkyrim43/ostimvn-studio (app/,
 tools/osv-anim/). Third-party notices: THIRD-PARTY-NOTICES.txt and THIRD-PARTY-LICENSES-studio.txt.
 "@), $utf8)
 } else { Write-Warning "no Studio exe ($StudioExe): build it with cargo build --release in app\src-tauri; OStimVN-Studio-$version is left out" }

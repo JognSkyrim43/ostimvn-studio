@@ -167,6 +167,10 @@ by hand (the export window says how).
 **Your story does not show in the game.** Check that OStim VN and your mod are ticked in MO2, and its plugin too if it
 has one. The file `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log` lists the stories it loaded.
 
+## Licence for your stories
+
+Your stories are yours, and OStim VN puts no licence on them. If you want one, a permissive Creative Commons licence works well: CC0 (public domain) or CC BY 4.0 (people may reuse your story if they credit you). The Studio does not add a licence to your packs.
+
 ## Next
 
 - [Make a story mod with an AI agent](make-a-mod-with-an-agent.md): set up an AI app to write stories for you.

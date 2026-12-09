@@ -54,4 +54,4 @@ git-ignored `vendor/ostimvn-core/` and builds the generated files (the MCP manif
 
 ## Licence
 
-GPL-3.0-or-later ([LICENSE](LICENSE)).
+GPL-3.0-or-later ([LICENSE](LICENSE)), with an additional permission and CC0 exceptions in [LICENSE-EXCEPTIONS.md](LICENSE-EXCEPTIONS.md).
