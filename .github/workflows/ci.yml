@@ -18,21 +18,21 @@ jobs:
   checks:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0          # privacy-check reads every commit
       - name: core.ref
         id: core
         shell: bash
         run: echo "ref=$(tr -d '[:space:]' < core.ref)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
         with:
           repository: JognSkyrim43/ostimvn-core
           ref: ${{ steps.core.outputs.ref }}
           path: out/ostimvn-core
-      - uses: actions/setup-node@v4.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 22
+          node-version: 24
       - name: Test suites and SFW check
         run: node tools/run-tests.js --skip privacy
       - name: Privacy check (generic patterns; .privacy.local is never committed)
@@ -41,19 +41,19 @@ jobs:
   cargo:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
       - name: core.ref
         id: core
         shell: bash
         run: echo "ref=$(tr -d '[:space:]' < core.ref)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4.2.2
+      - uses: actions/checkout@v7.0.1
         with:
           repository: JognSkyrim43/ostimvn-core
           ref: ${{ steps.core.outputs.ref }}
           path: out/ostimvn-core
-      - uses: actions/setup-node@v4.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 22
+          node-version: 24
       - name: Rust stable
         run: rustup update stable --no-self-update && rustup default stable
       - name: App tests
