@@ -1,0 +1,27 @@
+{
+  "name": "By the atronach's light",
+  "author": "OStim VN examples",
+  "api": 4,
+  "id": "osvex-lydia-summon",
+  "category": "Examples",
+  "order": 14,
+  "summary": "Talk to Lydia while she follows you, then watch her summoned flame atronach. Requires OCreatures.",
+  "requires": [
+    {
+      "name": "OCreatures",
+      "link": null,
+      "detect": {
+        "scene": "OCr"
+      },
+      "for": "The flame atronach actor type and the OCrAtronachFlameIdleFX scene."
+    },
+    {
+      "name": "OCreatures - Billyy (fork)",
+      "link": null,
+      "detect": {
+        "plugin": "SLALAnimObjBillyy.esp"
+      },
+      "for": "The idle scene's animation assets."
+    }
+  ]
+}

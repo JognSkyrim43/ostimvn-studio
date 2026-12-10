@@ -1,0 +1,31 @@
+{
+  "plugin": "OSVEx_LydiaSummon.esp",
+  "npcs": {
+    "lydia": { "id": "Skyrim.esm|0A2C8E", "name": "Lydia", "ref": "Skyrim.esm|0A2C94", "female": true, "unique": true }
+  },
+  "quests": {
+    "lantern": {
+      "title": "By the atronach's light",
+      "type": "misc",
+      "startsWithGame": true,
+      "stages": [{ "stage": 10, "journal": "Lydia can summon a light for the trail.", "objectives": [] }],
+      "starts": [
+        {
+          "id": "summon-and-watch",
+          "npc": "lydia",
+          "say": "[VN] Could we light the trail?",
+          "reply": "Let's see what we can find.",
+          "story": "osvex-lydia-summon-watch",
+          "follow": false,
+          "when": { "follower": true },
+          "onEnd": {},
+          "summon": { "base": "Skyrim.esm|0204C0", "as": "flame", "at": "lydia" },
+          "fids": { "topic": "000802", "info": "000803", "branch": "000804" }
+        }
+      ],
+      "fids": { "quest": "000800", "view": "000801" },
+      "aliases": {}
+    }
+  },
+  "nextFormId": "000805"
+}

@@ -660,7 +660,12 @@
           if (packOf(id) !== packOf(s0.versionOf)) err(W + " versionOf", `'${s0.versionOf}' is in another pack (${packOf(s0.versionOf)}): versions live in the main script's pack`);
         }
       }
-      if (pairingError(s0.pairing)) err(W + " pairing", pairingError(s0.pairing));
+      const pairError = pairingError(s0.pairing);
+      if (pairError) err(W + " pairing", pairError);
+      else pairingSlots(s0.pairing)?.forEach(({ type, sex }, i) => {
+        if (type !== "npc" && sex !== "*")
+          warn(W + " pairing", `Slot ${i + 1} (${type}): creature sex depends on the load order. Leave it out unless the scene needs it.`);
+      });
       const s = effective(all, s0);
       const beats = s.beats || {};
       const watch = s.watch === true;

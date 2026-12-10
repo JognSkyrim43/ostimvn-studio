@@ -707,6 +707,8 @@
         if (st.pick != null && !["first", "menu"].includes(st.pick)) add("error", wst, `pick '${st.pick}' is not "first" (the first that can play) or "menu" (the player picks)`, qk, st.id);
         if (st.pick === "menu" && storiesOf(st).length < 2) add("warn", wst, "a menu with one story: the story plays without one", qk, st.id);
         const plays = storiesOf(st);
+        const summons = checkSummon(st.summon, (msg) => add("error", wst, msg, qk, st.id));
+        const summoned = (role, id) => summons.some((x) => x.as === role || x.base.toLowerCase() === id);
         for (const sid of plays) {
           const s = scripts[sid];
           if (!isObj(s)) { add("error", wst, `story '${sid}' is not in this pack` + (Object.keys(scripts).length ? ` (${Object.keys(scripts).slice(0, 12).join(", ")})` : ""), qk, st.id); continue; }
@@ -719,7 +721,7 @@
           const cast = isObj(e.cast) ? e.cast : {};
           const ids = Object.values(cast).filter((r) => isObj(r) && typeof r.id === "string" && r.id !== "player" && !r.optional).map((r) => r.id.toLowerCase());
           const solo = (() => { const sl = cc.pairingSlots(e.pairing); return !!sl && sl.length === 1; })();
-          if (!solo && actor && ids.length && !(actor.id && ids.includes(actor.id.toLowerCase()))) {
+          if (!summons.length && !solo && actor && ids.length && !(actor.id && ids.includes(actor.id.toLowerCase()))) {
             add(plays.length === 1 ? "error" : "warn", wst, `${storyName(sid)} is written for ${ids.map(actorName).join(", ")}. This start uses ${npcName(m, st.npc)}. Change the start’s Actor or the story’s cast.`, qk, st.id);
           }
           const versions = s.versionOf ? [sid] : groups[sid] || [sid];
@@ -732,10 +734,11 @@
           // the rest of the cast comes along when it is near the player (OStimVN.dll looks for it); without
           // requires.nearby the story can't say how near, and the player isn't told why it doesn't play
           const near = isObj(e.requires) && isObj(e.requires.nearby) ? e.requires.nearby : {};
-          const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near)).map(([, x]) => actorName(x.id));
+          const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near) && !summoned(r, x.id.toLowerCase())).map(([, x]) => actorName(x.id));
           if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Role within (units)” in Story Settings so the player knows who needs to be there.`, qk, st.id);
         }
-        if (cc && plays.length && plays.every((x) => isObj(scripts[x])) && actor) {
+        // This preview only seats a player and the trigger actor. A summon can change that cast.
+        if (!summons.length && cc && plays.length && plays.every((x) => isObj(scripts[x])) && actor) {
           // each player the start shows for should find a story with a version for them and this actor (its form here)
           const npcSex = actor.female === true ? "F" : actor.female === false ? "M" : "";
           const sexWord = (x) => (x === "M" ? "male" : "female");
@@ -786,13 +789,13 @@
         const e = st.onEnd || {};
         if (!plays.length && endEffects(st).some((e) => e.resultFlags != null))
           add("error", wst, "resultFlags needs a story that can reach a completed ending", qk, st.id);
-        if (!plays.length && e.stage == null && !e.complete && !e.quests && !e.flags && !e.transform && e.turnBack == null && !e.affection && !e.globals) add("warn", wst, isEvent(st) ? "has no story and changes nothing: the event does nothing" : interact ? "has no story and changes nothing: the prompt does nothing" : "has no story and changes nothing: the actor only answers", qk, st.id);
+        if (!plays.length && e.stage == null && !e.complete && !e.quests && !e.flags && !st.summon && !e.summon && !e.transform && e.turnBack == null && !e.affection && !e.globals) add("warn", wst, isEvent(st) ? "has no story and changes nothing: the event does nothing" : interact ? "has no story and changes nothing: the prompt does nothing" : "has no story and changes nothing: the actor only answers", qk, st.id);
         if (Object.hasOwn(st, "follow") && typeof st.follow !== "boolean") add("error", wst, "follow must be true or false", qk, st.id);
         if (st.refuse != null && typeof st.refuse !== "string") add("error", wst, "refuse is not text", qk, st.id);
         if (st.parallelStages != null && (typeof st.parallelStages !== "boolean" || (st.parallelStages && !isStageOnlyEvent(st))))
           add("error", wst, "parallelStages needs an event with no story and only stage or quests end effects", qk, st.id);
         if (Object.hasOwn(st, "holdCast") && typeof st.holdCast !== "boolean") add("error", wst, "holdCast must be true or false", qk, st.id);
-        for (const k of Object.keys(st)) if (!["id", "npc", "say", "reply", "topicPriority", "interact", "spell", "on", "at", "event", "parallelStages", "story", "stories", "pick", "refuse", "follow", "holdCast", "when", "onEnd", "endings", "fids", "cooldown", "meeting"].includes(k)) add("warn", wst, `unknown field '${k}'`, qk, st.id);
+        for (const k of Object.keys(st)) if (!["id", "npc", "say", "reply", "topicPriority", "interact", "spell", "on", "at", "event", "parallelStages", "story", "stories", "pick", "refuse", "follow", "holdCast", "when", "onEnd", "endings", "fids", "cooldown", "meeting", "summon"].includes(k)) add("warn", wst, `unknown field '${k}'`, qk, st.id);
       }
       // other quests' starts may move this one on too
       for (const q2 of Object.values(m.quests)) for (const st of (isObj(q2) && q2.starts) || []) if (isObj(st)) for (const en of [st.onEnd].concat(isObj(st.endings) ? Object.values(st.endings) : [])) if (isObj(en) && isObj(en.quests) && en.quests[qk] != null) setBy.add(en.quests[qk]);
@@ -864,9 +867,42 @@
         add("warn", `quest '${qk}' start '${st.id}'`, `the opening says "${pl[1]}". This start can play anywhere the player meets the actor. Choose a place under Where or revise the opening so it fits anywhere.`, qk, st.id);
     }
   }
+  // Validate the effect's shape here. The game resolves bases and checks the actual summoned cast.
+  function checkSummon(value, error) {
+    if (value === undefined) return [];
+    const entries = Array.isArray(value) ? value : [value];
+    if (entries.length < 1 || entries.length > 4) {
+      error("summon must be an object or an array of 1 to 4 summons");
+      return [];
+    }
+    const seen = new Set();
+    return entries.filter((item, index) => {
+      const where = Array.isArray(value) ? `summon[${index}]` : "summon";
+      if (!isObj(item)) { error(`${where} must be an object`); return false; }
+      const { base, as, at, fx, dismiss } = item;
+      const extra = Object.keys(item).filter((k) => !["base", "as", "at", "fx", "dismiss"].includes(k));
+      if (extra.length) error(`${where} has unknown fields: ${extra.join(", ")}`);
+      if (typeof base !== "string" || !CHAR.test(base)) {
+        error(`${where}.base must be an NPC_ form ID (plugin|6 hex digits)`);
+        return false;
+      }
+      if (typeof as !== "string" || !KEY.test(as) || as === "player" || seen.has(as)) {
+        error(`Summon actor key ${as} is reserved, invalid or already used in this list. Choose a unique actor key.`);
+        return false;
+      }
+      if (at !== undefined && (typeof at !== "string" || !KEY.test(at)))
+        error(`${where}.at must be player or an actor key`);
+      if (fx !== undefined && !["conjure", "none"].includes(fx)) error(`${where}.fx must be conjure or none`);
+      if (dismiss !== undefined && !["end", "never"].includes(dismiss)) error(`${where}.dismiss must be end or never`);
+      seen.add(as);
+      return true;
+    });
+  }
+
   /** a start's end effects (onEnd, or one of its endings): their form ids, stages and fields */
   const resultFlagOk = (value) => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
   function checkEnd(m, e, where, wst, add, qk, sid, seen, setBy) {
+    checkSummon(e.summon, (msg) => add("error", wst, `${where}: ${msg}`, qk, sid));
     if (e.globals != null) {
       if (!isObj(e.globals)) add("error", wst, where + '.globals is not { "<plugin>|<6 hex>": 1 | "+1" | "days+3" }', qk, sid);
       else for (const [k, v] of Object.entries(e.globals)) {
@@ -874,7 +910,7 @@
         if (!globalSetOk(v)) add("error", wst, `${where}.globals '${k}': ${JSON.stringify(v)} is not a number, "+1" / "-1", or "days+3" (the days passed plus 3)`, qk, sid);
       }
     }
-    for (const k of Object.keys(e)) if (!["stage", "complete", "quests", "flags", "resultFlags", "transform", "turnBack", "affection", "globals"].includes(k)) add("error", wst, `${where}: unknown field '${k}'`, qk, sid);
+    for (const k of Object.keys(e)) if (!["stage", "complete", "quests", "flags", "resultFlags", "transform", "turnBack", "affection", "globals", "summon"].includes(k)) add("error", wst, `${where}: unknown field '${k}'`, qk, sid);
     if (e.transform != null) {
       const t = e.transform;
       if (!isObj(t)) add("error", wst, where + '.transform is not { "npc": "<actor>", "into": "werewolf" }', qk, sid);
@@ -1246,7 +1282,7 @@
   const externalKey = (external, key) => Object.hasOwn(external || {}, key) ? key :
     (Object.keys(external || {}).find((k) => foldBeatId(k) === foldBeatId(key)) || key);
   function isStageOnlyEvent(st) {
-    if (!isEvent(st)) return false;
+    if (!isEvent(st) || st.summon !== undefined) return false;
     const e = st.onEnd || {};
     return !storiesOf(st).length && (Number.isInteger(e.stage) || (isObj(e.quests) && Object.keys(e.quests).length)) &&
       Object.keys(e).every((k) => k === "stage" || k === "quests");

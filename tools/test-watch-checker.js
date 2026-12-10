@@ -75,6 +75,19 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
   ok("join to an unknown story is an error", has(flat(r), /w2|join/));
 }
 
+{
+  const warning = /creature sex depends on the load order/;
+  const pairing = (slot) => run((s) => { s.pairing = [{ sex: "F" }, slot]; });
+  for (const sex of ["M", "F"]) {
+    const r = pairing({ type: "atronachflame", sex });
+    ok(`a creature slot pinned to ${sex} warns without an error`,
+      !r.errors.length && r.all.some((item) => item.level === "warn" && warning.test(item.msg)));
+  }
+  ok("a type-only creature slot accepts either sex", CheckCore.pairingSlots([{ type: "atronachflame" }])?.[0]?.sex === "*");
+  for (const slot of [{ type: "atronachflame" }, { type: "atronachflame", sex: "*" }, { sex: "F" }])
+    ok(`no creature sex warning for ${JSON.stringify(slot)}`, !has(flat(pairing(slot)), warning));
+}
+
 // versions take watch and public from their main story (spec/script.schema.json x-inherited, as the DLL)
 {
   const version = CheckCore.effective({ main: { watch: true, public: true } }, { versionOf: "main" });
@@ -84,7 +97,8 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
 // The command-line checker loads packs up to the spec API version.
 {
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "osv-watch-api-"));
-  const apis = [2, 3, 4];
+  const api = require("../vendor/ostimvn-core/spec/api-version.json").api;
+  const apis = [...new Set([2, 3, api, api + 1])];
   const packDir = (api) => path.join(fixture, "api-" + api);
   try {
     for (const api of apis) {
@@ -98,8 +112,8 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
       fs.writeFileSync(path.join(dir, "story.json"), JSON.stringify({ [id]: story }));
     }
     const check = spawnSync(process.execPath, [path.join(root, "tools/check-scripts.js"), fixture], { encoding: "utf8" });
-    ok("checker loads API 2 and 3 and skips API 4",
-      check.status === 0 && /^2 scripts,/m.test(check.stdout) && /needs API 4; this OStim VN has API 3/.test(check.stdout));
+    ok("checker loads supported pack APIs and skips the next API",
+      check.status === 0 && new RegExp(`^${apis.length - 1} scripts,`, "m").test(check.stdout) && check.stdout.includes(`needs API ${api + 1}; this OStim VN has API ${api}`));
     // the app's server loads packs by the same rule: app/src-tauri/src/studio.rs packs_up_to_the_spec_api_version_load
   } finally {
     for (const api of apis) {
