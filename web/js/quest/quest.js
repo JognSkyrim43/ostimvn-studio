@@ -1248,7 +1248,7 @@
     const e = st.onEnd;
     const thenStage = select([["", "Stays at its stage"]].concat(QC.stagesOf(q).map((s) => [String(s.stage), `Moves to stage ${s.stage}` + (s.complete ? " · completes quest" : "")])),
       e.stage == null ? "" : String(e.stage), (v) => { if (v) e.stage = +v; else delete e.stage; changedStart(st); }, "After the story: stage");
-    const complete = h("input", { type: "checkbox", checked: !!e.complete });
+    const complete = h("input", { type: "checkbox", checked: !!e.complete, "aria-label": "Complete the quest" });
     complete.onchange = () => { if (complete.checked) e.complete = true; else delete e.complete; changedStart(st); };
     const setObj = (owner, key) => (v) => { if (v) owner[key] = v; else delete owner[key]; changedStart(st); };
 

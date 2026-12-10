@@ -116,7 +116,9 @@ async function handPath(B, stamp) {
   log("  shot " + path.relative(ROOT, await B.shot("06-hand-story")));
   await B.click(".tour-foot .primary", "Keep Any pair");
   await atStep(B, "Pick the first scene");
+  const unchanged = await B.eval("Store.snapshot()");
   await scenePicker(B);
+  ok(await B.eval("Store.snapshot()") === unchanged, "opening the picker and changing its search filters leaves the story unchanged");
   // the scene, lines and choice are set the way the editor sets them (the same Store calls), the rest is clicked
   await B.eval(`(() => { const s = Store.script(); s.beats.start.scene = "fx_stand"; Store.changed(Store.state.scriptId); BuildMode.refresh(); return true; })()`);
   await clothesRow(B);
@@ -167,8 +169,7 @@ async function handPath(B, stamp) {
   ok(await B.eval(`OsvTourSteps.hand[0].text(Tour.active().ctx)`) === `Your mod is "E2E Hand ${stamp}".`, "step 1's text once the mod is made says so (no \"Go to the home page\")");
   await B.eval(`(() => { const q = Object.values(Store.quests(false).quests)[0]; q.starts[0].story = Object.keys(Store.scripts())[0]; Store.questsChanged({ structural: true }); QuestMode.render(); return true; })()`);
   await B.settle();
-  await B.eval(`(() => { const l = [...document.querySelectorAll(".qm-start label.qm-check")].find((x) => /Complete the quest/.test(x.textContent)); if (l) l.querySelector("input").setAttribute("data-e2e", "complete"); return !!l; })()`);
-  await ringIs(B, `[data-e2e="complete"]`, "step 7 rings Complete the quest (a new quest's stage list has only its own stage)", /tick Complete the quest/);
+  await ringIs(B, `.qm-start input[aria-label="Complete the quest"]`, "step 7 rings Complete the quest (a new quest's stage list has only its own stage)", /tick Complete the quest/);
   await B.eval(`(() => { const m = Store.quests(false), q = Object.values(m.quests)[0], st = Object.keys(Store.scripts())[0];
     q.starts[0].story = st; if (!q.stages.some((x) => x.stage === 20)) q.stages.push({ stage: 20, journal: "", objectives: [], complete: true });
     q.starts[0].onEnd = { stage: 20 }; Store.questsChanged({ structural: true }); QuestMode.render(); return true; })()`);
