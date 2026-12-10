@@ -1078,18 +1078,37 @@ async function translations() {
     "list_translations: every text is missing in English, with its German source", r.text);
   r = await call("list_translations", { pack: TPACK, lang: "de" });
   ok(r.isError && /main language/.test(r.text), "list_translations refuses the main language", r.text);
+  // A pre-translated pack without history opens as done. A normal source edit saves the old text first.
+  const legacy = story["osvtest-lang"].beats.a.say[0];
+  legacy.text = { de: "Hallo, {player}.", en: "Hello, {player}." };
+  story["osvtest-lang"].beats.a.say[1].text = { de: "Guten Abend, {player}.", en: "Good evening, {player}." };
+  fs.writeFileSync(file, JSON.stringify(story, null, 2) + "\n");
+  r = await call("list_translations", { pack: TPACK, lang: "en" });
+  ok(good(r) && r.json.done === 2 && r.json.outdated === 0, "legacy translations start as done", r.text);
+  r = await call("edit_beat", { pack: TPACK, story: "osvtest-lang", beat: "a", set: { say: [
+    { who: "partner", text: { de: "Guten Abend, {player}.", en: "Hello, {player}." } },
+    { who: "player", text: { de: "Guten Abend, {player}.", en: "Good evening, {player}." } },
+  ] } });
+  ok(good(r), "edit_beat changes the source of a legacy translation", r.text);
+  r = await call("list_translations", { pack: TPACK, lang: "en" });
+  const stale = r.json?.texts.find((t) => t.key === "osvtest-lang/a/line/0");
+  ok(good(r) && r.json.done === 1 && r.json.outdated === 1 && stale?.source === "Guten Abend, {player}." &&
+    stale.previous_source === "Hallo, {player}." && stale.text === "Hello, {player}.",
+    "legacy translation becomes outdated even when its new source matches another translated line", r.text);
+  story["osvtest-lang"].beats.a.say[1].text = "Hallo.";
+  fs.writeFileSync(file, JSON.stringify(story, null, 2) + "\n");
   r = await call("set_translations", { pack: TPACK, lang: "en", texts: { "osvtest-lang/a/line/0": "Hello." } });
   ok(r.isError && /placeholders differ/.test(r.text), "set_translations refuses a translation that drops a {placeholder}", r.text);
   r = await call("set_translations", { pack: TPACK, lang: "en", texts: { "osvtest-lang/title": "A walk", "osvtest-lang/a/line/0": "Hello, {player}.", "osvtest-lang/a/prompt": "What now?" } });
   const s1 = JSON.parse(fs.readFileSync(file, "utf8"))["osvtest-lang"], m1 = JSON.parse(fs.readFileSync(path.join(TPACK_ABS, "pack.json"), "utf8"));
   ok(good(r) && r.json.done === 3 && r.json.missing === 4 && s1.title.de === "Ein Spaziergang" && s1.title.en === "A walk" && s1.beats.a.say[1].text === "Hallo." &&
-    Array.isArray(m1.translatedFrom.en) && m1.translatedFrom.en.length === 3 && m1.language === "de", "set_translations fills English next to the German and records it in pack.json", r.text + JSON.stringify(m1));
+    m1.translatedFrom.en["osvtest-lang/a/line/0"][0] === "Hallo, {player}." && m1.language === "de", "set_translations fills English next to the German and records it in pack.json", r.text + JSON.stringify(m1));
   // the German line changes: its English translation is outdated
   s1.beats.a.say[0].text.de = "Guten Abend, {player}.";
   fs.writeFileSync(file, JSON.stringify({ "osvtest-lang": s1 }, null, 2) + "\n");
   r = await call("list_translations", { pack: TPACK, lang: "en" });
   const out = r.json && r.json.texts.find((t) => t.key === "osvtest-lang/a/line/0");
-  ok(good(r) && out && out.status === "outdated" && out.text === "Hello, {player}." && r.json.outdated === 1, "list_translations: a changed German line makes its translation outdated", r.text);
+  ok(good(r) && out && out.status === "outdated" && out.previous_source === "Hallo, {player}." && out.text === "Hello, {player}." && r.json.outdated === 1, "list_translations: a changed German line makes its translation outdated", r.text);
   r = await call("export_text", { pack: TPACK, lang: "en" });
   ok(good(r) && /^# de: Guten Abend, \{player\}\.$/m.test(r.text) && /# changed:/.test(r.text) && /^@title A walk$/m.test(r.text), "export_text for English: German sources as # de:, the changed one marked", r.text);
   r = await call("set_translations", { pack: TPACK, lang: "en", confirm: ["osvtest-lang/a/line/0"] });
@@ -1099,7 +1118,7 @@ async function translations() {
   const fr = r.text.replace(/^@title $/m, "@title Une promenade");
   r = await call("import_text", { pack: TPACK, text: fr });
   const s2 = JSON.parse(fs.readFileSync(file, "utf8"))["osvtest-lang"], m2 = JSON.parse(fs.readFileSync(path.join(TPACK_ABS, "pack.json"), "utf8"));
-  ok(good(r) && s2.title.fr === "Une promenade" && s2.title.de === "Ein Spaziergang" && s2.beats.b.say[0].text === "Gut." && Array.isArray(m2.translatedFrom.fr) && m2.translatedFrom.fr.length === 1,
+  ok(good(r) && s2.title.fr === "Une promenade" && s2.title.de === "Ein Spaziergang" && s2.beats.b.say[0].text === "Gut." && m2.translatedFrom.fr["osvtest-lang/title"][0] === "Ein Spaziergang",
     "import_text of a French text: only French changes, and it is recorded", r.text + JSON.stringify(m2));
   let cs = spawnSync(process.execPath, [path.join(ROOT, "tools", "check-scripts.js"), TPACK_ABS], { encoding: "utf8" });
   ok(cs.status === 0 && /translated: en 3\/7, fr 1\/30/.test(cs.stdout), "check-scripts: missing translations are no problem", cs.stdout + cs.stderr);

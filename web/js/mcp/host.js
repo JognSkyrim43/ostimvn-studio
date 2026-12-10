@@ -128,7 +128,7 @@
       },
       async loadPack(dir) {
         if (isOpen(dir)) {
-          const p = open(), out = shape(dir, { files: p.files, meta: p.meta, errors: p.errors }, true);
+          const p = open(), out = shape(dir, { files: p.files, meta: Store.translationMeta(), errors: p.errors }, true);
           out.owner = {}; for (const id of Object.keys(out.scripts)) out.owner[id] = Store.fileOf(id);
           return out;
         }
@@ -172,6 +172,8 @@
           return written;
         }
         const src = remote[pack.dir] || (await fetchPack(pack.dir));
+        const meta = D.TranslateCore().baseline(src.meta, pack.scripts);
+        if (Object.keys(byFile).length && meta !== src.meta && !pack.broken["pack.json"]) await D.saveMeta(pack.dir, meta);
         for (const [f, ch] of Object.entries(byFile)) {
           const data = Object.assign({}, (src.files || {})[f] || {});
           for (const [id, v] of Object.entries(ch)) { if (v === null) delete data[id]; else data[id] = v; }

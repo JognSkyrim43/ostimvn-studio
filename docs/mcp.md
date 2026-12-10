@@ -601,9 +601,10 @@ A pack is written in one main language (`pack.json` `"language"`, default `en`; 
             { "key": "mymod-lydia-walk/meet/line/1", "where": "mymod-lydia-walk beat meet line 1 (lydia)",
               "source": "You're quiet tonight, {player}.", "status": "missing" }, ...] }
 ```
-`"status": "all"` lists the done ones too, `"story"` one story with its versions. A status is `missing` (the game
-shows the main language), `outdated` (the main text changed after it was translated) or `done`. Missing translations
-are never check problems.
+`"status": "all"` lists the done ones too. `"story"` limits the list to one story and its versions. A status is
+`missing` (the game shows the main language), `outdated` (the main text changed after it was translated) or
+`done`. Outdated rows include `previous_source` when the previous text is available. Missing translations are
+never check problems.
 ```json
 {"pack": "doc-session", "lang": "de", "texts": {"mymod-lydia-walk/title": "Ein Spaziergang mit Lydia",
  "mymod-lydia-walk/meet/line/1": "Du bist still heute Abend, {player}."}}

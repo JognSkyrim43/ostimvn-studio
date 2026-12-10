@@ -113,7 +113,7 @@ tool("list_translations", "A pack's texts for translating into one language: eac
     const show = list.filter((e) => e.status !== "nomain" && (a.status === "all" || e.status !== "done"));
     const MAX = 300;
     const out = { pack: pack.rel, main_language: M, lang: L, total: sum.total, done: sum.done, missing: sum.missing, outdated: sum.outdated, other_languages: TC.languages(pack.scripts, M).filter((x) => x !== L),
-      texts: show.slice(0, MAX).map((e) => ({ key: e.key, where: whereOf(e), source: e.source, text: e.text || undefined, status: e.status })) };
+      texts: show.slice(0, MAX).map((e) => ({ key: e.key, where: whereOf(e), source: e.source, previous_source: e.previousSource ?? undefined, text: e.text || undefined, status: e.status })) };
     if (show.length > MAX) out.more = `${show.length - MAX} more: ask per story ("story") or fill these first`;
     if (!show.length) out.note = a.status === "all" ? "no texts" : `everything is translated into ${L}`;
     return { text: j(out, null, 1) };

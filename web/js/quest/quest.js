@@ -70,22 +70,35 @@
 
   // ---------------------------------------------------------------- actors (the game's characters and creatures)
   const typeLabel = (t) => U().typeName((Store.state.typeSpelling || {})[t] || t);
-  /** the creature type a found character likely has (QuestCore.guessType); "" when it looks human or nothing matches
-      (the author picks the kind in Actors) */
-  const guessType = (c) => QC.guessType(c && c.race, Store.state.actorTypes || []);
+  function pickerKind(npc) {
+    if (npc.unique !== false) return null;
+    const type = U().characterType(npc);
+    if (type !== "npc") return { type, name: typeLabel(type) };
+    // Some mods add their own atronach races without adding a corresponding OStim type.
+    const variant = npc.raceEditorId?.match(/atronach([a-z]+)race$/i)?.[1];
+    if (!variant) return null;
+    const words = variant.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return { type: "atronach" + variant.toLowerCase(), name: words[0].toUpperCase() + words.slice(1) + " atronach" };
+  }
   /** Find a character in the load order by name or base NPC id. */
   let pickingCharacter = false;
-  function pickCharacter(exclude = new Set()) {
+  function pickCharacter(exclude = new Set(), title = "Add an actor") {
     if (pickingCharacter) return Promise.resolve(null);
     pickingCharacter = true;
-    return searchCharacters(exclude).finally(() => { pickingCharacter = false; });
+    return searchCharacters(exclude, title).finally(() => { pickingCharacter = false; });
   }
-  function searchCharacters(exclude) {
+  function searchCharacters(exclude, title) {
     return new Promise((resolve) => {
       const q = h("input", { placeholder: "Name or NPC id", "aria-label": "Character name" });
       const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim", "aria-live": "polite" });
       let result = null, timer = 0, searching = null, shown = null, request = 0;
-      const d = U().dialog("Add an actor", h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => resolve(result));
+      const d = U().dialog(title, h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => resolve(result));
+      const pick = (c, label = c.name || c.id, details = U().npcDetails(c)) => {
+        const b = h("button", { class: "qm-pick", title: c.id }, h("b", { text: label }), h("span", { class: "dim", text: " · " + details }));
+        b.onclick = () => { result = c; d.close(); };
+        return b;
+      };
+      const visiblePicks = () => [...list.querySelectorAll(".qm-pick")].filter((b) => !b.closest("details:not([open])"));
       const search = () => (searching = (async () => {
         const asked = q.value.trim();
         const token = ++request;
@@ -110,31 +123,44 @@
         note.textContent = (data.source.startsWith("Demo data") ? "Demo data. " : "") + (found.length
           ? "Pick an actor, or press Enter for the first result."
           : "No match in your load order. Check the spelling or type the NPC id.");
-        for (const c of found) {
-          const b = h("button", { class: "qm-pick", role: "listitem", title: c.id }, h("b", { text: c.name || c.id }),
-            h("span", { class: "dim", text: " · " + U().npcDetails(c) }));
-          b.onclick = () => {
-            result = c;
-            d.close();
-          };
-          list.append(b);
+        const groups = new Map();
+        const hits = found.map((c) => {
+          const kind = !isId && pickerKind(c);
+          if (kind) {
+            if (!groups.has(kind.type)) groups.set(kind.type, []);
+            groups.get(kind.type).push(c);
+          }
+          return [c, kind];
+        });
+        for (const [c, kind] of hits) {
+          const group = kind && groups.get(kind.type);
+          if (!group || group.length === 1) list.append(h("div", { role: "listitem" }, pick(c)));
+          else if (group[0] === c) {
+            const { name, type } = kind;
+            const typical = group.find((n) => n.name.toLowerCase() === name.toLowerCase() && /^Skyrim\.esm\|/i.test(n.id) &&
+              n.edid?.toLowerCase() === "enc" + type) || c;
+            list.append(h("div", { role: "listitem" },
+              pick(typical, name, typical.id),
+              h("details", {}, h("summary", { text: `More · ${group.length} records` }),
+                group.map((n) => pick(n, n.name, [U().npcDetails(n), n.edid !== n.name && n.edid].filter(Boolean).join(" · "))))));
+          }
         }
       })());
       q.oninput = () => { request++; shown = null; U().clear(list); note.textContent = "Searching…"; clearTimeout(timer); timer = setTimeout(search, 250); };
       // Enter picks the first one found (searching first if the list is not for what is typed); the arrows move
       // through the list
       q.addEventListener("keydown", async (e) => {
-        if (e.key === "ArrowDown") { const f = list.querySelector(".qm-pick"); if (f) { e.preventDefault(); f.focus(); } return; }
+        if (e.key === "ArrowDown") { const [f] = visiblePicks(); if (f) { e.preventDefault(); f.focus(); } return; }
         if (e.key !== "Enter" || e.isComposing) return;
         e.preventDefault();
         if (shown !== q.value.trim()) { clearTimeout(timer); await search(); }
         else await searching;
-        const f = list.querySelector(".qm-pick");
+        const [f] = visiblePicks();
         if (f && q.isConnected) f.click();
       });
       list.addEventListener("keydown", (e) => {
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-        const all = [...list.querySelectorAll(".qm-pick")], i = all.indexOf(document.activeElement);
+        const all = visiblePicks(), i = all.indexOf(document.activeElement);
         if (i < 0) return;
         e.preventDefault();
         if (e.key === "ArrowUp" && i === 0) q.focus(); else (all[i + (e.key === "ArrowDown" ? 1 : -1)] || all[i]).focus();
@@ -150,15 +176,97 @@
     const same = Object.keys(m.npcs).find((k) => (m.npcs[k].id || "").toLowerCase() === c.id.toLowerCase());
     if (same) return same;
     const key = slug(c.name || "npc", (k) => !!m.npcs[k], "npc");
+    m.npcs[key] = questActor(c);
+    Store.questsChanged({ structural: true });
+    return key;
+  }
+  function questActor(c) {
     const n = { id: c.id, name: c.name || c.id };
     if (typeof c.ref === "string" && QC.CHAR.test(c.ref)) n.ref = c.ref;
     if (typeof c.female === "boolean") n.female = c.female;
     if (typeof c.unique === "boolean") n.unique = c.unique;
-    const t = c.creature ? guessType(c) : "";
-    if (t) n.type = t;
-    m.npcs[key] = n;
-    Store.questsChanged({ structural: true });
-    return key;
+    const t = U().characterType(c);
+    if (t !== "npc") n.type = t;
+    return n;
+  }
+  /** Replace the actor bound to this quest key, keeping aliases and effects tied to the same slot. */
+  async function replaceActor(m, key) {
+    const old = m.npcs[key], beforePack = Store.state.pack;
+    const oldId = old.id.toLowerCase();
+    const npc = await pickCharacter(new Set([oldId]), "Replace " + (old.name || key));
+    if (!npc || Store.state.pack !== beforePack || Store.quests(false) !== m || m.npcs[key] !== old) return;
+
+    const all = scripts();
+    const drafts = new Map(Object.entries(all).filter(([, s]) => isObj(s)).map(([id, s]) => [id, U().clone(CheckCore.effective(all, s))]));
+    const nameOf = (s, id) => U().titleOf(s, U().mainLang()) || id;
+    const idOf = (c) => typeof c?.id === "string" ? c.id.toLowerCase() : "";
+    const matches = (c) => idOf(c) === oldId;
+    const castHasNew = (s) => Object.values(s.cast || {}).some((c) => idOf(c) === idOf(npc));
+    const conflict = [...drafts].find(([, s]) => castHasNew(s) && Object.values(s.cast || {}).some(matches));
+    const tell = (title, lines) => {
+      const d = U().dialog(title, h("div", { class: "md-col", role: "status" }, lines.map((text) => h("p", { text }))),
+        [h("button", { class: "primary", text: "Done", onclick: () => d.close() })]);
+    };
+    if (conflict) {
+      tell("Character already in this cast", [`${npc.name} and ${old.name || key} both appear in “${nameOf(conflict[1], conflict[0])}”. Choose another replacement.`]);
+      return;
+    }
+
+    const oldName = slug(old.name, () => false, "npc");
+    const candidateRoles = new Set([key, oldName].filter((r) => r !== "player"));
+    const claimed = new Set([...drafts.values()].filter((s) => Object.values(s.cast || {}).some(matches))
+      .flatMap((s) => Object.entries(s.cast || {}).filter(([r, c]) => !candidateRoles.has(r) || !matches(c)).map(([r]) => r)));
+    const newRole = slug(npc.name, (r) => claimed.has(r) || CheckCore.WHO.test(r) || r === "everyone", "npc");
+    const follower = new Set();
+    let affected = 0;
+    for (const [id, s] of drafts) {
+      const roles = Object.entries(s.cast || {}).filter(([, c]) => matches(c));
+      if (!roles.length) continue;
+      const renamed = roles.find(([r]) => candidateRoles.has(r));
+      for (const [, c] of roles) { c.id = npc.id; delete c.name; }
+      if (renamed && renamed[0] !== newRole) U().remapRole(s, renamed[0], newRole);
+      const names = new Set(roles.map(([r]) => r === renamed?.[0] ? newRole : r));
+      const checks = [s, ...Object.values(s.beats || {}).flatMap((b) => b ? [b, ...[].concat(b.say || [], b.choices || [], b.next || [])] : [])];
+      if (checks.some((p) => [].concat(p?.requires?.follower || []).some((r) => names.has(r)))) follower.add("Story “" + nameOf(s, id) + "”");
+      affected++;
+    }
+
+    let starts = 0, markers = 0;
+    for (const q of Object.values(m.quests)) {
+      markers += q.stages.flatMap((s) => s.objectives).filter((o) => o.target === key).length;
+      for (const st of q.starts.filter((s) => s.npc === key)) {
+        starts++;
+        if (st.when?.follower) follower.add("Start “" + (U().textIn(st.say || st.interact || st.spell, U().mainLang()) || st.id) + "”");
+      }
+    }
+    const next = { ...old };
+    for (const field of ["ref", "female", "unique", "type"]) delete next[field];
+    m.npcs[key] = { ...next, ...questActor(npc) };
+
+    const edited = [];
+    for (const [id, draft] of drafts) {
+      const s = all[id], main = drafts.get(s.versionOf);
+      const updated = { ...draft };
+      for (const field of CheckCore.INHERITED) {
+        if (main && s[field] === undefined && JSON.stringify(updated[field]) === JSON.stringify(main[field])) delete updated[field];
+      }
+      if (JSON.stringify(updated) !== JSON.stringify(s)) {
+        Object.assign(s, updated);
+        edited.push(id);
+      }
+    }
+    for (const id of edited) Store.changed(id);
+    changed(true);
+
+    const notes = [`Replaced ${old.name || key} with ${npc.name || npc.id} in ${starts} starts, ${markers} objective markers and ${affected} story scripts.`];
+    if (follower.size && npc.follower === false) {
+      notes.push(`${npc.name} is not marked as a potential follower in this load order. These follower-only conditions may prevent play: ${[...follower].join(", ")}.`);
+    }
+    if (markers && npc.unique === false && !npc.ref) notes.push("This NPC has no placed reference. Its objective markers will need a unique NPC or a placed reference.");
+    if (QC.actorType(old) !== QC.actorType(m.npcs[key]) || old.female !== npc.female && typeof npc.female === "boolean") {
+      notes.push("Review the start conditions, story pairings and scene slots for the replacement’s kind and sex.");
+    }
+    tell("Character replaced", notes);
   }
   function actorSelect(value, onchange, none, filter = () => true) {
     const m = model();
@@ -268,7 +376,9 @@
       const name = h("span", { class: "ti", text: (n.name || k) + (group ? " (any of a kind)" : ""), title: tip });
       if (group) { name.classList.add("qm-link"); name.onclick = () => groupDialog(k); }
       const aff = QC.affectionActors(m).includes(k) ? h("button", { class: "qm-aff", text: "Affection", title: `${n.name || k}'s affection: the game's relationship rank, notices`, "aria-label": `${n.name || k}'s affection`, onclick: () => affectionDialog(k) }) : null;
-      actors.append(h("div", { class: "qm-person" }, name, kindSelect(m, k, n), aff, rm, creatureNote(n)));
+      const replace = !group && QC.CHAR.test(n.id || "") ? h("button", { class: "link qm-replace", text: "Replace character…",
+        "aria-label": "Replace " + (n.name || k), onclick: () => replaceActor(m, k) }) : null;
+      actors.append(h("div", { class: "qm-person" }, name, kindSelect(m, k, n), aff, rm, replace, creatureNote(n)));
     }
     if (!Object.keys(m.npcs).length) actors.append(h("p", { class: "dim pad", text: "Add the actors your quests use: humans, creatures, or someone in a creature form." }));
     const addQ = h("button", { class: "add", text: "+ New quest", onclick: newQuest });

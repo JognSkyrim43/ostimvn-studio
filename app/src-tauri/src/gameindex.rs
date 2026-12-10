@@ -16,7 +16,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
-const VERSION: u64 = 4;
+const VERSION: u64 = 5;
 /// The fixture the find tools answer from in mock mode.
 pub const FIXTURE: &str = include_str!("../../../tools/lib/game-fixture.json");
 const FIXTURE_NOTE: &str = "Demo data (the Studio mock)";
@@ -466,7 +466,7 @@ impl Indexer<'_> {
             let mi = fid >> 24;
             format!("{}|{}", if mi < own { masters[mi as usize].as_str() } else { name }, hex6(fid))
         };
-        let want: &[&[u8; 4]] = if dialogue { &[b"DIAL"] } else { &[b"NPC_", b"LCTN", b"QUST"] };
+        let want: &[&[u8; 4]] = if dialogue { &[b"DIAL"] } else { &[b"NPC_", b"LCTN", b"QUST", b"RACE"] };
         let mut groups: Vec<([u8; 4], Vec<u8>)> = Vec::new();
         let mut pos = 24 + hsize as u64;
         while pos + 24 <= total {
@@ -562,7 +562,7 @@ impl Indexer<'_> {
             }
             return Some(json!({ "lines": lines, "topics": topics }));
         }
-        let (mut npcs, mut places, mut quests) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut npcs, mut places, mut quests, mut races) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for (label, buf) in &groups {
             let mut recs: Vec<(u32, Vec<u8>)> = Vec::new();
             walk(buf, 0, &mut |t, fid, data, _, _| {
@@ -592,6 +592,7 @@ impl Indexer<'_> {
                         npcs.push(json!({ "id": id, "edid": edid, "name": full, "female": fl & 1 != 0, "unique": fl & 0x20 != 0, "race": race, "follower": follower }));
                     }
                     b"LCTN" => places.push(json!({ "id": id, "edid": edid, "name": full })),
+                    b"RACE" => races.push(json!({ "id": id, "edid": edid, "name": full })),
                     _ => {
                         let (mut stages, mut objectives): (Vec<Value>, Vec<Value>) = (Vec::new(), Vec::new());
                         let mut section = 0;
@@ -628,7 +629,7 @@ impl Indexer<'_> {
                 }
             }
         }
-        Some(json!({ "npcs": npcs, "places": places, "quests": quests }))
+        Some(json!({ "npcs": npcs, "places": places, "quests": quests, "races": races }))
     }
 }
 
@@ -715,13 +716,21 @@ pub fn build(src: &Src, dialogue: bool) -> Value {
                 let mut v = r.clone();
                 match m.get(&id.to_lowercase()) {
                     Some(&i) => {
-                        let was = out[i].clone();
+                        let was = &out[i];
                         v["plugin"] = was["plugin"].clone();
                         if v["name"].as_str().unwrap_or("").is_empty() {
                             v["name"] = was["name"].clone();
                         }
+                        if kind == "races" && v["edid"].as_str().unwrap_or("").is_empty() {
+                            v["edid"] = was["edid"].clone();
+                        }
                         if kind == "quests" && !v["stages"].as_array().into_iter().flatten().any(|s| s["journal"].as_array().is_some_and(|j| !j.is_empty())) {
                             v["stages"] = was["stages"].clone();
+                        }
+                        if kind == "npcs" {
+                            let mut overrides = was["overrides"].as_array().cloned().unwrap_or_default();
+                            overrides.push(json!(n));
+                            v["overrides"] = json!(overrides);
                         }
                         v["by"] = json!(n);
                         out[i] = v;
@@ -729,6 +738,9 @@ pub fn build(src: &Src, dialogue: bool) -> Value {
                     None => {
                         v["plugin"] = json!(id.split('|').next().unwrap_or(""));
                         v["by"] = json!(n);
+                        if kind == "npcs" && !n.eq_ignore_ascii_case(id.split('|').next().unwrap_or("")) {
+                            v["overrides"] = json!([n]);
+                        }
                         m.insert(id.to_lowercase(), out.len());
                         out.push(v);
                     }
@@ -737,7 +749,15 @@ pub fn build(src: &Src, dialogue: bool) -> Value {
         }
         out
     };
-    json!({ "plugins": plugins, "npcs": merge("npcs"), "places": merge("places"), "quests": merge("quests") })
+    let races: HashMap<_, _> = merge("races").into_iter()
+        .map(|r| (r["id"].as_str().unwrap_or("").to_lowercase(), r)).collect();
+    let mut npcs = merge("npcs");
+    for npc in &mut npcs {
+        if let Some(race) = npc["race"].as_str().and_then(|id| races.get(&id.to_lowercase())) {
+            npc["raceEditorId"] = race["edid"].clone();
+        }
+    }
+    json!({ "plugins": plugins, "npcs": npcs, "places": merge("places"), "quests": merge("quests") })
 }
 
 // ---------------------------------------------------------------- queries
@@ -869,7 +889,7 @@ pub fn answer(ix: &Value, lines: &str, source: String, warning: Option<String>, 
                 let id = q.to_lowercase();
                 npcs.iter().find(|r| r["id"].as_str().is_some_and(|i| i.to_lowercase() == id)).cloned().into_iter().collect()
             } else {
-                find(npcs, q, a.limit, &|r| (if r["unique"].as_bool() == Some(true) { 5 } else { 0 }) + if official(r["id"].as_str().unwrap_or("")) { 3 } else { 0 })
+                find(npcs, q, a.limit, &|r| (if r["unique"].as_bool() == Some(true) { 5 } else { 0 }) + if official(r["id"].as_str().unwrap_or("")) { 6 } else { 0 })
             };
             for npc in &mut hits {
                 if npc["name"].as_str().unwrap_or("").is_empty() {
@@ -1010,6 +1030,38 @@ mod tests {
         let r = query(&mut c, Some(&src), &q("place", "house")).unwrap();
         assert_eq!(r["list"][0]["name"], "Anna's House");
         assert!(d.path().join("cache").join("game-index.json").is_file());
+    }
+
+    #[test]
+    fn npc_search_keeps_new_records_and_lists_overrides_on_the_original() {
+        let d = tempfile::tempdir().unwrap();
+        let race_id = 0x801u32;
+        let npc = [sub(b"FULL", b"Ember\0"), sub(b"RNAM", &race_id.to_le_bytes())].concat();
+        let header = sub(b"HEDR", &[0; 12]);
+        let base = [
+            rec(b"TES4", 0, &header),
+            grup(b"NPC_", &rec(b"NPC_", 0x800, &npc)),
+            grup(b"RACE", &rec(b"RACE", race_id, &sub(b"EDID", b"AtronachFlameRace\0"))),
+        ].concat();
+        std::fs::write(d.path().join("Skyrim.esm"), base).unwrap();
+        let header = [header, sub(b"MAST", b"Skyrim.esm\0")].concat();
+        let patch = [
+            rec(b"TES4", 0, &header),
+            grup(b"NPC_", &[rec(b"NPC_", 0x800, &npc), rec(b"NPC_", 0x01000800, &npc)].concat()),
+        ].concat();
+        std::fs::write(d.path().join("Appearance.esp"), patch).unwrap();
+        let patch = [rec(b"TES4", 0, &header), grup(b"NPC_", &rec(b"NPC_", 0x800, &npc))].concat();
+        std::fs::write(d.path().join("Equipment.esp"), patch).unwrap();
+        std::fs::write(d.path().join("plugins.txt"), "*Appearance.esp\n*Equipment.esp\n").unwrap();
+        let src = Src { layers: vec![("Data".into(), d.path().to_path_buf())], profile: Some(d.path().to_path_buf()), cache: d.path().join("cache"), language: "english".into() };
+        let r = query(&mut Cache::default(), Some(&src), &q("npc", "ember")).unwrap();
+        let rows = r["list"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["id"], "Skyrim.esm|000800");
+        assert_eq!(rows[0]["raceEditorId"], "AtronachFlameRace");
+        assert_eq!(rows[0]["overrides"], json!(["Appearance.esp", "Equipment.esp"]));
+        assert_eq!(rows[1]["id"], "Appearance.esp|000800");
+        assert!(rows[1].get("overrides").is_none());
     }
     #[test]
     fn localized_index_tracks_strings_winners_and_language() {
