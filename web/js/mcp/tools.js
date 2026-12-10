@@ -444,23 +444,22 @@ function tool(name, description, properties, required, handler) {
 async function indexed(q, limit) {
   if (!D.gameIndex) return { source: "", list: [] };
   try { const r = await D.gameIndex("npc", { query: q, limit: limit || 30 }); return { source: r.source || "", list: Array.isArray(r.list) ? r.list : [] }; }
-  catch (e) { if (D.SnapshotError && e instanceof D.SnapshotError) throw new UserError(e.message); return { source: "", list: [] }; }
+  catch (e) { if (D.SnapshotError && e instanceof D.SnapshotError) throw new UserError(e.message); throw e; }
 }
-/** a character name or id -> { id, name, female }: the game's (or mock's) list first, then the load order's plugins */
+/** Resolve a name or id using the host's character list, when available, and the offline index. */
 async function character(q, example) {
   const cc = D.CheckCore();
   if (cc.CHAR_ID.test(q)) {
-    const r = await D.characters("", 2000);
-    const hit = r.list.find((c) => c.id.toLowerCase() === q.toLowerCase());
-    if (hit) return hit;
+    if (D.characters) {
+      const r = await D.characters(q, 30);
+      const hit = r.list.find((c) => c.id.toLowerCase() === q.toLowerCase());
+      if (hit) return hit;
+    }
     const x = (await indexed(q, 1)).list.find((c) => c.id.toLowerCase() === q.toLowerCase());
     return x ? { id: x.id, name: x.name, female: x.female, unique: x.unique, race: x.race } : { id: q, name: q };
   }
-  let r = await D.characters(q, 50);
-  if (!r.list.length) {
-    const x = await indexed(q, 50);
-    if (x.list.length) r = { source: x.source, list: x.list.map((c) => ({ id: c.id, name: c.name, female: c.female, unique: c.unique, race: c.race })) };
-  }
+  let r = D.characters ? await D.characters(q, 50) : await indexed(q, 50);
+  if (D.characters && !r.list.length) r = await indexed(q, 50);
   const exact = r.list.filter((c) => c.name.toLowerCase() === q.toLowerCase());
   if (exact.length === 1) return exact[0];
   if (exact.length > 1) {

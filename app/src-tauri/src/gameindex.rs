@@ -17,9 +17,9 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const VERSION: u64 = 1;
 const OFFICIAL: [&str; 5] = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm"];
-/// The fixture the find tools answer from when no load order is set (the mock, the tests).
+/// The fixture the find tools answer from in mock mode.
 pub const FIXTURE: &str = include_str!("../../../tools/lib/game-fixture.json");
-const FIXTURE_NOTE: &str = "the fixture list (tools/lib/game-fixture.json): no load order is set (the Studio's settings: an MO2 profile or the game's Data folder), so only a few records";
+const FIXTURE_NOTE: &str = "Demo data (the Studio mock)";
 
 /// Where the plugins are: the layers (highest first), the profile folder (plugins.txt, loadorder.txt), the cache.
 #[derive(Clone, PartialEq)]
@@ -798,7 +798,7 @@ pub struct Cache {
 }
 const KEEP: Duration = Duration::from_secs(120);
 
-/// `src` None: the fixture. -> { source, list } (dialogue: { source, total, lines }), or an error
+/// `src` None: the explicitly requested demo fixture. -> { source, list } or an error.
 pub fn query(cache: &mut Cache, src: Option<&Src>, a: &Query) -> Result<Value, String> {
     match src {
         None => {
@@ -812,6 +812,9 @@ pub fn query(cache: &mut Cache, src: Option<&Src>, a: &Query) -> Result<Value, S
             }
             let v = &slot.as_ref().unwrap().2;
             let n = v["plugins"].as_array().map(Vec::len).unwrap_or(0);
+            if n == 0 {
+                return Err("No enabled plugins could be read. Check the game source and load order in Studio Settings.".into());
+            }
             answer(v, "lines", format!("the load order's plugins ({n}, read offline)"), None, a)
         }
     }
@@ -820,15 +823,27 @@ pub fn query(cache: &mut Cache, src: Option<&Src>, a: &Query) -> Result<Value, S
 /// One query over an index already read (the load order's, the fixture's, or a game snapshot's game-index.json /
 /// game-dialogue.json): `lines` names the index's list of dialogue lines.
 pub fn answer(ix: &Value, lines: &str, source: String, warning: Option<String>, a: &Query) -> Result<Value, String> {
-    let list = |k: &str| ix.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
+    let list = |k: &str| ix.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     let mut out = match a.kind.as_str() {
-        "dialogue" => dialogue_query(&list(lines), a),
+        "dialogue" => dialogue_query(list(lines), a),
         "npc" => {
-            let npcs: Vec<Value> = list("npcs").into_iter().filter(|r| !r["name"].as_str().unwrap_or("").is_empty()).collect();
-            json!({ "list": find(&npcs, &a.query, a.limit, &|r| (if r["unique"].as_bool() == Some(true) { 5 } else { 0 }) + if official(r["id"].as_str().unwrap_or("")) { 3 } else { 0 }) })
+            let q = a.query.trim();
+            let npcs = list("npcs");
+            let mut hits = if q.contains('|') {
+                let id = q.to_lowercase();
+                npcs.iter().find(|r| r["id"].as_str().is_some_and(|i| i.to_lowercase() == id)).cloned().into_iter().collect()
+            } else {
+                find(npcs, q, a.limit, &|r| (if r["unique"].as_bool() == Some(true) { 5 } else { 0 }) + if official(r["id"].as_str().unwrap_or("")) { 3 } else { 0 })
+            };
+            for npc in &mut hits {
+                if npc["name"].as_str().unwrap_or("").is_empty() {
+                    npc["name"] = json!(npc["edid"].as_str().filter(|s| !s.is_empty()).or_else(|| npc["id"].as_str()));
+                }
+            }
+            json!({ "list": hits })
         }
-        "place" => json!({ "list": find(&list("places"), &a.query, a.limit, &|_| 0) }),
-        "quest" => json!({ "list": find(&list("quests"), &a.query, a.limit, &|r| if r["stages"].as_array().into_iter().flatten().any(|s| s["journal"].as_array().is_some_and(|j| !j.is_empty())) { 5 } else { 0 }) }),
+        "place" => json!({ "list": find(list("places"), &a.query, a.limit, &|_| 0) }),
+        "quest" => json!({ "list": find(list("quests"), &a.query, a.limit, &|r| if r["stages"].as_array().into_iter().flatten().any(|s| s["journal"].as_array().is_some_and(|j| !j.is_empty())) { 5 } else { 0 }) }),
         k => return Err(format!("kind '{k}' is not npc, place, quest or dialogue")),
     };
     if let Some(m) = out.as_object_mut() {
@@ -938,7 +953,8 @@ mod tests {
         }
         let mut p = rec(b"TES4", 0, &sub(b"HEDR", &[0; 12]));
         let npc = [sub(b"EDID", b"AnnaRef\0"), sub(b"FULL", b"Anna\0"), sub(b"ACBS", &[0x21, 0, 0, 0])].concat();
-        p.extend(grup(b"NPC_", &rec(b"NPC_", 0x000800, &npc)));
+        let unnamed = rec(b"NPC_", 0x000801, &sub(b"EDID", b"UnnamedActor\0"));
+        p.extend(grup(b"NPC_", &[rec(b"NPC_", 0x000800, &npc), unnamed].concat()));
         p.extend(grup(b"LCTN", &rec(b"LCTN", 0x000801, &[sub(b"EDID", b"AnnaHouse\0"), sub(b"FULL", b"Anna's House\0")].concat())));
         std::fs::write(d.path().join("Anna.esp"), p).unwrap();
         let prof = d.path().join("profile");
@@ -950,6 +966,10 @@ mod tests {
         assert_eq!(r["list"][0]["id"], "Anna.esp|000800");
         assert_eq!(r["list"][0]["female"], true);
         assert_eq!(r["list"][0]["unique"], true);
+        let r = query(&mut c, Some(&src), &q("npc", "aNNA.ESP|000801")).unwrap();
+        assert_eq!(r["list"][0]["name"], "UnnamedActor");
+        let r = query(&mut c, Some(&src), &q("npc", "Anna.esp|00080")).unwrap();
+        assert_eq!(r["list"], json!([]));
         let r = query(&mut c, Some(&src), &q("place", "house")).unwrap();
         assert_eq!(r["list"][0]["name"], "Anna's House");
         assert!(d.path().join("cache").join("game-index.json").is_file());

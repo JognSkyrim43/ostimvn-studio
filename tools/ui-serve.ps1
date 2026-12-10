@@ -17,4 +17,10 @@ if (-not $bin) {
 	$bin = & node -e "process.stdout.write(require(process.argv[1]).appBinary() || '')" (Join-Path $PSScriptRoot "studio-mock.js")
 }
 Write-Host "UI harness: http://127.0.0.1:$Port/dev/harness.html   Studio: http://127.0.0.1:$Port/dev/studio/"
-& $bin --serve --repo $studio --port $Port   # 8777 when free, else another port: the line it prints has the address
+$savedMockCharacters = $env:OSV_MOCK_CHARACTERS
+try {
+	$env:OSV_MOCK_CHARACTERS = "1"
+	& $bin --serve --repo $studio --port $Port
+} finally {
+	$env:OSV_MOCK_CHARACTERS = $savedMockCharacters
+}

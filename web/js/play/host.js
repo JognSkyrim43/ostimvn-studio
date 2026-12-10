@@ -27,16 +27,25 @@
   };
   let Store = null, stage = null, frame = null, ui = null;
   let session = 0, moveTok = 0, tickT = 0, autoT = 0;
-  let charNames = null;    // character id -> name (/api/characters of the preview server)
+  const charNames = new Map();    // lower-case NPC id -> name, from the load-order index
+  const typedIds = new Map();     // name or id entered in the Play toolbar -> NPC id
 
   H.init = function (store, hooks) { Store = store; ui = hooks; };
-  H.loadCharNames = () => loadCharNames();
-  /** the character id of a name typed in the cast fields (/api/characters), or "" */
+  H.loadCharNames = loadCharNames;
+  /** The character id of a name typed in the Play toolbar, or "". */
   H.idOfName = function (name) {
     const n = String(name || "").trim().toLowerCase();
-    if (!n || !charNames) return "";
-    for (const [id, nm] of Object.entries(charNames)) if (String(nm).toLowerCase() === n || id.toLowerCase() === n) return id;
-    return "";
+    return typedIds.get(n) || "";
+  };
+  H.findTypedNpc = async function (name) {
+    const q = name.trim(), lower = q.toLowerCase();
+    if (!q) return;
+    try {
+      const { list } = await Store.findNpcs(q);
+      const exact = list.filter((c) => c.name.toLowerCase() === lower || c.id.toLowerCase() === lower);
+      if (exact.length === 1) typedIds.set(lower, exact[0].id);
+      else typedIds.delete(lower);
+    } catch (e) { typedIds.delete(lower); }
   };
   H.setStage = function (s) { stage = s; };
   const log = (msg, level) => ui && ui.log(msg, level);
@@ -122,11 +131,23 @@
   }
   H.scripts = scripts;
 
-  async function loadCharNames() {
-    if (charNames) return charNames;
-    try { const list = await Store.api("/api/characters?q=&limit=2000"); charNames = {}; (list || []).forEach((c) => { charNames[c.id] = c.name; }); }
-    catch (e) { charNames = {}; }
-    return charNames;
+  async function loadCharNames(scriptId) {
+    if (!scriptId) return;
+    const all = Store.scripts(), main = all[scriptId]?.versionOf || scriptId;
+    const ids = new Map();
+    for (const [id, script] of Object.entries(all)) {
+      if (id !== main && script?.versionOf !== main) continue;
+      for (const c of Object.values(script?.cast || {})) {
+        if (typeof c?.id === "string" && c.id.includes("|")) ids.set(c.id.toLowerCase(), c.id);
+      }
+    }
+    await Promise.all([...ids].map(async ([key, id]) => {
+      if (charNames.has(key)) return;
+      try {
+        const { list } = await Store.findNpcs(id, 1);
+        if (list.length) charNames.set(key, list[0].name);
+      } catch (e) { /* Play uses the role label when its NPC name is unavailable. */ }
+    }));
   }
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   /** the cast roles (not the player) of a script, in OStim's slot order (setup.positions) */
@@ -139,7 +160,7 @@
   H.defaultName = function (script, role) {
     if (role === "player") return "Player";
     const id = script && script.cast && script.cast[role] && script.cast[role].id;
-    return (id && charNames && charNames[id]) || cap(role);
+    return (typeof id === "string" && charNames.get(id.toLowerCase())) || cap(role);
   };
   /** the actors of a script before the DLL orders them, as role names, one per actor: setup.positions' roles first (the
       player or cast roles), then the player and the other cast roles (CheckCore.positionedRoles, the DLL's order before
@@ -222,7 +243,7 @@
         return a;
       }
       const id = (cast[r] && cast[r].id) || (creature ? "studio:" + x.type : roles.length ? "studio:" + r : "Skyrim.esm|0A2C8E");
-      const name = H.names[r] || (creature ? typeName : roles.length ? H.defaultName(script, r) : (charNames && charNames[id]) || "Lydia");
+      const name = H.names[r] || (creature ? typeName : roles.length ? H.defaultName(script, r) : "Lydia");
       const a = { formId: 100 + i, id, name, female: creature ? x.sex === "F" : x.sex !== "M", excitement: 25, climaxes: 0, player: false, role: r };
       if (creature) a.type = x.type;
       return a;
@@ -529,7 +550,7 @@
     H.stopTimers();
     session++; moveTok++;
     const my = session;
-    await loadCharNames();
+    await loadCharNames(scriptId);
     if (my !== session) return null;
     // the version that plays for the pairing switch's sexes, as in game
     const selected = version || scriptId;
