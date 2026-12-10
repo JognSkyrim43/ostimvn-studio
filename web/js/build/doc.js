@@ -275,11 +275,9 @@
           return h("li", {}, beatSelect(s, n.beat, (v) => { n.beat = v; ctx.changed(); }, bid),
             conditionNote(n) || h("span", { class: "dim", text: "Always" }));
         })));
-      } else if (mode === "next") body.append(beatSelect(s, b.next, (v) => { b.next = v; ctx.changed(); }, bid));
-      if (mode === "end") body.append(h("button", { class: "addbtn", text: "Add the next scene step", title: "A new scene step after this one; the story goes on to it",
-        onclick: () => { const id = ctx.addAfter(bid); ctx.structural(id); } }));
+      }
       const wrap = h("div", { class: "ending" }, h("div", { class: "end-head" }, h("span", { class: "end-lbl", text: "After this scene step" }), seg, body));
-      if (mode === "end") wrap.append(thenRow(s, b));
+      if (mode === "end" || (mode === "next" && !Array.isArray(b.next))) wrap.append(thenRow(s, bid, b));
       if (mode === "choices") {
         const choices = Array.isArray(b.choices) ? b.choices : [];
         wrap.append(textField(b, "prompt", { key: bid + ":prompt", label: "Question over the choices", lead: "Question", ph: "What do you do?", multi: false, optional: true, wrapCls: "prompt" }));
@@ -313,10 +311,10 @@
     }
 
     // "Then": the story's end leads on to another story with the same actors, on other furniture (beat.then)
-    function thenRow(s, b) {
+    function thenRow(s, bid, b) {
       const all = Store.scripts(), mine = s.versionOf != null ? all[s.versionOf] : s;
       const stories = Object.keys(all).filter((k) => all[k] && typeof all[k] === "object" && all[k].versionOf == null && all[k] !== mine);
-      const t = b.then && typeof b.then === "object" ? b.then : null;
+      const t = b.end && b.then && typeof b.then === "object" ? b.then : null;
       const put = (k, v) => {
         if (k === "story" && !v) { delete b.then; ctx.structural(); return; }
         b.then = b.then || {};
@@ -333,17 +331,43 @@
         return sel;
       };
       const destination = storySel("story", t?.story, "End the scene");
+      destination.setAttribute("aria-label", "Destination");
       const row = h("div", { class: "for then-row" }, h("span", { class: "dim", text: "Destination" }), destination);
+      const steps = BuildUtil.storyOrder(s).order;
+      const stepChoice = (id) => "!step:" + id;
+      const current = typeof b.next === "string" && !b.end ? b.next : "";
+      if (current && !steps.includes(current)) destination.add(new Option("Missing step", stepChoice(current)));
+      for (const id of steps) destination.add(new Option(
+        BuildUtil.beatLabel(s, id, steps) + (id === bid ? " (this step)" : ""), stepChoice(id)));
+      destination.add(new Option("New scene step…", "!new-step"));
       const st = (CheckCore.effective(Store.scripts(), s) || {}).setup;
       const here = st?.furniture?.type?.toLowerCase();
       for (const type of BuildUtil.furnitureTypes().filter((x) => !here || !CheckCore.furnitureChildOf(x, here))) {
         destination.add(new Option("Move to a " + BuildUtil.furnitureName(type) + " · New story", "!move:" + type));
       }
+      if (current) destination.value = stepChoice(current);
       destination.onchange = () => {
-        if (!destination.value.startsWith("!move:")) { put("story", destination.value); return; }
-        const f = destination.value.slice(6), id = ctx.chainTo(f);
-        if (id) { b.then = { story: id, furniture: f }; ctx.structural(); }
-        else destination.value = t?.story || "";
+        const value = destination.value;
+        if (value === "!new-step" || value.startsWith("!step:")) {
+          const next = value === "!new-step" ? ctx.newBeat(bid) : value.slice(6);
+          delete b.then;
+          delete b.end;
+          b.next = next;
+          ctx.structural(value === "!new-step" ? next : null);
+          return;
+        }
+        if (value.startsWith("!move:")) {
+          const f = value.slice(6), id = ctx.chainTo(f);
+          if (!id) { destination.value = current ? stepChoice(current) : t?.story || ""; return; }
+          delete b.next;
+          b.end ||= true;
+          b.then = { story: id, furniture: f };
+          ctx.structural();
+          return;
+        }
+        delete b.next;
+        b.end ||= true;
+        put("story", value);
       };
       if (!t) return row;
       const types = BuildUtil.furnitureTypes(), cur = typeof t.furniture === "string" ? t.furniture.toLowerCase() : "";
