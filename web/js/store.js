@@ -22,6 +22,11 @@
       if (p) for (const f of Object.keys(p.files)) Object.assign(out, p.files[f]);
       return out;
     },
+    // Legacy translations use the last saved English (or other main language), even before an autosave runs.
+    translationMeta() {
+      const p = S.state.pack;
+      return p && TranslateCore.baseline(p.meta, Object.assign({}, ...Object.values(savedJson).map((f) => JSON.parse(f))));
+    },
     script() { return S.scripts()[S.state.scriptId] || null; },
     // the file that holds a script. When two files of the pack have the same id, the later one wins (as in scripts()
     // and in game), so that is the one edits go to; duplicates() lists them for the checks.
@@ -294,6 +299,22 @@
       const p = S.state.pack; if (!p) return [];
       const results = [], conflicts = [];
       p.stamps = p.stamps || {};
+    if (changedFiles.size && !S.broken()["pack.json"]) {
+      const original = p.meta, meta = S.translationMeta();
+      if (meta !== original) {
+        // Keep the old source on disk before replacing it in a story file.
+        const { r } = await put(p, "pack.json", () => meta, opts.auto);
+        if (r.skipped) {
+          if (r.conflict) {
+            lastConflicts = ["pack.json"];
+            S.emit("disk", { taken: [], conflicts: lastConflicts });
+          }
+          return [r];
+        }
+        p.stamps["pack.json"] = r.stamp;
+        if (p.meta === original) p.meta = meta;
+      }
+    }
       for (const f of [...changedFiles]) {
         if (S.broken()[f] || !p.files[f]) { changedFiles.delete(f); continue; }
         const { r, sent } = await put(p, f, () => p.files[f], opts.auto);
