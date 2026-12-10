@@ -134,13 +134,13 @@
       }
       return null;
     }
-    function canAddPerson() {
+    function canAddActor() {
       const s = eff(Store.state.scriptId);
       return !!s && castSize(s, CheckCore.firstScene(s, Store.state.scenes)) < 4;
     }
     async function addActor() {
       const sid = Store.state.scriptId, pack = Store.state.pack, target = all()[sid], current = eff(sid);
-      if (!target || !canAddPerson()) return;
+      if (!target || !canAddActor()) return;
       const cast = { ...current.cast };
       const existing = CheckCore.castRoles(current);
       const questSpeaker = !current.watch && !existing.length ? BuildUtil.questSpeaker(current, sid) : null;
@@ -148,21 +148,19 @@
       const npc = await QuestMode.pickCharacter(excluded, "Add an actor");
       if (!npc || Store.state.pack !== pack || all()[sid] !== target) return;
       function assign(character) {
-        let i = 1;
-        while (Object.hasOwn(cast, "actor" + i)) i++;
-        const role = "actor" + i;
+        const role = BuildUtil.newCastRole(cast, character);
         cast[role] = character ? { id: character.id, name: character.name } : {};
         return role;
       }
       const first = CheckCore.firstScene(current, Store.state.scenes);
       const oldSlots = CheckCore.pairingSlots(current.pairing) || CheckCore.sceneSlots(first?.[1]);
-      const count = castSize(current, first);
+      const count = current.watch && !oldSlots.length ? existing.length : castSize(current, first);
       if (questSpeaker) assign(questSpeaker);
       const nonPlayer = count - Number(!current.watch);
       while (Object.keys(cast).filter((r) => !isPlayer(current, r)).length < nonPlayer) assign(null);
       const added = assign(npc);
       const paired = Array.from({ length: count }, (_, i) => {
-        const slot = oldSlots[i];
+        const slot = oldSlots[i] || (current.watch ? BuildUtil.characterSlot(Store.npc(cast[existing[i]]?.id)) : null);
         return { type: slot?.type || "npc", sex: slot?.sex || "*" };
       });
       if (!oldSlots.length && questSpeaker) paired[1] = BuildUtil.characterSlot(questSpeaker);
@@ -414,7 +412,7 @@
             h("div", { class: "vp-slot-info" },
               h("strong", { text: slots[i] ? CheckCore.slotName(slots[i], sp) : "Open slot" }),
               i === middle ? h("span", { class: "tag", text: "In the middle" }) : null,
-              lead ? h("span", { class: "tag", text: "Lead" }) : null),
+              lead ? h("span", { class: "tag", text: isDom(role) ? "Lead" : "Lead · automatic" }) : null),
             h("div", { class: "vp-assignment" }, actor(role) === "player" ? h("strong", { text: "Player" }) : choose,
               h("span", { class: "vp-position-actions" }, h("label", { class: "chk" }, domBox, "Lead"), h("details", {}, h("summary", { text: "Order" }), up, down))),
             scene ? h("span", { class: "dim", text: [seatedName && `Expected: ${seatedName}`, poses?.[i]].filter(Boolean).join(" · ") }) : null,
@@ -452,7 +450,7 @@
           positionTools.append(search, h("p", { class: "dim", text: "Slot numbers follow the animation file. Physical placement comes from the pose or 3D preview. For a different slot order, find a scene that supports it." }));
         }
         if (dom.length && scene?.actors?.length && !scene.actors.some((slot) => slot?.dominant))
-          positionTools.append(h("p", { class: "dim", role: "status", text: "The opening scene has no dominant-slot tags. OStim treats slot 1 as dominant and fits the scene’s actor requirements first." }));
+          positionTools.append(h("p", { class: "dim", role: "status", text: "The opening scene has no Lead tags. OStim uses slot 1 as Lead and fits the scene’s actor requirements first." }));
         if (predicted && slots.some((_, i) => actor(roles[i]) !== predicted[i]))
           positionTools.append(h("p", { class: "bad", role: "status", text: "OStim is expected to change this order to fit the opening scene." }));
         else if (seated.why === "sexes")
@@ -585,7 +583,7 @@
           onclick: () => { delete all()[sid].pairing; mode = ""; rows = []; ctx.changed(sid); ctx.rerender(); } }) : null;
 
       const box = h("section", { class: "vpanel", "aria-label": editing ? "Who this is for" : "New version" },
-        h("h3", { text: editing ? "Cast and positions" : "New version: who is it for?" }),
+        h("h3", { text: editing ? "Cast" : "New version: who is it for?" }),
         editing ? null : h("p", { class: "dim", text: "The new version starts as a copy of the main story's scene steps and lines. OStim VN fits actors to the scene and assigns actors marked Lead to the scene’s Lead slots." }),
         positionPanel,
         editing ? h("details", { class: "vp-pairing" }, h("summary", { text: "Pairing · who can play" }), list, addRow) : [list, addRow],
@@ -597,6 +595,6 @@
       return box;
     }
 
-    return { strip, open, close, canAddPerson, addActor, isOpen: () => !!mode };
+    return { strip, open, close, canAddActor, addActor, isOpen: () => !!mode };
   };
 })();

@@ -110,10 +110,9 @@
       : !effective.watch && BuildUtil.questSpeaker(effective, Store.state.scriptId)?.id ? 2 : 0;
     const actorCount = listedCount || startCount;
     const pairingCount = CheckCore.pairingSlots(pairing)?.length;
-    const pairingNote = listedCount && pairingCount > listedCount
-      ? `The pairing uses ${pairingCount} slots. The cast lists ${listedCount} actors.` : "";
-    const fitLabel = pairing != null ? `Story cast · ${pairingCount} actors · ${BuildUtil.pairingName(pairing)}` : actorCount
-      ? `Story cast · ${actorCount} ${actorCount === 1 ? "actor" : "actors"}` : "";
+    const fitCount = pairingCount || actorCount;
+    const fitLabel = fitCount ? "Story cast" : "";
+    const filterNote = h("div", { class: "dim" });
     const fitBox = h("input", { type: "checkbox", checked: !layout, onchange: () => fill() });
     const fits = (id) => pairing != null ? BuildUtil.sceneFits(id, script, beatId) !== false
       : !actorCount || BuildUtil.slots(id).length === actorCount;
@@ -214,18 +213,20 @@
       const rows = filtered(enabled, prev ? (a, b) => rank[reachOf(a).kind] - rank[reachOf(b).kind] || (ds[a] ?? 99) - (ds[b] ?? 99) : null);
       filterSummary.textContent = `Filters (${enabled.length})`;
       clear(active);
-      const unfiltered = !rows.length && enabled.length ? filtered([]).length : 0;
+      const fitted = fitLabel && fitBox.checked;
+      filterNote.hidden = !fitted;
+      filterNote.textContent = fitted
+        ? `Clear Story cast to see scenes beyond the ${fitCount}-actor cast${pairingCount ? " (" + BuildUtil.pairingName(pairing) + ")" : ""} shown here.`
+        : "";
       for (const f of enabled) {
-        let label = f.label;
-        if (!rows.length) {
-          const hits = unfiltered - filtered([f]).length;
-          if (hits) label += ` hides ${hits} scene${hits === 1 ? "" : "s"}`;
-        }
-        active.append(h("button", { text: label + " ×", title: "Clear " + f.label, onclick: () => { f.reset(); search.focus(); } }));
+        active.append(h("button", { text: f.label + " ×", title: "Clear " + f.label, onclick: () => { f.reset(); search.focus(); } }));
       }
       active.hidden = !enabled.length;
-      if (!layout && !q && !activity) list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
-        h("span", { class: "nm", text: beat.scene ? "Keep current scene" : "Dialogue only" }), h("span", { class: "dim", text: "only dialogue in this scene step" })));
+      if (!layout && beatId !== script.start && !q && !activity) {
+        list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => { if (beat.scene) pick(""); else close(); } },
+          h("span", { class: "nm", text: beat.scene ? "Use the previous step's scene" : "Keep current scene" }),
+          h("span", { class: "dim", text: "Continue dialogue in the scene already playing" })));
+      }
       rows.slice(0, 120).forEach(({ id, scene: s, base }) => {
         const r = reachOf(id), desc = descLine(s), slots = BuildUtil.slotTag(id), furniture = BuildUtil.sceneFurniture(id);
         list.append(h("button", { class: "sp-row" + (id === beat.scene ? " on" : ""), title: id, onclick: () => pick(id) },
@@ -240,7 +241,7 @@
         h("span", { class: "pk", text: s.pack || "" })));
       });
       if (rows.length > 120) list.append(h("div", { class: "dim pad", text: `${rows.length - 120} more. Narrow the search.` }));
-      if (!rows.length && entries.length) list.append(h("div", { class: "dim pad", text: unfiltered ? "No scenes match with " + enabled.map((f) => f.label).join(" and ") + "." : "No scenes match this search." }));
+      if (!rows.length && entries.length) list.append(h("div", { class: "dim pad", text: enabled.length ? "No scenes match. Clear a filter or change the search." : "No scenes match this search." }));
       // an id the list doesn't have (an animation pack's scene, with the game closed): use it as typed
       if (!layout && q && !rows.length && /^[\w.-]+$/.test(q) && !sceneOf(q))
         list.append(h("button", { class: "sp-row", title: "Not in the scene list: check the id, and add a base OStim stand-in for it", onclick: () => pick(q) },
@@ -268,7 +269,7 @@
     summarizeSpeed();
     const el = st.el = h("div", { class: "sp", role: "dialog", "aria-label": "Scene for " + BuildUtil.beatLabel(script, beatId) },
       prev ? h("div", { class: "sp-prev dim", text: "Coming from " + BuildUtil.sceneName(prev.scene) + " (" + BuildUtil.beatLabel(script, prev.beat) + ")" }) : null,
-      search, quick, h("details", { class: "sp-more" }, filterSummary, filters), pairingNote ? h("div", { class: "dim", text: pairingNote }) : null, active,
+      search, quick, h("details", { class: "sp-more" }, filterSummary, filters), filterNote, active,
       entries.length && !anyPreview ? h("div", { class: "dim", text: "No 3D previews loaded. Scan animations in Settings to generate previews." }) : null,
       list,
       h("details", { class: "sp-more" },

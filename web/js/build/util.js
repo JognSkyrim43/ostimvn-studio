@@ -81,6 +81,12 @@
     if (story?.cast?.[bound]?.id) return U.roleName(story, bound, sid);
     return roleLabels[role] || (/^actor\d+$/.test(role) ? "Actor " + role.slice(5) : role);
   };
+  U.newCastRole = (cast, actor) => {
+    const base = StudioNames.slug(actor?.name, 42).replace(/^[^a-z]+/, "") || "actor";
+    let role = base, i = base === "actor" ? 0 : 1;
+    while (role === "actor" || CheckCore.WHO.test(role) || Object.hasOwn(cast, role)) role = base + ++i;
+    return role;
+  };
   U.characterSlot = (npc) => npc ? {
     type: U.characterType(npc),
     sex: npc.female === true ? "F" : npc.female === false ? "M" : "*",
@@ -210,8 +216,9 @@
     const label = (line?.replace(/\s+/g, " ").trim() || (b?.scene && U.sceneName(b.scene)))?.replace(
       /\{([a-z][\w-]*)\}/gi, (_, role) => U.roleName(CheckCore.effective(Store.scripts(), s), role));
     const index = (order || U.storyOrder(s).order).indexOf(id);
-    return index < 0 ? "Missing step" : "Step " + (index + 1) +
-      (label ? " · " + (label.length > 54 ? label.slice(0, 53) + "…" : label) : "");
+    if (index < 0) return "Missing step";
+    const short = label && (label.length > 54 ? label.slice(0, 53) + "…" : label);
+    return line ? short : "Step " + (index + 1) + (short ? " · " + short : "");
   };
 
   // Story order: the start beat, then depth first along next and the choices; beats not reached from the start last.
@@ -365,6 +372,21 @@
     .replace(/Declare ([^.]+?) in pack\.json requires/g, "List $1 as a mod requirement")
     .replace("give the beat a fallback without it", "pick a stand-in without it")
     .replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
+  const foldState = new WeakMap();
+  U.fold = (owner, key, attrs, ...kids) => {
+    if (!foldState.has(owner)) foldState.set(owner, new Map());
+    const states = foldState.get(owner);
+    let previous = states.get(key) ?? !!attrs.open;
+    const details = h("details", { ...attrs, open: previous }, kids);
+    details.querySelector(":scope > summary")?.addEventListener("click", (event) => {
+      if (!event.defaultPrevented) states.set(key, !details.open);
+    });
+    details.ontoggle = () => {
+      if (details.open !== previous) states.set(key, details.open);
+      previous = details.open;
+    };
+    return details;
+  };
   U.reveal = (target, focus = true) => {
     if (!target) return;
     for (let parent = target.parentElement; parent; parent = parent.parentElement) {

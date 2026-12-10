@@ -456,3 +456,6 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .bmenu[open] { margin-bottom: 8px; }
 .bmenu[open] .menu { position: static; }
 .set-sec > summary, .sp-more > summary { margin-bottom: 4px; }
+
+.doc .emos select.emo { min-width: 11.5em; }
+.doc .cast-row .k { min-width: 13em; }

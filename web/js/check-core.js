@@ -713,6 +713,8 @@
       if (!beats[s.start]) { err(W, `start beat '${s.start}' does not exist`); continue; }
       const sc = beats[s.start].scene;
       if (triggers.includes("scene") && !sc) err(W, `trigger "scene" needs a scene on the start beat '${s.start}': it is how the script is matched`);
+      else if (!sc && (watch || opts.openingScenes))
+        warn(W + ` beat '${s.start}'`, "Choose an opening scene. Without one, this step relies on a scene already playing.");
       if (triggers.includes("scene") && sc && !isVersion) (starts[sc] = starts[sc] || []).push({ id, gated: !!s.requires || Object.values(s.cast || {}).some((c) => c && c.id), priority: s.priority || 0 });
       // the pairing as the DLL seats it: in the slot order of the story's first scene (any order fits that one)
       const pslots = seatedSlots(all, s0, sceneData), pairing = pslots ? pairingName(s.pairing) : null;

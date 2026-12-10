@@ -114,7 +114,11 @@
   function conditions(s, id, ch) {
     const row = (label, ...kids) => h("label", { class: "set-row" }, h("span", { class: "set-lbl", text: label }), ...kids);
     const name = (role) => BuildUtil.roleName(s, role, id);
-    const touch = () => { if (s.requires && !Object.keys(s.requires).length) delete s.requires; ch(); };
+    const touch = () => {
+      const inherited = s.versionOf && Store.scripts()[s.versionOf]?.requires;
+      if (s.requires && !Object.keys(s.requires).length && !Object.keys(inherited || {}).length) delete s.requires;
+      ch();
+    };
     const mk = () => (s.requires = s.requires || {});
     const R = s.requires || {};
     const roles = () => ["player", ...CheckCore.castRoles(s), ...(!s.watch && !CheckCore.castRoles(s).length ? ["partner"] : [])];
@@ -146,19 +150,21 @@
     return h("div", { class: "set-sec story-conditions" },
       h("div", { class: "chks" }, followerRows), hours,
       row("Where", placeSel, tri("indoors", "Inside or out", "Indoors", "Outdoors"), tri("sneaking", "Sneaking", "While sneaking", "Not while sneaking")),
-      map("quest", "Quest stage", { keyPh: "Plugin.esp|000D62", valPh: ">=10", fresh: (o) => [form(o), ">=10"] }),
-      map("global", "Global value", { keyPh: "Plugin.esp|000D62", valPh: ">=1", fresh: (o) => [form(o), ">=1"] }),
       map("flags", "OStim VN flags", { keyPh: "lydia.trust", valPh: ">=3", fresh: (o) => { let n = 1; while (("flag" + n) in o) n++; return ["flag" + n, ">=1"]; } }),
       map("rank", "Relationship rank", { keys: roleKeys, keyName: name, keyPh: "Relationship actor", valPh: ">=1", fresh: (o) => [roles().find((r) => !(r in o)) || "role", ">=1"] }),
-      map("item", "Player carries", { isNum: true, keyPh: "Plugin.esp|000D62", valPh: "1", fresh: (o) => [form(o), 1] }),
       map("nearby", "Must be near the player", { isNum: true, keys: roleKeys, keyName: name, keyPh: "Nearby actor", valPh: "600", fresh: (o) => [roles().find((r) => !(r in o)) || "role", 600] }),
-      row("Perk condition", one("condition", "Plugin.esp|000000")),
+      BuildUtil.fold(s, "game conditions", { open: !!(R.quest || R.global || R.item || R.condition) },
+        h("summary", { text: "Game and mod conditions" }),
+        map("quest", "Quest stage", { keyPh: "Plugin.esp|000D62", valPh: ">=10", fresh: (o) => [form(o), ">=10"] }),
+        map("global", "Global value", { keyPh: "Plugin.esp|000D62", valPh: ">=1", fresh: (o) => [form(o), ">=1"] }),
+        map("item", "Player carries", { isNum: true, keyPh: "Plugin.esp|000D62", valPh: "1", fresh: (o) => [form(o), 1] }),
+        row("Perk condition", one("condition", "Plugin.esp|000000"))),
       row("Furniture nearby", one("furniture", "bed")));
   }
 
   function form(s, ctx) {
     const ch = () => ctx.changed();
-    const sec = (title, help, ...kids) => h("details", { class: "set-sec" }, h("summary", { text: title }), help ? h("p", { class: "help", text: help }) : null, ...kids);
+    const sec = (key, title, help, ...kids) => BuildUtil.fold(s, key, { class: "set-sec", "data-settings": key }, h("summary", { text: title }), help ? h("p", { class: "help", text: help }) : null, ...kids);
     const row = (label, ...kids) => h("label", { class: "set-row" }, h("span", { class: "set-lbl", text: label }), ...kids);
 
     // who
@@ -210,14 +216,11 @@
             const nr = rin.value.trim();
             if (nr === role) { rin.value = role; return; }
             if (!CheckCore.ROLE.test(nr) || CheckCore.WHO.test(nr) || Object.hasOwn(s.cast, nr)) {
-              rin.setCustomValidity("Use a unique cast name with letters, digits, underscores or dashes. Start with a letter.");
-              rin.reportValidity();
+              BuildUtil.fieldError(rin, "Use a unique role name with no spaces. Start with a letter. Use a dash between words.");
               return;
             }
-            rin.setCustomValidity("");
             ctx.renameRole(role, nr);
           } });
-          rin.oninput = () => rin.setCustomValidity("");
           const character = castCharacter(c, ch);
           const opt = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.optional, onchange: (e) => { if (e.target.checked) c.optional = true; else delete c.optional; ch(); } }), "optional");
           wrap.append(h("div", { class: "row cast-row" }, rin, character, opt,
@@ -228,9 +231,7 @@
         } }));
       }
       render();
-      const forBtn = h("button", { type: "button", text: BuildUtil.pairingName(s.pairing) + " ▾", title: "Edit pairing and actor positions", onclick: (e) => { e.preventDefault(); if (ctx.editPairing) ctx.editPairing(); } });
-      return sec("Technical details" + (Object.keys(s.cast || {}).length ? " · " + Object.keys(s.cast).map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ") : ""), "Roles speak lines and can be required. A role without a character is played by whoever is in the scene.", wrap,
-        h("div", { class: "set-row" }, h("span", { class: "set-lbl", text: "Story is for" }), forBtn, h("span", { class: "help", text: "Versions for other actors (humans or creatures): + Add a version, above the story." })));
+      return sec("cast", "Cast roles · " + (Object.keys(s.cast || {}).map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ") || "Automatic"), "Roles speak lines and can be required. A role without a character is played by whoever is in the scene.", wrap);
     }
 
     // when
@@ -246,9 +247,9 @@
       } }), label));
       const pr = h("input", { type: "number", class: "num", value: s.priority == null ? "" : s.priority, placeholder: "0",
         oninput: () => { if (pr.value === "") delete s.priority; else s.priority = Number(pr.value); ch(); } });
-      return sec("Starts, priority and audience" + (s.priority != null ? " ? priority " + s.priority : "") + (s.public ? " ? Public" : ""), null,
+      return sec("starts", "Starts, priority and audience" + (s.priority != null ? " · priority " + s.priority : "") + (s.public ? " · Public" : ""), null,
         h("div", { class: "chks" }, boxes.slice(0, -1)),
-        h("details", {}, h("summary", { text: "Developer controls" + (cur.includes("test") ? " ? Test start" : "") }), boxes.at(-1)),
+        BuildUtil.fold(s, "developer", {}, h("summary", { text: "Developer controls" + (cur.includes("test") ? " · Test start" : "") }), boxes.at(-1)),
         row("Priority", pr, h("span", { class: "help", text: "the highest wins when several stories match" })),
         audience(s, () => { ch(); ctx.refreshHead(); }));
     }
@@ -276,8 +277,7 @@
         const fq = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!f.required, onchange: (e) => { if (e.target.checked) f.required = true; else delete f.required; ch(); } }), "required");
         fx.push(ft, fr, fq);
       }
-      return sec("Scene setup ? " + BuildUtil.placeName(f), "How the OStim scene is built when this story starts it (quest and panel starts).",
-        h("button", { text: "Edit cast positions and Lead", onclick: () => ctx.editPairing() }),
+      return sec("setup", "Scene setup · " + BuildUtil.placeName(f) + " · " + clothesAtStart(s), "How the OStim scene is built when this story starts it (quest and panel starts).",
         row("Furniture", fsel, ...fx),
         tri("undress", "Clothes at the start", [["", "OStim's setting"], ["true", "Take everything off"], ["false", "Keep them on (OStim takes nothing off, all scene)"]]), tri("auto", "OStim auto mode"), tri("postDialogue", "OStim dialogue after"));
     }
@@ -310,11 +310,11 @@
         } }));
       }
       render();
-      return sec("Playback" + (s.mute ? " ? Moans changed" : "") + (s.onClimax ? " ? Climax destinations" : ""), "For every scene step. A scene step's own Actors row comes first.", moans, wrap);
+      return sec("playback", "Playback · " + ([s.mute && "Moans changed", s.onClimax && "Climax destinations"].filter(Boolean).join(" · ") || "defaults"), "For every scene step. A scene step's own Actors row comes first.", moans, wrap);
     }
 
     function flags() {
-      return sec("Ending flags" + (Object.keys(s.sets || {}).length ? " · " + Object.entries(s.sets).map(([k, v]) => `${k} ${v}`).join(", ") : ""), "Changes OStim VN flags when the story reaches an end (completed): +1, -1 or a number.",
+      return sec("flags", "Ending flags · " + (Object.entries(s.sets || {}).map(([k, v]) => `${k} ${v}`).join(", ") || "none"), "Changes OStim VN flags when the story reaches an end (completed): +1, -1 or a number.",
         mapEditor({ get: () => s.sets, make: () => (s.sets = {}), drop: () => delete s.sets, sets: true, keyPh: "flag", valPh: "+1", addLabel: "Add flag",
           fresh: (o) => { let n = 1; while (("flag" + n) in o) n++; return ["flag" + n, "+1"]; }, onChange: ch }));
     }
@@ -322,12 +322,17 @@
     const id = Store.state.scriptId;
     const linked = window.QuestMode?.storyStarts(id) || [];
     const gates = BuildUtil.requirementWords(CheckCore.effective(Store.scripts(), s), id);
-    const title = "Conditions" + (gates.length ? " · " + gates.join(", ") : "");
-    const gatesEntry = linked.length ? h("div", { class: "set-sec" },
-      h("button", { text: title, onclick: () => QuestMode.openConditions(linked[0].quest, linked[0].start, id) }))
-      : sec(title, "These conditions apply wherever the story starts.", conditions(s, id, ch));
+    const title = "Conditions · " + (gates.length ? gates.join(", ") : "none");
+    const gatesEntry = sec("conditions", title, "These conditions apply wherever the story starts.",
+      linked.length ? h("div", { class: "chks" }, linked.map((start, index) =>
+        h("button", { text: index ? "Open “" + start.label + "” in Quests" : `Used by ${linked.length} ${linked.length === 1 ? "start" : "starts"} · open in Quests`,
+          onclick: () => QuestMode.openConditions(start.quest, start.start, id) }))) : conditions(s, id, ch));
     return h("div", { class: "set-grid" }, gatesEntry, when(), cast(), setup(), during(), flags());
   }
 
-  window.BuildSettings = { summary, form, audience, conditions };
+  function clothesAtStart(s) {
+    return s.setup?.undress === true ? "take everything off" : s.setup?.undress === false ? "keep clothes on" : "use OStim’s setting";
+  }
+
+  window.BuildSettings = { summary, form, audience, conditions, clothesAtStart };
 })();
