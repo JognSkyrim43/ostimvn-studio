@@ -106,8 +106,7 @@
   // pairing has a creature slot ("Woman + Troll"), plus "As the scene says". H.sexes holds the slots of the pick.
   // H.pairingFor: the story the switch was last set for (quest-preview.js sets it with H.sexes)
   let pairOpts = [];
-  function roleWord(s, r) { return r === "player" ? "Player" : H.names[r] || (H.roles(s).length ? H.defaultName(s, r) : cap(r)); }
-  const cap = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
+  function roleWord(s, r) { return H.names[r] || H.defaultName(s, r, $.script.value); }
   function pairingOptions(id) {
     const s = Store.scripts()[id], CC = window.CheckCore;
     if (!s || !CC) return [];
@@ -146,6 +145,13 @@
     const m = mainOf(id);
     if (!Store.scripts()[m] || (H.pairingFor && mainOf(H.pairingFor) === m)) return;
     H.pairingFor = m;
+    H.names = {};
+    const story = effOf(id);
+    const bindings = H.roles(story).map((r) => story.cast[r]?.id).filter(Boolean);
+    if (bindings.length) {
+      H.sexes = story.pairing != null && bindings.every((id) => Store.npc(id)) ? inferredSlots(story, id) : null;
+      return;
+    }
     const opts = pairingOptions(m);
     for (const v of versionsOf(m)) {
       const p = pairingOf(v), o = p != null ? opts.find((x) => CheckCore.fitsAnyOrder(p, x.slots)) : null;
@@ -181,24 +187,34 @@
     if (pick && id) for (const v of versionsOf(mainOf(id))) { const e = effOf(v); if (e && H.order(e).length === pick.length) return e; }
     return effOf(id);
   }
-  function nameFor(s, r) {
+  function nameFor(s, r, id) {
     if (H.names[r] != null) return H.names[r];
     const x = r !== "player" && H.slotOf(s, r);
-    if (x && x.type !== "npc") return CheckCore.typeName(x.type, spelled());
-    return r === "player" ? "Player" : !H.roles(s).length ? (r === "partner" ? "Lydia" : H.defaultName(s, r)) : H.defaultName(s, r);
+    if (x && x.type !== "npc" && !s?.cast?.[r]?.id) return CheckCore.typeName(x.type, spelled());
+    return H.defaultName(s, r, id);
   }
   let castFor = "";
   function renderCast(id) {
     id = id || H.scriptId || $.script.value;
     const s = actorScript(id), list = H.order(s);
-    const key = id + "|" + list.join(",") + "|" + (H.toSlots(H.sexes) ? CheckCore.pairingKey(H.toSlots(H.sexes)) : "") + "|" + list.map((r) => nameFor(s, r)).join(",");
+    const key = id + "|" + list.join(",") + "|" + (H.toSlots(H.sexes) ? CheckCore.pairingKey(H.toSlots(H.sexes)) : "") + "|" + list.map((r) => nameFor(s, r, id)).join(",");
     if (castFor === key && $.cast.children.length) return;
     if ($.cast.contains(document.activeElement)) return;
     castFor = key;
     $.cast.innerHTML = list.map((r) => {
       const c = s && s.cast && s.cast[r], tip = r === "player" ? "The player" : c && c.id ? `Cast role '${r}': the character ${c.id}${c.optional ? " (optional)" : ""}` : `Cast role '${r}': any actor`;
-      return `<label title="${esc(tip)}">${esc(r)} <input data-role="${esc(r)}" value="${esc(nameFor(s, r))}" size="9" ${r === "player" ? "" : 'placeholder="(not there)"'}></label>`;
+      const label = H.defaultName(s, r, id);
+      return `<label title="${esc(tip)}">${esc(label)} <input data-role="${esc(r)}" value="${esc(nameFor(s, r, id))}" size="9" ${r === "player" ? "" : 'placeholder="(not there)"'}></label>`;
     }).join("");
+  }
+
+  function inferredSlots(s, id) {
+    if (!s) return null;
+    const roles = H.order(s);
+    const opening = CheckCore.firstScene(s, Store.state.scenes);
+    const scene = CheckCore.sceneSlots(opening?.[1]);
+    const speaker = BuildUtil.questSpeaker(s, id);
+    return BuildUtil.castSeating(s, roles, scene, speaker).slots;
   }
 
   // ---------------------------------------------------------------- would it play? (js/play/wouldplay.js)
@@ -207,20 +223,18 @@
   function castActors(id) {
     const s = actorScript(id); if (!s) return { actors: [], playerSex: "", playerType: "npc" };
     const order = H.order(s);
-    const start = s.beats && s.beats[s.start] && s.beats[s.start].scene;
-    const scene = start ? CheckCore.sceneSlots((Store.state.scenes || {})[start]) : [];
-    const pick = H.toSlots(H.sexes);
-    const slotAt = (i) => (pick && pick.length === order.length ? pick[i] : scene.length === order.length ? scene[i] : { type: "npc", sex: "*" });
+    const pick = H.toSlots(H.sexes) || inferredSlots(s, id);
+    const slotAt = (i) => pick[i] || { type: "npc", sex: "*" };
     const sexAt = (i) => { const x = slotAt(i).sex; return x === "*" ? "" : x; };
     const typeAt = (i) => slotAt(i).type || "npc";
     const actors = [];
     order.forEach((r, i) => {
       if (r === "player") return;
-      const name = String(nameFor(s, r) || "").trim();
+      const name = String(nameFor(s, r, id) || "").trim();
       if (!name) return;
-      const cid = s.cast && s.cast[r] && s.cast[r].id;
+      const cid = s.cast?.[r]?.id || (r === "partner" && BuildUtil.questSpeaker(s, id)?.id);
       let aid = "";
-      if (cid && (name.toLowerCase() === String(cid).toLowerCase() || name.toLowerCase() === String(H.defaultName(s, r)).toLowerCase())) aid = cid;
+      if (cid && (name.toLowerCase() === String(cid).toLowerCase() || name.toLowerCase() === String(H.defaultName(s, r, id)).toLowerCase())) aid = cid;
       else aid = H.idOfName(name) || "typed:" + name.toLowerCase();
       actors.push({ role: r, name, id: aid, sex: sexAt(i), type: typeAt(i) });
     });
@@ -533,7 +547,7 @@
       return;
     }
     if (force) log("play anyway: the game's start checks are skipped");
-    const st = await H.start(scriptId, beatId, force, v.ok ? v.version : undefined);
+    const st = await H.start(scriptId, beatId, force, v.ok ? v.version : undefined, inferredSlots(actorScript(v.version || scriptId), v.version || scriptId));
     if (request !== startRequest) return;
     if (!st) {
       if (H.version && H.version.reason && H.version.asked === scriptId) {
@@ -722,7 +736,7 @@
         $.fitNote.hidden = true;
         blockedStart = null;
         H.drop(); if (frame) { frame.remove(); frame = null; }
-        H.scriptId = ""; H.startBeat = ""; H.pairingFor = ""; lastBeat = ""; preview = "";
+        H.scriptId = ""; H.startBeat = ""; H.pairingFor = ""; H.names = {}; lastBeat = ""; preview = "";
         fillLangs(); fillScripts(); renderStatus();
         if (Store.state.mode === "play") schedule(Store.state.scriptId || $.script.value, "");
       });

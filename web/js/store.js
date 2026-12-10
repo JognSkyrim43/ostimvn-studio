@@ -10,6 +10,7 @@
   // the pack's files as the server last gave them ({ file: hash }), so the disk watcher (watch) sees outside changes
   let saving = 0, queue = Promise.resolve(), lastConflicts = [];
   const normalized = new WeakSet();
+  const npcIndex = new Map();
   const placeNames = new Map(), placeLookups = new Map();
   const S = window.Store = {
     state: { packs: [], pack: null, scriptId: "", beatId: "", lang: "en", mode: "home", dirty: false, scenes: {}, actorTypes: [], typeSpelling: {} },
@@ -117,8 +118,20 @@
       if (!r.ok) { const e = new Error((data && (data.detail || data.error)) || r.status + " " + r.statusText); e.status = r.status; e.data = data; throw e; }
       return data;
     },
-    findNpcs(query, limit = 40) {
-      return S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "npc", q: query, limit }));
+    async findNpcs(query, limit = 40) {
+      const data = await S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "npc", q: query, limit }));
+      for (const npc of data.list) if (npc.id) npcIndex.set(npc.id.toLowerCase(), npc);
+      return data;
+    },
+    npc(id) {
+      if (typeof id !== "string") return null;
+      const key = id.toLowerCase();
+      const actor = Object.values(S.quests(false)?.npcs || {}).find((n) => typeof n?.id === "string" && n.id.toLowerCase() === key);
+      return npcIndex.get(key) || actor || null;
+    },
+    async loadCastNpcs(stories) {
+      const ids = new Set(stories.flatMap((s) => Object.values(s?.cast || {}).map((c) => c?.id)).filter((id) => window.CheckCore.CHAR_ID.test(id || "") && !S.npc(id)));
+      await Promise.allSettled([...ids].map((id) => S.findNpcs(id, 1)));
     },
     async findPlaces(query, limit = 30) {
       const data = await S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "place", q: query, limit }));

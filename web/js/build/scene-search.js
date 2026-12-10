@@ -53,18 +53,21 @@
       if (terms.every((t) => action(t) || named(t) || identified(t) || other(t))) return 2;
       return -1;
     }
-    function search({ query = "", activity = "", count = 0, mix = "", lead = "", mood = "", fit, place, transition, byReach }) {
+    function search({ query = "", activity = "", count = 0, mix = "", layout, lead = "", mood = "", fit, place, transition, byReach }) {
       const q = query.trim().toLowerCase();
       const terms = words(q);
       const preferHumans = !terms.some((t) => creatureWords.has(t));
       const typedMix = /^[mf]{2,}$/.test(q) ? q.toUpperCase() : "";
       const gentle = activity && activity !== "sex" || terms.some((t) => Object.values(activities).some((types) => types.includes(canonical(t))));
-      const preferredCount = +count || mix.length || typedMix.length || 2;
+      const preferredCount = +count || layout?.length || mix.length || typedMix.length || 2;
       const rows = [];
       for (const row of entries) {
         if (count && row.slots.length !== +count || mix && !CheckCore.fitsAnyOrder(mix, row.slots) ||
             typedMix && !CheckCore.fitsAnyOrder(typedMix, row.slots)) continue;
-        if (lead && !row.slots.some((s, i) => s.dom && (String(i + 1) === lead || s.sex === lead))) continue;
+        if (layout && (layout.length !== row.slots.length || !row.slots.every((slot, i) => CheckCore.actorFits(slot, layout[i])))) continue;
+        if (lead.startsWith("=")) {
+          if (row.slots.flatMap((slot, i) => slot.dom ? [i + 1] : []).join(",") !== lead.slice(1)) continue;
+        } else if (lead && !row.slots.some((s, i) => s.dom && (String(i + 1) === lead || s.sex === lead))) continue;
         if (activity && (!row.kinds.has(activity) || activity !== "sex" && row.sexual)) continue;
         if (mood && !intentIs(row.scene, mood)) continue;
         if (row.scene.destination && !transition?.(row.id) || fit && !fit(row.id) || place && !place(row.id)) continue;

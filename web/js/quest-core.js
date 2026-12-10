@@ -774,7 +774,12 @@
       if (q.starts.some(isInteract)) formCount += 1;
       if (!q.starts.length) add("warn", wq, "has no starts: nothing in game leads the player to it", qk);
     }
-    for (const k of Object.keys(m.npcs)) if (!usedNpcs.has(k)) add("warn", `actor '${k}'`, "is not used by any start or objective", "", "");
+    const idKey = (id) => typeof id === "string" ? id.toLowerCase() : "";
+    const castIds = new Set(Object.values(scripts).flatMap((s) => Object.values(s?.cast || {}).map((c) => idKey(c?.id))));
+    for (const [k, npc] of Object.entries(m.npcs)) {
+      if (!usedNpcs.has(k) && !(npc?.id && castIds.has(idKey(npc.id))))
+        add("warn", `actor '${k}'`, "is not used by a quest start, objective, or story cast", "", "");
+    }
     questHints(m, scripts, cc, add);
     formCount += affectionActors(m).length;
     if (formCount > LAST_ID - FIRST_ID + 1) add("error", "quests.json", `needs ${formCount} records; a light plugin holds ${LAST_ID - FIRST_ID + 1}`);

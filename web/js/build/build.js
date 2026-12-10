@@ -119,11 +119,15 @@
         // versions are not listed on their own: they show as tabs of their story; their problems count on the story's row
         const ids = Object.keys(scripts).filter((id) => mainOf(id) === id);
         const cur = mainOf(Store.state.scriptId);
+        const label = (id) => {
+          const s = CheckCore.effective(scripts, scripts[id]);
+          return BuildUtil.castLabel(s, id) || BuildUtil.pairingName(s.pairing);
+        };
         ids.forEach((id) => {
           const ms = members(id), c = probsOf((i) => ms.includes(i.scriptId));
           listEl.append(h("button", { class: "it" + (id === cur ? " on" : ""), "aria-current": id === cur ? "true" : null, onclick: () => { versions.close(); Store.select(id); } },
             h("span", { class: "ti", text: BuildUtil.titleOf(scripts[id], Store.state.lang) || id }), countTag(c),
-            h("span", { class: "id", text: ms.length > 1 ? `${ms.length} versions: ${ms.map((m) => BuildUtil.pairingName(CheckCore.effective(scripts, scripts[m]).pairing)).join(", ")}` : BuildUtil.pairingName(CheckCore.effective(scripts, scripts[id]).pairing) })));
+            h("span", { class: "id", text: ms.length > 1 ? `${ms.length} versions: ${ms.map(label).join(", ")}` : label(id) })));
         });
         if (!ids.length) listEl.append(h("p", { class: "dim pad", text: "No stories yet. Start one with + New story." }));
       }
@@ -402,6 +406,12 @@
 
       // ---------------------------------------------------------------- events
       function all() { renderList(); renderOutline(); renderBar(); renderWho(); doc.render(); if (view === "map") map.render(); recheck(); }
+      async function loadNames() {
+        const script = Store.script(), cast = CheckCore.effective(Store.scripts(), script)?.cast;
+        if (!cast || Object.values(cast).every((c) => !c?.id || c.id === "player" || Store.npc(c.id))) return;
+        await Store.loadCastNpcs([{ cast }]);
+        if (Store.script() === script && !versions.isOpen() && !docEl.contains(document.activeElement)) all();
+      }
       BuildMode.refresh = all;
       BuildMode.newStory = newScript;
       BuildUtil.onAsked.push(recheckSoon);
@@ -413,7 +423,7 @@
       } });
       Store.on("actorTypes", () => { if (versions.isOpen()) renderWho(); });
       Store.on("pack", () => { versions.close(); view = "story"; docEl.hidden = false; mapEl.hidden = true; all(); docEl.scrollTop = 0; });
-      Store.on("script", () => { all(); docEl.scrollTop = 0; });
+      Store.on("script", () => { all(); docEl.scrollTop = 0; loadNames(); });
       Store.on("beat", (id) => {
         docEl.querySelectorAll("section.beat.sel").forEach((x) => x.classList.remove("sel"));
         const sec = docEl.querySelector(`section.beat[data-beat="${CSS.escape(id || "")}"]`); if (sec) sec.classList.add("sel");
@@ -424,7 +434,7 @@
       Store.on("lang", () => all());
       Store.on("scenes", () => { BuildScenePick.close(); doc.render(); recheck(); });
       Store.on("change", recheckSoon);
-      Store.on("mode", (m) => { if (m === "build") doc.growAll(); else BuildScenePick.close(); });
+      Store.on("mode", (m) => { if (m === "build") { all(); loadNames(); } else BuildScenePick.close(); });
       all();
     },
   };

@@ -108,11 +108,13 @@
 
   // ---------------------------------------------------------------- the screen
   const KIND = { title: "Title", prompt: "Question", line: "Line", choice: "Choice" };
-  const WHO = { player: "Player", partner: "Partner", partner2: "Partner 2", partner3: "Partner 3", narrator: "Narrator" };
   function label(e) {
-    if (e.kind === "line") return `Line ${e.index + 1} · ${WHO[e.who] || e.who}`;
+    if (e.kind === "line" || e.kind === "name") {
+      const all = Store.scripts(), script = CheckCore.effective(all, all[e.scriptId]);
+      const who = U().roleName(script, e.who, e.scriptId);
+      return e.kind === "line" ? `Line ${e.index + 1} · ${who}` : `Name · ${who}`;
+    }
     if (e.kind === "choice") return `Choice ${e.index + 1}`;
-    if (e.kind === "name") return `Name · ${e.who}`;
     return KIND[e.kind] || e.kind;
   }
   const STATUS = { missing: "Not translated", outdated: "Original changed", done: "Translated" };

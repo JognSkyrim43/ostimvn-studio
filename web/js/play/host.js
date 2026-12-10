@@ -27,7 +27,6 @@
   };
   let Store = null, stage = null, frame = null, ui = null;
   let session = 0, moveTok = 0, tickT = 0, autoT = 0;
-  const charNames = new Map();    // lower-case NPC id -> name, from the load-order index
   const typedIds = new Map();     // name or id entered in the Play toolbar -> NPC id
 
   H.init = function (store, hooks) { Store = store; ui = hooks; };
@@ -134,22 +133,8 @@
   async function loadCharNames(scriptId) {
     if (!scriptId) return;
     const all = Store.scripts(), main = all[scriptId]?.versionOf || scriptId;
-    const ids = new Map();
-    for (const [id, script] of Object.entries(all)) {
-      if (id !== main && script?.versionOf !== main) continue;
-      for (const c of Object.values(script?.cast || {})) {
-        if (typeof c?.id === "string" && c.id.includes("|")) ids.set(c.id.toLowerCase(), c.id);
-      }
-    }
-    await Promise.all([...ids].map(async ([key, id]) => {
-      if (charNames.has(key)) return;
-      try {
-        const { list } = await Store.findNpcs(id, 1);
-        if (list.length) charNames.set(key, list[0].name);
-      } catch (e) { /* Play uses the role label when its NPC name is unavailable. */ }
-    }));
+    await Store.loadCastNpcs(Object.entries(all).filter(([id, script]) => id === main || script?.versionOf === main).map(([, s]) => s));
   }
-  const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   /** the cast roles (not the player) of a script, in OStim's slot order (setup.positions) */
   H.roles = function (script) {
     const cast = (script && script.cast) || {};
@@ -157,22 +142,19 @@
     const pos = Array.isArray(script?.setup?.positions) ? script.setup.positions : [];
     return pos.filter((r) => roles.includes(r)).concat(roles.filter((r) => !pos.includes(r)));
   };
-  H.defaultName = function (script, role) {
-    if (role === "player") return "Player";
-    const id = script && script.cast && script.cast[role] && script.cast[role].id;
-    return (typeof id === "string" && charNames.get(id.toLowerCase())) || cap(role);
-  };
+  H.defaultName = (script, role, id) => BuildUtil.roleName(script, role, id || H.scriptId);
   /** the actors of a script before the DLL orders them, as role names, one per actor: setup.positions' roles first (the
       player or cast roles), then the player and the other cast roles (CheckCore.positionedRoles, the DLL's order before
       its seating); "partner" for a script with no cast. How many: the pairing's slots, else (no pairing) its first
       scene's, else two. One is the player alone (a solo story) */
   H.order = function (script) {
     const CC = window.CheckCore, roles = H.roles(script);
-    if (roles.length && CC) return CC.positionedRoles(script);
     const sl = script && script.pairing != null && CC ? CC.pairingSlots(script.pairing) : null;
     const f = !sl && script && CC && Store ? CC.firstScene(script, Store.state.scenes) : null;
     const p = sl ? sl.length : f ? CC.sceneSlots(f[1]).length : 2;
-    return ["player"].concat(Array.from({ length: Math.max(0, p - 1) }, (_, i) => (i ? "partner" + (i + 1) : "partner")));
+    const order = script && roles.length ? CC.positionedRoles(script) : ["player"];
+    const n = Math.max(0, p - order.length);
+    return order.concat(Array.from({ length: n }, (_, i) => i ? "partner" + (i + 1) : "partner").filter((r) => !order.includes(r)));
   };
   /** which version of a story plays for these actors, and in which order, as the DLL picks it (docs/versions.md sections
       2 and 3; dll/src/Scripts.cpp Choose): the main script and its versions in file order (a version id: only it), each
@@ -201,7 +183,7 @@
       if (s.pairing != null && !CC.pairingSlots(s.pairing)) { why = why || "invalid"; continue; }   // a broken pairing never fits
       const base = H.order(s);
       // the actors as a mod passes them (the player first, then the cast), each with its switch slot (by role)
-      const given = CC.castRoles(s).length ? CC.givenRoles(s) : base;
+      const given = CC.castRoles(s).length ? CC.givenRoles(s).concat(base.filter((r) => r !== "player" && !Object.hasOwn(s.cast, r))) : base;
       const actors = given.map((r) => { const x = sx[base.indexOf(r)] || { type: "npc", sex: "*" }; return { player: r === "player", id: (s.cast && s.cast[r] && s.cast[r].id) || "", type: x.type || "npc", sex: x.sex || "*" }; });
       const pairing = s.pairing == null ? null : CC.seatedSlots(all, all[id], scenes, undefined, available);
       const sd = CC.firstScene(s, scenes, undefined, available);
@@ -227,7 +209,6 @@
   let stageSlots = [];
   function buildActors(script, sceneId, slots, order) {
     const cast = (script && script.cast) || {}, CC = window.CheckCore;
-    const roles = H.roles(script);
     const base = H.order(script);
     const ord = order && order.length === base.length ? order.map((i) => base[i]) : base;
     const given = H.toSlots(slots);
@@ -242,8 +223,8 @@
         if (creature) a.type = x.type;
         return a;
       }
-      const id = (cast[r] && cast[r].id) || (creature ? "studio:" + x.type : roles.length ? "studio:" + r : "Skyrim.esm|0A2C8E");
-      const name = H.names[r] || (creature ? typeName : roles.length ? H.defaultName(script, r) : "Lydia");
+      const id = cast[r]?.id || (r === "partner" && BuildUtil.questSpeaker(script, H.scriptId)?.id) || "studio:" + (creature ? x.type : r);
+      const name = H.names[r] || (creature && !cast[r]?.id ? typeName : H.defaultName(script, r));
       const a = { formId: 100 + i, id, name, female: creature ? x.sex === "F" : x.sex !== "M", excitement: 25, climaxes: 0, player: false, role: r };
       if (creature) a.type = x.type;
       return a;
@@ -546,7 +527,7 @@
   // ---------------------------------------------------------------- a session: start, stop
   /** starts a script as the DLL does when its thread starts: state first, then the page loads and asks "ready".
       force: play even when no version fits the sexes ("Play anyway"): the asked script plays */
-  H.start = async function (scriptId, beatId, force, version) {
+  H.start = async function (scriptId, beatId, force, version, inferredSlots) {
     H.stopTimers();
     session++; moveTok++;
     const my = session;
@@ -556,7 +537,8 @@
     const selected = version || scriptId;
     let pick = { id: selected || "", order: null, reason: "" };
     const pairWords = H.slotsName(H.sexes) || "these actors";
-    if (scriptId && H.toSlots(H.sexes)) pick = H.pickVersion(selected, H.sexes);
+    const slots = H.toSlots(H.sexes) || inferredSlots;
+    if (scriptId && slots) pick = H.pickVersion(selected, slots);
     else if (scriptId) {
       // "as the scene's slots say": actors of any sex, still seated as in game (setup.dominant on the dominant slots,
       // then positions); when even that doesn't fit, the given order plays as before
@@ -578,7 +560,7 @@
     }
     const script = scripts(false)[H.scriptId] || null, scenes = Store.state.scenes || {};
     let scene = CheckCore.startScene(script, scenes, H.standIns ? known : () => true);
-    const actors = buildActors(script, scene, H.sexes, pick.order);
+    const actors = buildActors(script, scene, slots, pick.order);
     if (!scene) {
       const slots = actors.map((a) => ({ type: a.type || "npc", sex: a.female ? "F" : "M" }));
       const setup = script?.setup?.furniture;
@@ -609,7 +591,7 @@
       const sp = H.spelled();
       stage.setSlots(H.st.actors.map((a, i) => {
         const x = stageSlots[i] || { type: "npc", sex: "*" };
-        return x.type !== "npc" ? { type: x.type, sex: x.sex, label: window.CheckCore ? CheckCore.typeName(x.type, sp) : x.type } : { type: "npc", sex: a.female ? "F" : "M" };
+        return { type: x.type, sex: x.type === "npc" ? (a.female ? "F" : "M") : x.sex, label: a.name || CheckCore.typeName(x.type, sp) };
       }));
     } else if (stage && stage.setSexes) stage.setSexes(H.st.actors.map((a) => (a.female ? "F" : "M")));
     setScene(scene, false);

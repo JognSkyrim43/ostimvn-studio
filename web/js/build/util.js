@@ -37,6 +37,69 @@
     return [...order.values()];
   };
 
+  U.npcDetails = (npc) => {
+    const [plugin, form] = String(npc.id || "").split("|");
+    return [plugin, /^(Skyrim|Update|Dawnguard|HearthFires|Dragonborn)\.esm$/i.test(plugin) ? "Base game record" : "",
+      npc.follower ? "Potential follower" : "", typeof npc.location === "string" ? npc.location : "", form].filter(Boolean).join(" · ");
+  };
+  // A single named quest speaker is the preview partner even for older stories with no explicit cast.
+  U.questSpeaker = (story, sid) => {
+    const all = Store.scripts();
+    const id = sid || Object.keys(all).find((key) => all[key] === story);
+    const m = Store.quests(false);
+    const main = story?.versionOf || id;
+    const actors = new Set();
+    for (const q of Object.values(m?.quests || {})) for (const start of q.starts || []) {
+      if (QuestCore.storiesOf(start).some((key) => key === id || key === main)) actors.add(start.npc);
+    }
+    return id && actors.size === 1 ? m?.npcs[[...actors][0]] : null;
+  };
+  const roleLabels = { player: "Player", partner: "Partner", partner2: "Partner 2", partner3: "Partner 3", narrator: "Narrator" };
+  U.roleName = (story, role, sid) => {
+    const c = story?.cast?.[role];
+    if (role === "player" || c?.id === "player") return "Player";
+    const npc = Store.npc(c?.id);
+    if (c) return (c.name && U.textIn(c.name, Store.state.lang || U.mainLang())) || npc?.name || (c.id || (/^actor\d+$/.test(role) ? "Actor " + role.slice(5) : role));
+    if (role === "partner" && !CheckCore.castRoles(story).length) return U.questSpeaker(story, sid)?.name || "Partner";
+    if (story && /^partner[2-9]?$/.test(role)) {
+      const order = U.positionRoles(story, true);
+      const slots = CheckCore.sceneSlots(CheckCore.firstScene(story, Store.state.scenes)?.[1]);
+      if (order.length === slots.length && order.length) {
+        const seating = U.castSeating(story, order, slots);
+        const other = seating.order?.map((i) => order[i]).filter((r) => r !== "player" && story.cast?.[r]?.id !== "player");
+        const bound = other?.[(Number(role.slice(7)) || 1) - 1];
+        if (story.cast?.[bound]?.id) return U.roleName(story, bound, sid);
+      }
+    }
+    return roleLabels[role] || role;
+  };
+  U.characterSlot = (npc) => npc ? {
+    type: npc.type || (npc.creature && QuestCore.guessType(npc.race, Store.state.actorTypes)) || "npc",
+    sex: npc.female === true ? "F" : npc.female === false ? "M" : "*",
+  } : null;
+  U.castSeating = (s, roles, slots, speaker) => {
+    const pairing = CheckCore.seatedSlots(Store.scripts(), s, Store.state.scenes);
+    const template = slots.length === roles.length ? slots : pairing || [];
+    const actors = roles.map((role, i) => {
+      const id = s.cast?.[role]?.id;
+      const npc = id ? Store.npc(id) : role === "partner" ? speaker : null;
+      return { player: role === "player" || id === "player", id: id || npc?.id || "",
+        ...(U.characterSlot(npc) || { type: template[i]?.type || "npc", sex: "*" }) };
+    });
+    const seated = CheckCore.seatOrder(s, actors, { pairing, start: slots });
+    return { ...seated, slots: actors.map((a, i) => {
+      const slot = seated.order?.indexOf(i) ?? i;
+      const sex = template[slot]?.sex;
+      return { type: a.type, sex: a.sex !== "*" ? a.sex : sex && sex !== "*" ? sex : pairing?.[slot]?.sex || "*" };
+    }) };
+  };
+  U.castLabel = (s, id) => {
+    const bound = CheckCore.castRoles(s).filter((r) => s.cast[r]?.id);
+    if (bound.length) return (s.watch ? [] : ["Player"]).concat(bound.map((r) => U.roleName(s, r, id))).join(" + ");
+    const npc = !s.watch && U.questSpeaker(s, id);
+    return npc?.name ? "Player + " + npc.name : "";
+  };
+
   // h("div", { class: "x", onclick: fn, title: "t" }, child, ...) ; children: node | string | array | null
   U.h = function h(tag, props, ...kids) {
     const el = document.createElement(tag);

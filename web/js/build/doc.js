@@ -6,7 +6,6 @@
 (function () {
   "use strict";
   const { h, clear, textIn, putText } = BuildUtil;
-  const WHO_LABEL = { player: "Player", partner: "Partner", partner2: "Partner 2", partner3: "Partner 3", narrator: "Narrator" };
   const EMOTIONS = ["default", "happy", "sad", "shy", "surprised", "angry", "aroused", "pleasure", "flustered", "pout", "tired", "thinking", "laugh"];
 
   window.BuildDoc = function (el, ctx) {
@@ -39,8 +38,7 @@
 
     // ------------------------------------------------------------ speakers
     function speakers(s, beat, cur) {
-      const roles = Object.keys(s.cast || {});
-      const list = ["player"].concat(roles.filter((r) => r !== "player"), ["partner", "partner2", "narrator"]);
+      const list = [...speakerRoles(s), "narrator"];
       (Array.isArray(beat.say) ? beat.say : []).forEach((l) => l && l.who && !list.includes(l.who) && list.push(l.who));
       if (cur && !list.includes(cur)) list.push(cur);
       return list;
@@ -52,7 +50,14 @@
       const i = others.indexOf(who);
       return "w-" + (i < 0 ? 4 : i % 4);
     }
-    const whoLabel = (w) => WHO_LABEL[w] || w;
+    function speakerRoles(s) {
+      const cast = CheckCore.castRoles(s);
+      const opening = CheckCore.firstScene(s, Store.state.scenes);
+      const count = CheckCore.pairingSlots(s.pairing)?.length || opening?.[1].actors?.length || 2;
+      const unassigned = Array.from({ length: Math.max(0, count - 1 - cast.length) }, (_, i) => i ? "partner" + (i + 1) : "partner");
+      return [...new Set(["player", ...Object.keys(s.cast || {}), ...unassigned])];
+    }
+    const whoLabel = (w, s = script()) => BuildUtil.roleName(CheckCore.effective(Store.scripts(), s), w, Store.state.scriptId);
 
     // ------------------------------------------------------------ beat pickers
     function beatSelect(s, value, onpick, selfId) {
@@ -109,15 +114,15 @@
 
     function actorPositions(s, bid, b) {
       const previous = BuildUtil.prevScene(s, bid);
-      if (!b.scene && !previous) return null;
+      if (!b.scene && !previous && bid !== s.start) return null;
       const story = CheckCore.effective(Store.scripts(), s);
       const roles = BuildUtil.positionRoles(story);
       const dom = Array.isArray(story.setup?.dominant) ? story.setup.dominant.filter((r) => typeof r === "string") : [];
       return h("div", { class: "beat-positions" },
         h("button", { class: "link", text: "Actor positions and Dom", onclick: ctx.editPairing }),
         h("span", { class: "dim", text: roles.length ? "Preferred order" : "Automatic order" }),
-        roles.map((r, i) => h("span", { class: "tag", text: `${r} → slot ${i + 1}` })),
-        dom.length ? h("span", { class: "tag", text: "Dom · " + dom.join(", ") }) : null);
+        roles.map((r, i) => h("span", { class: "tag", text: `${whoLabel(r, s)} → slot ${i + 1}` })),
+        dom.length ? h("span", { class: "tag", text: "Dom · " + dom.map((r) => whoLabel(r, s)).join(", ") }) : null);
     }
 
     function conditionNote(owner) {
@@ -159,18 +164,11 @@
     function linesBlock(s, bid, b) {
       if (!Array.isArray(b.say)) b.say = b.say == null ? [] : b.say;
       const effective = CheckCore.effective(Store.scripts(), s) || s;
-      const slots = CheckCore.pairingSlots(effective.pairing);
-      const partners = slots ? slots.slice(1).map((_, n) => n ? "partner" + (n + 1) : "partner") : ["partner", "partner2"];
-      const actors = ["player", ...Object.keys(effective.cast || {}), ...partners];
+      const actors = speakerRoles(effective);
       const box = h("div", { class: "lines", "data-beat": bid });
       const relayout = (focusI, caret) => ctx.rerenderBeat(bid, focusI == null ? null : bid + ":line:" + focusI, caret);
       function nextWho(i) {
-        // the conversation goes back and forth: the last other speaker before this line (not the narrator)
-        const cur = b.say[i];
-        for (let j = i - 1; j >= 0 && cur; j--) { const w = b.say[j] && b.say[j].who; if (w && w !== cur.who && w !== "narrator") return w; }
-        if (cur && cur.who !== "player") return "player";
-        const other = b.say.find((l) => l && l.who !== "player");
-        return other ? other.who : Object.keys(s.cast || {}).find((r) => r !== "player") || "partner";
+        return b.say[i]?.who || CheckCore.castRoles(effective)[0] || "partner";
       }
       function insertAfter(i) { b.say.splice(i + 1, 0, ReviewKey.assignId({ who: nextWho(i), text: "" })); ctx.changed(); relayout(i + 1); }
       function move(i, d) { const j = i + d; if (j < 0 || j >= b.say.length) return; b.say.splice(j, 0, b.say.splice(i, 1)[0]); ctx.changed(); relayout(j); }
@@ -618,10 +616,10 @@
     }
     // "This story is for: [Man + Woman ▾]": opens the who panel (js/build/versions.js) for this script
     function forRow(s, label, ...extra) {
-      const p = CheckCore.effective(Store.scripts(), s).pairing;
+      const e = CheckCore.effective(Store.scripts(), s), p = e.pairing, cast = BuildUtil.castLabel(e, Store.state.scriptId);
       return h("div", { class: "for" }, h("span", { class: "dim", text: label + ":" }),
-        h("button", { class: "for-btn", title: "Edit pairing and actor positions", onclick: ctx.editPairing }, BuildUtil.pairingName(p), h("span", { class: "caret", "aria-hidden": "true", text: " ▾" })),
-        p == null ? h("span", { class: "dim", text: "OStim VN plays it with anyone in the scene." }) : null, ...extra);
+        h("button", { class: "for-btn", title: "Edit cast and actor positions", onclick: ctx.editPairing }, cast || BuildUtil.pairingName(p), h("span", { class: "caret", "aria-hidden": "true", text: " ▾" })),
+        p == null && !cast ? h("span", { class: "dim", text: "OStim VN plays it with anyone in the scene." }) : null, ...extra);
     }
 
     // a version (docs/versions.md): its own pairing, beats and lines; title, cast, when, only if, setup and flags come

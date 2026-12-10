@@ -98,7 +98,8 @@
         return h("button", { class: "who-chip" + (on ? " on" : ""), role: "tab", "aria-selected": String(on),
           title: (id === mainId ? "The main story" : "A version of the story") + ` (script id ${id})` + (on ? "" : ". Click to edit it."),
           onclick: () => { if (!on) { close(); Store.select(id); } } },
-          on ? h("span", { class: "tick", "aria-hidden": "true", text: "✓" }) : null, h("span", { text: name(p) }), BuildUtil.probIcon(ctx.probs(id)));
+          on ? h("span", { class: "tick", "aria-hidden": "true", text: "✓" }) : null,
+          h("span", { text: BuildUtil.castLabel(eff(id), id) || name(p) }), BuildUtil.probIcon(ctx.probs(id)));
       };
       const add = h("button", { class: "who-add" + (mode === "new" ? " on" : ""), "aria-expanded": String(mode === "new"),
         text: "+ Add a version for other actors", onclick: () => (mode === "new" ? close() : open("new")) });
@@ -125,13 +126,17 @@
       const source = eff(m === "new" ? mainId : sid);
       const cur = CheckCore.pairingSlots(source.pairing);
       const first = m === "edit" ? CheckCore.firstScene(source, Store.state.scenes) : null;
-      const n = cur?.length || first?.[1].actors?.length || 2;
+      const n = cur?.length || first?.[1].actors?.length || Math.max(2, BuildUtil.positionRoles(source, true).length);
       const slots = m === "edit" ? (cur || Array.from({ length: n }, () => ({ type: "npc", sex: "*" }))) : guessNew(mainId, n);
       const src = m === "edit" ? sid : mainId, roles = actorRoles(src, slots.length);
-      rows = slots.map((x, i) => ({ label: roleLabel(roles[i], i), role: roles[i], type: x.type, sex: x.sex, dom: domOf(src, roles[i]) }));
+      rows = slots.map((x, i) => ({ label: roles[i] ? BuildUtil.roleName(source, roles[i], src) : roleLabel(null, i), role: roles[i], type: x.type, sex: x.sex, dom: domOf(src, roles[i]) }));
       originalPairing = key(CheckCore.pairingValue(slots));
       originalCount = slots.length;
-      placement = { cast: {}, order: null, dom: null };
+      placement = { cast: {}, order: null, dom: null, beat: null, startingSlots: new Map(), playerSex: null };
+      const openingSlots = first ? CheckCore.sceneSlots(first[1]) : [];
+      const initialOrder = BuildUtil.positionRoles(source, true);
+      const inferred = BuildUtil.castSeating(source, initialOrder, openingSlots).slots;
+      initialOrder.forEach((r, i) => placement.startingSlots.set(r, initialOrder.length === openingSlots.length ? inferred[i] : openingSlots[i] || cur?.[i]));
       ctx.rerender();
       setTimeout(() => document.querySelector(m === "edit" ? ".vp-placement h4" : ".vpanel .vp-kind .on")?.focus(), 0);
     }
@@ -156,7 +161,12 @@
       const pairingChanged = () => key(value()) !== originalPairing;
       const known = new Set(["npc"].concat(Store.state.actorTypes || []));
       const others = ctx.members(mainId).filter((id) => !(editing && id === sid));
-      const clash = () => editing && !pairingChanged() ? null : others.find((id) => key(eff(id).pairing) === key(value()));
+      const selectedPairing = () => editing && placement.pairingSlots ? CheckCore.pairingValue(placement.pairingSlots)
+        : editing && !pairingChanged() ? eff(sid).pairing : value();
+      const clash = () => {
+        const p = key(selectedPairing());
+        return editing && p === key(eff(sid).pairing) ? null : others.find((id) => key(eff(id).pairing) === p);
+      };
       const mainAny = !editing && eff(mainId).pairing == null;
       const mainGuess = () => { const n = rows.length; const p = ["M", "F", "MF", "FM", "MM", "FF"].find((x) => x.length === n && key(x) !== key(value()) && !others.some((id) => id !== mainId && key(eff(id).pairing) === key(x))); return p || null; };
 
@@ -166,8 +176,12 @@
       const mainBox = h("input", { type: "checkbox", checked: setMain, onchange: (e) => { setMain = e.target.checked; refresh(); } });
       const mainRow = h("label", { class: "vp-main" }, mainBox, h("span"));
       function refresh() {
-        const v = value(), c = clash();
-        nameEl.textContent = editing && !pairingChanged() && eff(sid).pairing == null ? "Any compatible actors" : name(v);
+        if (editing) drawPlacement();
+        else refreshPairing();
+      }
+      function refreshPairing() {
+        const v = selectedPairing(), c = clash();
+        nameEl.textContent = v == null ? "Any compatible actors" : name(v);
         note.textContent = "";
         note.className = "vp-note";
         if (c) { note.textContent = `This story already has a ${name(v)} version.`; note.classList.add("bad"); }
@@ -178,85 +192,186 @@
           mainRow.hidden = !g;
           if (g) mainRow.lastChild.textContent = `Make the main story for ${name(g)}. It is for any pair now, so it would always play first and this version never would.`;
         }
-        if (editing) drawPlacement();
       }
       const positionList = h("ol", { class: "vp-positions" });
       const positionTools = h("div", { class: "vp-position-tools" });
       const openingLabel = h("p", { class: "dim" });
       const current = editing ? eff(sid) : null;
+      const first = editing ? CheckCore.firstScene(current, Store.state.scenes) : null;
+      const openingBeat = first?.[2] || current?.start;
+      const playerSex = h("select", { "aria-label": "Player sex for this story",
+        onchange: () => { placement.playerSex = playerSex.value; refresh(); } },
+        h("option", { value: "", text: "Infer from pairing and scene" }), h("option", { value: "M", text: "Man" }), h("option", { value: "F", text: "Woman" }));
+      playerSex.value = placement?.playerSex || "";
       const positionPanel = editing ? h("section", { class: "vp-placement" },
         h("h4", { text: "Actor positions and Dom", tabIndex: -1 }), openingLabel,
-        h("p", { class: "dim", text: "Move roles to the slots you want. OStim fits actors to the scene first, then gives Dom actors priority for dominant slots before using your order." }),
+        h("label", { class: "vp-player-sex" }, "Player sex for this story", playerSex),
+        h("p", { class: "dim", text: "Choose the cast, move actors to their preferred slots, and mark who should lead. OStim uses the scene’s actor requirements and dominant slots before the preferred order." }),
         positionList, positionTools) : null;
+      function characterSlot(draft, r) {
+        const player = r === "player" || draft.cast[r]?.id === "player";
+        const hint = rows.find((row) => row.role === r);
+        const fromPairing = pairingChanged() && hint ? hint : placement.startingSlots.get(r);
+        if (player && placement.playerSex) return { type: fromPairing?.type || "npc", sex: placement.playerSex };
+        const c = Store.npc(draft.cast[r]?.id);
+        return BuildUtil.characterSlot(c) || fromPairing || { type: "npc", sex: "*" };
+      }
+      function placementPairing(draft, order) {
+        const wanted = order.map((r) => characterSlot(draft, r));
+        if (placement.playerSex) return wanted;
+        return placement.order?.length ? CheckCore.seatSlots(draft.pairing, wanted) : CheckCore.pairingSlots(draft.pairing);
+      }
       function drawPlacement(focusRole, focusControl) {
         const pairing = pairingChanged() ? value() : current.pairing;
         const draft = { ...current, pairing, cast: { ...current.cast, ...placement.cast } };
-        if (placement.order) draft.setup = { ...draft.setup, positions: placement.order };
-        const opening = CheckCore.firstScene(draft, Store.state.scenes);
-        const slots = opening ? CheckCore.sceneSlots(opening[1]) : CheckCore.pairingSlots(pairing) || [];
+        draft.setup = { ...current.setup };
+        if (placement.order) draft.setup.positions = placement.order;
+        if (placement.dom) draft.setup.dominant = placement.dom;
+        const sceneId = placement.beat ? placement.beat.scene : first?.[0] || current.beats?.[openingBeat]?.scene;
+        const scene = CheckCore.findScene(Store.state.scenes, sceneId)?.[1];
+        const slots = CheckCore.sceneSlots(scene);
         const roles = BuildUtil.positionRoles(draft, true);
-        const actorCount = slots.length || Math.max(rows.length, roles.length);
-        const dom = placement.dom || (Array.isArray(current.setup?.dominant) ? current.setup.dominant : []);
+        const count = Math.max(slots.length, rows.length, roles.length);
+        let number = 1;
+        while (roles.length < count) {
+          while (Object.hasOwn(draft.cast, "actor" + number)) number++;
+          const role = "actor" + number++;
+          roles.push(role);
+          draft.cast[role] = {};
+          if (!placement.startingSlots.has(role)) placement.startingSlots.set(role, slots[roles.length - 1]);
+        }
+        const rememberOrder = () => {
+          for (const r of roles) if (r !== "player" && !Object.hasOwn(current.cast || {}, r) && !Object.hasOwn(placement.cast, r)) placement.cast[r] = {};
+          placement.order = roles.slice();
+        };
+        const dom = Array.isArray(draft.setup.dominant) ? draft.setup.dominant : [];
         const actor = (r) => draft.cast[r]?.id === "player" ? "player" : r;
         const isDom = (r) => dom.some((d) => actor(d) === actor(r));
-        const needNames = roles.length < actorCount;
-        openingLabel.textContent = opening ? "Opening scene · " + BuildUtil.sceneName(opening[0]) : "Pick an opening scene to see its slot types.";
+        const nameOf = (r) => BuildUtil.roleName(draft, r, sid);
+        const wanted = roles.map((r) => characterSlot(draft, r));
+        const arranged = placementPairing(draft, roles);
+        placement.pairingSlots = placement.playerSex || placement.order?.length ? arranged : null;
+        const given = (draft.watch ? [] : ["player"]).concat(CheckCore.castRoles(draft));
+        const seated = slots.length ? CheckCore.seatOrder(draft, given.map((r) => ({
+          ...characterSlot(draft, r), player: r === "player", id: draft.cast[r]?.id || "",
+        })), { start: slots, pairing: CheckCore.seatSlots(arranged || pairing, slots) }) : {};
+        const predicted = seated.order?.map((i) => given[i]);
+        const poses = scene && window.OsvSceneDesc?.roles(scene, false, (predicted || roles).map(nameOf));
+        const fixed = Array.isArray(draft.setup.positions) && draft.setup.positions.length;
+        const mismatch = (r, i) => slots[i] && !CheckCore.actorFits(slots[i], characterSlot(draft, r));
+        const wrongDom = (r, i) => dom.length && slots[i] && isDom(r) !== slots[i].dom;
+        const questActors = Object.values(Store.quests(false)?.npcs || {}).filter((n) => CheckCore.CHAR_ID.test(n?.id || "")).map((n) => [n.id, n]);
+        openingLabel.textContent = sceneId ? "Opening scene · " + BuildUtil.sceneName(sceneId) : "Pick an opening scene to see its slots and poses.";
         positionList.textContent = "";
-        for (let i = 0; i < actorCount; i++) {
-          const role = roles[i];
-          const move = (delta, direction) => h("button", { text: direction, disabled: !role || !roles[i + delta] || i + delta >= actorCount,
-            "aria-label": `Move ${roleLabel(role, i)} ${direction.toLowerCase()}`, onclick: () => {
+        for (let i = 0; i < count; i++) {
+          const role = roles[i], label = nameOf(role), lead = slots[i]?.dom;
+          const candidates = new Map(questActors);
+          const prior = draft.cast[role]?.id;
+          if (prior && !candidates.has(prior)) candidates.set(prior, Store.npc(prior) || { id: prior, name: label });
+          const taken = new Set(Object.values(draft.cast).map((c) => c?.id?.toLowerCase()).filter((id) => id && id !== prior?.toLowerCase()));
+          const choose = h("select", { "aria-label": `Character in slot ${i + 1}` },
+            h("option", { value: "", text: "Any actor" }),
+            [...candidates.values()].filter((n) => !taken.has(n.id.toLowerCase())).map((n) =>
+              h("option", { value: n.id, text: (n.name || n.id) + " · " + BuildUtil.npcDetails(n) })),
+            h("option", { value: "+search", text: "Find a character…" }));
+          choose.value = prior || "";
+          choose.onchange = async () => {
+            const id = choose.value;
+            const npc = id === "+search" ? await QuestMode.pickCharacter(taken) : candidates.get(id);
+            if (id && !npc) { choose.value = prior || ""; return; }
+            if (!positionPanel.isConnected) return;
+            rememberOrder();
+            const c = placement.cast[role] = { ...draft.cast[role] };
+            if (npc) {
+              if (c.id !== npc.id) delete c.name;
+              c.id = npc.id;
+            } else {
+              delete c.id;
+              delete c.name;
+            }
+            refresh();
+            positionList.querySelectorAll("li")[i]?.querySelector("select")?.focus();
+          };
+          const move = (delta, direction) => h("button", { text: direction, disabled: !roles[i + delta],
+            "aria-label": `Move ${label} ${direction.toLowerCase()}`, onclick: () => {
               [roles[i], roles[i + delta]] = [roles[i + delta], roles[i]];
-              placement.order = roles.slice(0, actorCount);
+              rememberOrder();
               drawPlacement(role, direction);
             } });
-          const domBox = h("input", { type: "checkbox", checked: !!role && isDom(role), disabled: !role, "aria-label": `Dom for ${roleLabel(role, i)}`,
+          const domBox = h("input", { type: "checkbox", checked: isDom(role), "aria-label": `Dom for ${label}`,
             onchange: (e) => {
-              placement.dom = roles.slice(0, actorCount).filter((r) => r === role ? e.target.checked : isDom(r));
+              if (!Object.hasOwn(current.cast || {}, role) && actor(role) !== "player") placement.cast[role] ||= {};
+              placement.dom = roles.filter((r) => r === role ? e.target.checked : isDom(r));
               drawPlacement(role, "Dom");
             } });
           const up = move(-1, "Up"), down = move(1, "Down");
-          positionList.append(h("li", {},
-            h("span", { text: `Slot ${i + 1} · ${CheckCore.slotName(slots[i], sp)} → ${role || "OStim chooses"}` }),
-            opening && slots[i]?.dom ? h("span", { class: "dim", text: "Dominant slot" }) : null,
-            h("span", { class: "vp-position-actions" }, h("label", { class: "chk" }, domBox, "Dom"), up, down)));
+          const seatedName = predicted ? nameOf(predicted[i]) : "";
+          positionList.append(h("li", { class: mismatch(role, i) ? "vp-mismatch" : "" },
+            h("div", { class: "vp-slot-info" },
+              h("strong", { text: `Slot ${i + 1} · ${slots[i] ? CheckCore.slotName(slots[i], sp) : "Open"}` }),
+              lead ? h("span", { class: "tag", text: "Dominant slot" }) : null),
+            h("div", { class: "vp-assignment" }, actor(role) === "player" ? h("strong", { text: "Player" }) : choose,
+              h("span", { class: "vp-position-actions" }, h("label", { class: "chk" }, domBox, "Dom"), up, down)),
+            scene ? h("span", { class: "dim", text: [seatedName && `Expected: ${seatedName}`, poses?.[i] || "Pose unavailable in scene metadata"].filter(Boolean).join(" · ") }) : null,
+            mismatch(role, i) ? h("span", { class: "bad", role: "status", text: `${label} (${CheckCore.slotName(wanted[i], sp)}) does not fit this ${CheckCore.slotName(slots[i], sp).toLowerCase()} slot.` +
+              (wanted[i].type === slots[i].type ? " This placement requires OStim to allow other sexes in the slot." : "") })
+              : wrongDom(role, i) ? h("span", { class: "bad", text: `${label}’s Dom selection and this slot differ.` }) : null));
           if (role && role === focusRole) {
             const buttons = focusControl === "Up" ? [up, down] : [down, up];
             (focusControl === "Dom" ? domBox : buttons.find((b) => !b.disabled))?.focus();
           }
         }
         positionTools.textContent = "";
-        if (needNames) positionTools.append(
-          h("p", { class: "dim", text: "Partner and Partner 2 can speak using those names. To place them or set Dom, give the actors cast roles." }),
-          h("button", { class: "add", text: "Add cast roles for open slots", onclick: () => {
-            let number = 1;
-            for (let i = roles.length; i < actorCount; i++) {
-              while (Object.hasOwn(draft.cast, "actor" + number)) number++;
-              placement.cast["actor" + number++] = {};
-            }
-            drawPlacement();
-            positionList.querySelector("input:not(:disabled)")?.focus();
-          } }));
-        const pinned = placement.order || BuildUtil.positionRoles(current);
-        if (pinned.length || (placement.order === null && current.setup?.positions !== undefined))
+        if (fixed)
           positionTools.append(h("button", { text: "Reset to automatic order", onclick: () => { placement.order = []; drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
-        if (pinned.length < Math.min(roles.length, actorCount))
-          positionTools.append(h("button", { text: "Use this order", onclick: () => { placement.order = roles.slice(0, actorCount); drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
+        if (!fixed && roles.length)
+          positionTools.append(h("button", { text: "Use this order", onclick: () => { rememberOrder(); drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
         if (dom.length || (placement.dom === null && current.setup?.dominant !== undefined))
           positionTools.append(h("button", { text: "Clear Dom selections", onclick: () => { placement.dom = []; drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
+        if (rows.length >= slots.length && count < 4) positionTools.append(h("button", { class: "add", text: "Add another actor", onclick: appendActor }));
+        if (openingBeat && roles.length) {
+          const search = h("button", { text: "Find scenes for this slot order", onclick: () => {
+            const beat = clone(placement.beat || current.beats[openingBeat]);
+            const script = { ...draft, pairing: CheckCore.pairingValue(arranged) ?? pairing, beats: { ...draft.beats, [openingBeat]: beat } };
+            const lead = roles.flatMap((role, i) => isDom(role) ? [i + 1] : []);
+            BuildScenePick.open(search, { script, beatId: openingBeat, beat,
+              layout: { slots: wanted, lead }, changed() {},
+              done() {
+                placement.beat = beat;
+                drawPlacement();
+                positionPanel.querySelector("h4").focus();
+              },
+            });
+          } });
+          positionTools.append(search, h("p", { class: "dim", text: "Slot numbers follow the animation file. Physical placement comes from the pose or 3D preview. For a different slot order, find a scene that supports it." }));
+        }
+        if (predicted && slots.some((_, i) => actor(roles[i]) !== predicted[i]))
+          positionTools.append(h("p", { class: "bad", role: "status", text: "OStim is expected to change this order to fit the opening scene." }));
+        else if (seated.why === "sexes")
+          positionTools.append(h("p", { class: "bad", role: "status", text: "No order of this cast fits the opening scene and the pairing." }));
+        refreshPairing();
       }
 
       function savePlacement(s) {
         if (Object.keys(placement.cast).length) s.cast = { ...current.cast, ...placement.cast };
-        if (placement.order === null && placement.dom === null) return;
+        if (placement.beat) {
+          const target = s.beats[openingBeat];
+          for (const field of ["scene", "fallback", "speed"]) {
+            if (Object.hasOwn(placement.beat, field)) target[field] = placement.beat[field];
+            else delete target[field];
+          }
+        }
         const setup = { ...(s.setup ?? current.setup) };
         for (const [key, roles] of [["positions", placement.order], ["dominant", placement.dom]]) {
           if (roles === null) continue;
           if (roles.length) setup[key] = roles;
           else delete setup[key];
         }
-        if (Object.keys(setup).length || s.versionOf != null) s.setup = setup;
-        else delete s.setup;
+        if (placement.order !== null || placement.dom !== null) {
+          if (Object.keys(setup).length || s.versionOf != null) s.setup = setup;
+          else delete s.setup;
+        }
+        if (placement.pairingSlots) s.pairing = CheckCore.pairingValue(placement.pairingSlots);
       }
       const list = h("div", { class: "vp-rows" });
       function drawRows() {
@@ -309,7 +424,14 @@
       const focusWho = (i) => setTimeout(() => { const f = list.querySelectorAll(".vp-row")[i]; const s = f && f.querySelector("select:not([hidden])"); if (s) s.focus(); }, 0);
       const focusSex = (i, v) => setTimeout(() => { const s = list.querySelectorAll(".vp-sex")[i]; const b = s && s.querySelector(".on"); if (b) b.focus(); }, 0);
       drawRows();
-      const addRow = h("button", { class: "add", text: "Add another actor", onclick: () => { const roles = actorRoles(mainId, rows.length + 1), r = roles[rows.length]; rows.push({ label: roleLabel(r, rows.length), role: r, type: "npc", sex: "*", dom: "" }); drawRows(); refresh(); focusRow(rows.length - 1); } });
+      function appendActor() {
+        const roles = actorRoles(mainId, rows.length + 1), r = roles[rows.length];
+        rows.push({ label: roleLabel(r, rows.length), role: r, type: "npc", sex: "*", dom: "" });
+        drawRows(); refresh();
+        if (editing) positionList.lastElementChild?.querySelector("select")?.focus();
+        else focusRow(rows.length - 1);
+      }
+      const addRow = h("button", { class: "add", text: "Add another actor", onclick: appendActor });
 
       go.onclick = () => {
         if (clash()) return;
@@ -353,9 +475,8 @@
           onclick: () => { delete all()[sid].pairing; mode = ""; rows = []; ctx.changed(sid); ctx.rerender(); } }) : null;
 
       const box = h("section", { class: "vpanel", "aria-label": editing ? "Who this is for" : "New version" },
-        h("h3", { text: editing ? (isMain ? "Who the main story is for" : "Who this version is for") : "New version: who is it for?" }),
-        editing ? h("p", { class: "dim", text: "Choose who can play this story, who goes in each animation slot, and which actors are Dom." })
-          : h("p", { class: "dim", text: "The new version starts as a copy of the main story's scene steps and lines. OStim VN fits actors to the scene and gives Dom actors priority for dominant slots." }),
+        h("h3", { text: editing ? "Cast and positions" : "New version: who is it for?" }),
+        editing ? null : h("p", { class: "dim", text: "The new version starts as a copy of the main story's scene steps and lines. OStim VN fits actors to the scene and gives Dom actors priority for dominant slots." }),
         positionPanel,
         editing ? h("details", { class: "vp-pairing" }, h("summary", { text: "Pairing · who can play" }), list, addRow) : [list, addRow],
         mainAny ? mainRow : null,

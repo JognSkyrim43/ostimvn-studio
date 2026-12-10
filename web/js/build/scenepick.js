@@ -95,12 +95,12 @@
 
   function show(anchor, opts) {
     close();
-    const { script, beatId, beat } = opts;
+    const { script, beatId, beat, layout } = opts;
     const { entries, search: searchCatalog } = catalog();
     const prev = BuildUtil.prevScene(script, beatId);
     const st = { el: null, anchor, opts, dirty: false };
     const mark = () => { st.dirty = true; };
-    const search = h("input", { type: "search", placeholder: SD() ? "Search what happens, or a name or id" : "Search by name, id or pack", value: query, "aria-label": "Search scenes" });
+    const search = h("input", { type: "search", placeholder: SD() ? "Search what happens, or a name or id" : "Search by name, id or pack", value: layout ? "" : query, "aria-label": "Search scenes" });
     const pairing = BuildUtil.pairingOf(script);
     const effective = CheckCore.effective(Store.scripts(), script);
     const startScene = CheckCore.startScene(effective, Store.state.scenes);
@@ -109,7 +109,7 @@
     const actorCount = startCount || (castCount ? castCount + Number(!effective.watch) : 0);
     const fitLabel = pairing != null ? `Story pairing · ${BuildUtil.pairingName(pairing)}` : actorCount
       ? `Story cast · ${actorCount} ${actorCount === 1 ? "actor" : "actors"}` : "";
-    const fitBox = h("input", { type: "checkbox", checked: true, onchange: () => fill() });
+    const fitBox = h("input", { type: "checkbox", checked: !layout, onchange: () => fill() });
     const fits = (id) => pairing != null ? BuildUtil.sceneFits(id, script, beatId) !== false
       : !actorCount || BuildUtil.slots(id).length === actorCount;
     // furniture filter, from the story's place (setup.furniture): no furniture, that type, or any
@@ -122,7 +122,7 @@
     furnSel.value = furnVal;
     const moodSel = h("select", { "aria-label": "Mood", onchange: () => { mood = moodSel.value; fill(); } },
       h("option", { value: "", text: "Any mood" }), Object.entries(MOODS).map(([v, t]) => h("option", { value: v, text: t })));
-    moodSel.value = mood;
+    moodSel.value = layout ? "" : mood;
     const counts = [...new Set(entries.map((r) => r.slots.length).filter(Boolean))].sort((a, b) => a - b);
     function select(label, any, options) {
       return h("select", { "aria-label": label, onchange: () => fill() },
@@ -130,8 +130,18 @@
     }
     const countSel = select("Actor count", "Any count", counts.map((n) => [n, String(n)]));
     const mixes = counts.flatMap((n) => Array.from({ length: n + 1 }, (_, f) => "M".repeat(n - f) + "F".repeat(f)));
-    const mixSel = select("Gender mix", "Any mix", mixes.map((m) => [m, m]));
-    const leadSel = select("Lead", "Any lead", [["M", "Man"], ["F", "Woman"], ...Array.from({ length: counts.at(-1) || 0 }, (_, i) => [i + 1, `Slot ${i + 1}`])]);
+    const mixOptions = mixes.map((m) => [m, m]);
+    const leadOptions = [["M", "Man"], ["F", "Woman"], ...Array.from({ length: counts.at(-1) || 0 }, (_, i) => [i + 1, `Slot ${i + 1}`])];
+    if (layout) mixOptions.unshift(["ordered", layout.slots.map((slot) => CheckCore.slotName(slot, Store.state.typeSpelling)).join(" + ") + " in order"]);
+    const exactLead = layout?.lead.length ? "=" + layout.lead.join(",") : "";
+    if (exactLead) leadOptions.unshift([exactLead, `Only slot${layout.lead.length > 1 ? "s" : ""} ${layout.lead.join(", ")}`]);
+    const mixSel = select("Gender mix", "Any mix", mixOptions);
+    const leadSel = select("Lead", "Any lead", leadOptions);
+    if (layout) {
+      countSel.value = String(layout.slots.length);
+      mixSel.value = "ordered";
+      leadSel.value = exactLead;
+    }
     let activity = "";
     const quick = h("div", { class: "sp-quick", role: "group", "aria-label": "Scene activities" });
     for (const name of ["Hug", "Kiss", "Cuddle", "Sex"]) {
@@ -171,21 +181,23 @@
     const originalScene = beat.scene;
     function fill() {
       clear(list);
-      const q = query.trim().toLowerCase();
+      const q = search.value.trim();
       list.scrollTop = 0;
       const want = furnSel.value;
-      const rows = searchCatalog({ query, activity, count: countSel.value, mix: mixSel.value, lead: leadSel.value, mood: SD() ? mood : "",
+      const ordered = mixSel.value === "ordered";
+      const rows = searchCatalog({ query: q, activity, count: countSel.value, mix: ordered ? "" : mixSel.value,
+        layout: ordered ? layout.slots : undefined, lead: leadSel.value, mood: SD() ? moodSel.value : "",
         fit: fitLabel && fitBox.checked ? fits : null,
         place: want ? (id) => want === "none" ? !BuildUtil.sceneFurniture(id) : CheckCore.furnitureIs(BuildUtil.sceneFurniture(id), want) : null,
-        transition: (id) => id === beat.scene || beatId !== effective.start,
+        transition: (id) => !layout && (id === beat.scene || beatId !== effective.start),
         byReach: prev ? (a, b) => rank[reachOf(a).kind] - rank[reachOf(b).kind] || (ds[a] ?? 99) - (ds[b] ?? 99) : null });
-      if (!q && !activity) list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
+      if (!layout && !q && !activity) list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
         h("span", { class: "nm", text: "Keep the current scene" }), h("span", { class: "dim", text: "only dialogue in this scene step" })));
       rows.slice(0, 120).forEach(({ id, scene: s, base }) => {
         const r = reachOf(id), desc = descLine(s), slots = BuildUtil.slotTag(id), furniture = BuildUtil.sceneFurniture(id);
         list.append(h("button", { class: "sp-row" + (id === beat.scene ? " on" : ""), title: id, onclick: () => pick(id) },
         h("span", { class: "nm", text: s.name || id }),
-        slots ? h("span", { class: "tag slots" + (!fits(id) ? " bad" : ""), title: "Who the scene is for, in slot order", text: slots }) : null,
+        slots ? h("span", { class: "tag slots" + (!layout && !fits(id) ? " bad" : ""), title: "Who the scene is for, in slot order", text: slots }) : null,
         h("span", { class: "tag" + (base ? " ok" : ""), title: s.pack || "", text: base ? "Base OStim" : "Animation pack" }),
         r.label ? h("span", { class: "tag r-" + r.kind, title: r.tip || "", text: r.label }) : null,
         furniture ? h("span", { class: "tag furn", title: "The scene is on furniture", text: "on a " + BuildUtil.furnitureName(furniture) }) : null,
@@ -197,14 +209,13 @@
       if (rows.length > 120) list.append(h("div", { class: "dim pad", text: `${rows.length - 120} more. Narrow the search.` }));
       if (!rows.length && entries.length) list.append(h("div", { class: "dim pad", text: "No scenes match. Try clearing a filter." }));
       // an id the list doesn't have (an animation pack's scene, with the game closed): use it as typed
-      const typed = query.trim();
-      if (typed && !rows.length && /^[\w.-]+$/.test(typed) && !sceneOf(typed))
-        list.append(h("button", { class: "sp-row", title: "Not in the scene list: check the id, and add a base OStim stand-in for it", onclick: () => pick(typed) },
-          h("span", { class: "nm", text: `Use '${typed}'` }), h("span", { class: "tag bad", text: "not in the scene list" })));
+      if (!layout && q && !rows.length && /^[\w.-]+$/.test(q) && !sceneOf(q))
+        list.append(h("button", { class: "sp-row", title: "Not in the scene list: check the id, and add a base OStim stand-in for it", onclick: () => pick(q) },
+          h("span", { class: "nm", text: `Use '${q}'` }), h("span", { class: "tag bad", text: "not in the scene list" })));
       else if (!entries.length) list.append(h("div", { class: "dim pad" }, "No scenes. ",
           h("a", { href: "/app/setup.html?settings=1&step=source", text: "Choose a game source in Settings" }), " and scan."));
     }
-    search.oninput = () => { query = search.value; fill(); };
+    search.oninput = () => { if (!layout) query = search.value; fill(); };
     search.onkeydown = (e) => { if (e.key === "ArrowDown") { const f = list.querySelector(".sp-row"); if (f) { e.preventDefault(); f.focus(); } } if (e.key === "Enter") { const f = list.querySelector(".sp-row:not(.on)") || list.querySelector(".sp-row"); if (f) { e.preventDefault(); f.click(); } } };
     list.onkeydown = (e) => {
       const rows = [...list.querySelectorAll(".sp-row")], i = rows.indexOf(document.activeElement);

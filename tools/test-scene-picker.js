@@ -48,6 +48,20 @@ test("three-actor searches prefer humans and gender mix keeps authored slot orde
   assert.deepEqual(ids(search({ fit: (id) => id === "Pair" })), ["Pair"]);
 });
 
+test("the positions panel filters the same catalog by ordered slots and the requested leaders", () => {
+  const { search } = build([
+    scene("Match", "Three friends", [woman, man, woman]),
+    scene("Flexible", "Campfire", [any, any, any]),
+    scene("DifferentOrder", "On the road", [man, woman, woman]),
+    scene("DifferentLead", "At the table", [woman, { ...man, dominant: true }, woman]),
+    scene("TwoLeads", "In the courtyard", [{ ...woman, dominant: true }, man, { ...woman, dominant: true }]),
+  ]);
+  const layout = CheckCore.pairingSlots("FMF");
+  assert.deepEqual(ids(search({ count: 3, layout, lead: "=1" })).sort(), ["Flexible", "Match"]);
+  assert.deepEqual(ids(search({ count: 3, layout, lead: "=1,3" })), ["TwoLeads"]);
+  assert.deepEqual(ids(search({ count: 3, mix: "MFF", lead: "1" })).sort(), ["DifferentOrder", "Flexible", "Match", "TwoLeads"]);
+});
+
 test("a stand-in preserves actor count, type, order and place and favors the scene's main action", () => {
   const primary = scene("CouplePack", "Kiss goodbye", [man, woman], { actions: [{ type: "kissing" }, { type: "cuddling" }] });
   const base = { base: true };
