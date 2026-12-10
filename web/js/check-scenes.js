@@ -259,7 +259,7 @@
     if (sl && sl.length > 1 && sl.every((x) => x.type === sl[0].type && x.sex === sl[0].sex && x.sex !== "*") && !(Array.isArray(st.dominant) && st.dominant.length) && !(Array.isArray(st.positions) && st.positions.length)) {
       const lead = /\b(leads?|leading|takes? (the )?(charge|lead|control)|in control|on top|dominat\w*|commands?|orders? you)\b/i;
       const hit = Object.keys(beats).find((k) => { const d = at[k] && dataOf(sceneData, at[k]); return d && (d.actors || []).some((a) => a && a.dominant) && (beats[k].say || []).some((l) => lead.test(plain(l && l.text))); });
-      if (hit) { cur.beatId = hit; warn(`${W} beat '${hit}'`, `scene '${at[hit]}' has a dominant slot and the lines make someone lead, but with ${pairingName(s.pairing)} either actor may get that slot: pin it with setup.dominant (["<role>"])`); }
+      if (hit) { cur.beatId = hit; warn(`${W} beat '${hit}'`, `scene '${at[hit]}' has a Lead slot and the lines make an actor lead, but with ${pairingName(s.pairing)} either actor may get that slot: choose the Lead actor in Cast positions and Lead`); }
     }
     cur.beatId = "";
   }

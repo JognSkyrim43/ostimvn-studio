@@ -132,8 +132,8 @@
       if (roles.length === 1 && speaker) roles.push("partner");
       const order = BuildUtil.castSeating(story, roles, slots, speaker).order;
       const named = order ? order.map((i) => roles[i]) : roles;
-      const middle = slots.length === named.length ? window.OsvSceneDesc?.middleSlot(opening?.[1]) : -1;
-      const lead = slots.length === named.length ? slots.findIndex((slot) => slot.dom) : -1;
+      const middle = order && slots.length === named.length ? window.OsvSceneDesc?.middleSlot(opening?.[1]) : -1;
+      const lead = order && slots.length === named.length ? slots.findIndex((slot) => slot.dom) : -1;
       return h("div", { class: "beat-positions" },
         h("button", { class: "link", text: "Cast positions and Lead", onclick: ctx.editPairing }),
         named.map((r, i) => h("span", { class: "tag", text: whoLabel(r, s) + (i === middle ? " · Middle" : "") + (i === lead ? " · Lead" : "") })));

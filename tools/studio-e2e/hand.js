@@ -25,7 +25,7 @@ async function scenePicker(B) {
 /** a scene step's Clothes row (docs/reference.md section 9c): Take off, some of it, the top; then removed again */
 async function clothesRow(B) {
   const sec = `document.querySelector("section.beat .bclothes")`;
-  ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Clothes: as they are/.test(d.querySelector(".clothes-title").textContent); })()`), "a scene step has a Clothes row: as they are");
+  ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Clothes · as they are/.test(d.querySelector(".clothes-title").textContent); })()`), "a scene step has a Clothes row: as they are");
   await B.eval(`(() => { const d = ${sec}; [...d.querySelectorAll("button.add")].find((x) => x.textContent === "+ Take off").click(); return true; })()`);
   await B.eval(`(() => { const m = ${sec}.querySelector('select[aria-label="Take off: what"]'); m.value = "some"; m.dispatchEvent(new Event("change")); return true; })()`);
   const u = await B.eval(`JSON.stringify(Store.script().beats[Store.script().start].undress)`);
@@ -167,7 +167,7 @@ async function handPath(B, stamp) {
   ok(await B.eval(`OsvTourSteps.hand[0].text(Tour.active().ctx)`) === `Your mod is "E2E Hand ${stamp}".`, "step 1's text once the mod is made says so (no \"Go to the home page\")");
   await B.eval(`(() => { const q = Object.values(Store.quests(false).quests)[0]; q.starts[0].story = Object.keys(Store.scripts())[0]; Store.questsChanged({ structural: true }); QuestMode.render(); return true; })()`);
   await B.settle();
-  await B.eval(`(() => { const l = [...document.querySelectorAll(".qm-start label.qm-check")].find((x) => /Complete the quest/.test(x.textContent)); if (l) l.setAttribute("data-e2e", "complete"); return !!l; })()`);
+  await B.eval(`(() => { const l = [...document.querySelectorAll(".qm-start label.qm-check")].find((x) => /Complete the quest/.test(x.textContent)); if (l) l.querySelector("input").setAttribute("data-e2e", "complete"); return !!l; })()`);
   await ringIs(B, `[data-e2e="complete"]`, "step 7 rings Complete the quest (a new quest's stage list has only its own stage)", /tick Complete the quest/);
   await B.eval(`(() => { const m = Store.quests(false), q = Object.values(m.quests)[0], st = Object.keys(Store.scripts())[0];
     q.starts[0].story = st; if (!q.stages.some((x) => x.stage === 20)) q.stages.push({ stage: 20, journal: "", objectives: [], complete: true });
@@ -198,7 +198,7 @@ async function handPath(B, stamp) {
   // a creature actor: its starts are Interact (a prompt on the actor), Talk to is off with the reason shown
   await B.click(".md .md-foot button", "Close");
   await B.click('#steps [data-mode="build"]');
-  await B.click(".set-toggle", "Settings");
+  await B.click(".set-toggle", "Story Settings");
   const setAudience = (value) => B.eval(`(() => {
     const select = document.querySelector('select[aria-label="Audience"]');
     select.value = ${JSON.stringify(value)};
@@ -220,7 +220,7 @@ async function handPath(B, stamp) {
   await B.viewport(...viewport);
   await setAudience("");
   ok(await B.eval('Store.script().public === undefined'), "the Studio editor returns to private by default");
-  await B.click(".set-toggle", "Hide settings");
+  await B.click(".set-toggle", "Hide Story Settings");
 
   await B.click('#steps [data-mode="quest"]');
   await B.eval(`(() => { const m = Store.quests(false), q = Object.values(m.quests)[0];
@@ -232,6 +232,7 @@ async function handPath(B, stamp) {
   ok(await B.eval(`(() => { const c = [...document.querySelectorAll(".qm-start")].pop(), t = [...c.querySelectorAll(".qm-how button")].find((b) => b.textContent === "Talk to");
     return !!t && t.disabled && !!c.querySelector(".qm-why") && /Approach/.test(document.querySelector("#quest .qm-flowbox").textContent); })()`), "a creature's start is Interact, Talk to is off and says why, the flow shows the prompt");
 
+  await B.eval(`(() => { document.querySelector('.qm-start input[placeholder="Automatic"]').closest('details').open = true; return true; })()`);
   const priorityInput = '.qm-start label:has(input[placeholder="Automatic"]) input';
   await B.type(priorityInput, "65");
   ok(await B.eval("Object.values(Store.quests(false).quests)[0].starts[0].topicPriority === 65"),

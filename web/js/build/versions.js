@@ -82,11 +82,15 @@
       return true;
     }
     // before the main story's cast changes: its versions that inherit cast, setup or requires keep the old ones
-    function keepInherited(mainId) {
+    function keepInherited(mainId, changing = []) {
       const main = all()[mainId];
       ctx.members(mainId).filter((v) => v !== mainId).forEach((v) => {
         const s = all()[v]; let ch = false;
-        for (const k of ["cast", "setup", "requires"]) if (s[k] === undefined && main[k] !== undefined) { s[k] = clone(main[k]); ch = true; }
+        for (const k of ["cast", "setup", "requires"]) {
+          if (s[k] === undefined && (main[k] !== undefined || changing.includes(k))) {
+            s[k] = clone(main[k] ?? {}); ch = true;
+          }
+        }
         if (ch) ctx.changed(v);
       });
     }
@@ -163,6 +167,7 @@
       });
       if (!oldSlots.length && questSpeaker) paired[1] = BuildUtil.characterSlot(questSpeaker);
       paired.push(BuildUtil.characterSlot(npc));
+      if (sid === ctx.mainOf(sid)) keepInherited(sid, ["cast", "requires"]);
       target.cast = cast;
       target.pairing = CheckCore.pairingValue(paired);
       target.requires = { ...current.requires, nearby: { ...current.requires?.nearby, [added]: 600 } };
@@ -281,9 +286,11 @@
       playerSex.value = placement?.playerSex || "";
       const positionPanel = editing ? h("section", { class: "vp-placement" },
         h("h4", { text: "Cast positions and Lead", tabIndex: -1 }), openingLabel,
-        h("label", { class: "vp-player-sex" }, "Player sex for this story", playerSex),
-        h("p", { class: "dim", text: "OStim uses scene slot requirements and the Lead selection before the preferred order." }),
-        positionList, positionTools) : null;
+        positionList,
+        h("details", { class: "vp-advanced" }, h("summary", { text: "Advanced positions" + (current.setup?.positions?.length ? " · Preferred order" : "") }),
+          h("label", { class: "vp-player-sex" }, "Player sex for this story", playerSex),
+          h("p", { class: "dim", text: "OStim uses scene slot requirements and the Lead selection before the preferred order." }),
+          positionTools)) : null;
       function characterSlot(draft, r) {
         const player = isPlayer(draft, r);
         const hint = rows.find((row) => row.role === r);
@@ -393,7 +400,7 @@
           const seatedName = predicted ? nameOf(predicted[i]) : "";
           positionList.append(h("li", { class: mismatch(role, i) ? "vp-mismatch" : "" },
             h("div", { class: "vp-slot-info" },
-              h("strong", { text: `Slot ${i + 1} · ${slots[i] ? CheckCore.slotName(slots[i], sp) : "Open"}` }),
+              h("strong", { text: slots[i] ? CheckCore.slotName(slots[i], sp) : "Open slot" }),
               i === middle ? h("span", { class: "tag", text: "In the middle" }) : null,
               lead ? h("span", { class: "tag", text: "Lead" }) : null),
             h("div", { class: "vp-assignment" }, actor(role) === "player" ? h("strong", { text: "Player" }) : choose,

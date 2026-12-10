@@ -324,7 +324,7 @@
       text: () => {
         if (S().state.mode !== "quest") return `Click ${lib.stepName("quest")} at the top.`;
         if (!lib.storyStarts().length) return "On your start, under Then the story, pick your story.";
-        return "Under When the story reaches its end, tick Complete the quest. The quest then ends with the story.";
+        return "Open Afterwards and tick Complete the quest. The quest then ends with the story.";
       },
       go: () => lib.toQuest(),
       goLabel: "Open Quests",
@@ -334,7 +334,7 @@
         if (!lib.storyStarts().length) return c.querySelector('select[aria-label="Story"]');
         // a new quest has one stage, so "Moves to stage" offers only the stage it is at: Complete the quest is the one to use
         const done = [...c.querySelectorAll("label.qm-check")].find((l) => /Complete the quest/.test(l.textContent));
-        return done || c.querySelector('select[aria-label="After the story: stage"]') || c.querySelector(".qm-col:last-child");
+        return done?.querySelector("input") || c.querySelector('select[aria-label="After the story: stage"]') || c.querySelector(".qm-col:last-child");
       },
       avoid: () => { const c = S().state.mode === "quest" && document.querySelector(".qm-start"); return c ? [c.querySelector(".qm-col:last-child")].filter(Boolean) : []; },
       done: (ctx) => lib.onMod(ctx) && lib.storyStarts().some(([, st]) => lib.endChanges(st)),

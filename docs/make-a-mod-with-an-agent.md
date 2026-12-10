@@ -88,7 +88,7 @@ You plan and write the story with them; the story-builder subagent turns it into
 3. Write a story sheet and show it: pack name and folder, story id and title, pairing (MF, FF, ...), cast, then the
    beats in order. Per beat: what the bodies do in plain words ("standing hug"), the lines (who, text, emotion),
    clothes that come off or go back on (if any), and the next beat or the choices. `guide {"topic": "features"}`
-   lists what else a story can use (furniture, a chain to another story, quest starts); offer what fits. Short lines, people who sound like themselves. She/her for female characters.
+   lists what else a story can use (furniture, a chain to another story, quest starts); offer what fits. Short lines, actors who sound like themselves. She/her for female characters.
    Change it until the user likes it, then ask before building.
 4. Give the whole sheet to story-builder, word for word. Tell the user in one line what it changed. Repeat until
    `check` reports no errors.

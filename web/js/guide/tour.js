@@ -40,7 +40,9 @@
     let t = null;
     try { t = typeof step.target === "function" ? step.target(cur.ctx) : step.target ? document.querySelector(step.target) : null; } catch (e) { t = null; }
     const modal = [...document.querySelectorAll(".md-back .md, .sp")].filter(visible).at(-1);
-    return visible(t) && (!modal || modal.contains(t)) ? t : null;
+    if (!t || (modal && !modal.contains(t))) return null;
+    const folded = t.closest("details:not([open])");
+    return visible(t) || folded && visible(folded) ? t : null;
   }
   function visible(t) {
     if (!t || !t.isConnected) return false;
@@ -271,7 +273,13 @@
       cur.shown = t;
       const folded = t.closest("details:not([open])");
       if (folded && !folded.querySelector("summary")?.contains(t)) U().reveal(t);
-      scrollPanel(t, document.getElementById("top").offsetHeight);
+      const minY = document.getElementById("top").offsetHeight;
+      if (!document.querySelector(".md-back .md, .sp") && inMode(step)) {
+        for (const field of step.avoid?.(cur.ctx) || []) {
+          if (field.nodeType === 1 && !field.contains(t)) scrollPanel(field, minY);
+        }
+      }
+      scrollPanel(t, minY);
       guardPage();
     }
     const r = t.getBoundingClientRect();

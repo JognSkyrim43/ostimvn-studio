@@ -374,7 +374,7 @@
   };
   U.recordName = (id, kind) => {
     if (!QuestCore.CHAR.test(String(id))) return kind + " " + id;
-    return kind + " from " + id.split("|")[0];
+    return window.QuestExtend?.label(id) || kind + " from " + id.split("|")[0];
   };
   U.readable = (message, story, id) => {
     const s = CheckCore.effective(Store.scripts(), story);

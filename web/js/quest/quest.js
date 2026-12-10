@@ -15,7 +15,8 @@
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const HOURS = Array.from({ length: 24 }, (_, i) => i);
   const hourWord = (n) => String(n).padStart(2, "0") + ":00";
-  const STAGE_OPS = [["", "Any stage"], ["==", "Stage is"], [">=", "Stage is at least"], ["<", "Stage is before"]];
+  const STAGE_OPS = [["", "Any stage"], ["==", "Stage is"], [">=", "Stage is at least"], [">", "Stage is after"],
+    ["<", "Stage is before"], ["<=", "Stage is at most"], ["!=", "Stage differs from"]];
   const FLAG_OPS = [[">=", "at least"], ["==", "is"], ["!=", "is not"], ["<", "below"], [">", "above"], ["<=", "at most"]];
   const moreOpen = new WeakMap();
 
@@ -490,8 +491,8 @@
           /Must be near the player/.test(i.msg) ? '.story-conditions .set-map:has([aria-label="Nearby actor"]) select, .story-conditions .set-map:has([aria-label="Nearby actor"]) button' :
           /story.*follower|follower.*story/i.test(i.msg) ? '.story-conditions .chks input' :
           /place condition|kind of place|location/i.test(i.msg) ? '.qm-where select' :
-          /hour|time window/i.test(i.msg) ? '.qm-show-conditions [aria-label="From"]' :
-          /stage/i.test(i.msg) ? '[aria-label="Stage condition"], [aria-label="Stage number"]' :
+          /\bhour|\btime window/i.test(i.msg) ? '.qm-show-conditions [aria-label="From"]' :
+          /\bstage\b/i.test(i.msg) ? '[aria-label="Stage condition"], [aria-label="Stage number"]' :
           /no line|player says/.test(i.msg) ? '[aria-label="The player says"]' : '[aria-label="Story"]';
         U().reveal(c.querySelector(field) || c.querySelector("input, textarea, select")); }
       };
@@ -728,8 +729,9 @@
       return field("Quest stage", t, "Comparisons, all must pass: >=10, <30");
     }
     const p = raw.length ? QC.parseCmp(raw[0]) : { op: "", value: QC.firstStage(q) || 10 };
-    const op = select(STAGE_OPS, raw.length ? (p.op === ">" ? ">=" : p.op === "<=" ? "<" : p.op) : "", (v) => set(v, +num.value), "Stage condition");
-    const num = select(QC.stagesOf(q).map((s) => [String(s.stage), String(s.stage)]), String(p.value), (v) => set(op.value, +v), "Stage");
+    const op = select(STAGE_OPS, raw.length ? p.op : "", (v) => set(v, +num.value), "Stage condition");
+    const stages = [...new Set([...QC.stagesOf(q).map((s) => s.stage), p.value])].filter(Number.isInteger).sort((a, b) => a - b);
+    const num = select(stages.map((stage) => [String(stage), String(stage)]), String(p.value), (v) => set(op.value, +v), "Stage");
     num.hidden = !raw.length;
     function set(o, n) { if (!o) delete w.stage; else w.stage = o === "==" ? n : o + n; changed(true); }
     return h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: "Quest stage" }), h("div", { class: "qm-row" }, op, num));
@@ -843,9 +845,13 @@
     const en = isObj(st.endings) ? st.endings : {};
     const all = scripts();
     const mains = new Set(QC.storiesOf(st).map((id) => all[id]?.versionOf || id));
-    const beats = [...new Set(Object.entries(all).filter(([id, s]) => mains.has(s?.versionOf || id))
-      .flatMap(([, s]) => Object.entries(s.beats || {}).filter(([, b]) => b?.end === true).map(([id]) => id)))];
-    const unused = beats.filter((id) => !Object.hasOwn(en, id));
+    const beats = new Map();
+    for (const [id, s] of Object.entries(all)) if (mains.has(s?.versionOf || id)) {
+      for (const [beat, b] of Object.entries(s.beats || {})) {
+        if (b?.end === true && !beats.has(beat)) beats.set(beat, U().beatLabel(s, beat));
+      }
+    }
+    const unused = [...beats].filter(([id]) => !Object.hasOwn(en, id));
     if (!Object.keys(en).length && !unused.length) return null;
     const box = h("div", { class: "qm-flags" });
     for (const [beat, e] of Object.entries(en)) {
@@ -855,12 +861,13 @@
         if (e.stage != null) parts.push(`this quest to stage ${e.stage}`);
         for (const k of Object.keys(e)) if (!["quests", "stage", "summon"].includes(k)) parts.push(k);
       }
-      const rm = h("button", { class: "x", text: "×", "aria-label": "Remove the ending " + beat });
+      const label = beat === "original" ? "Original quest scene" : beats.get(beat) || "Missing ending step";
+      const rm = h("button", { class: "x", text: "×", "aria-label": "Remove the ending " + label });
       rm.onclick = () => { delete st.endings[beat]; if (!Object.keys(st.endings).length) delete st.endings; changed(true); };
-      box.append(h("div", { class: "qm-row" }, h("span", { text: `Ends on "${beat}"${parts.length ? ": " + parts.join(", ") : ""}` }), rm));
+      box.append(h("div", { class: "qm-row" }, h("span", { text: `Ends on ${label}${parts.length ? ": " + parts.join(", ") : ""}` }), rm));
       if (isObj(e)) box.append(summonField(m, st, e));
     }
-    if (unused.length) box.append(select([["", "+ Choose an ending beat"], ...unused.map((id) => [id, id])], "", (id) => {
+    if (unused.length) box.append(select([["", "+ Choose an ending step"], ...unused], "", (id) => {
       if (!id) return;
       (st.endings ||= {})[id] = {};
       changedStart(st);
@@ -1235,7 +1242,7 @@
     const follower = h("input", { type: "checkbox", checked: !!st.when.follower, "aria-label": "The actor follows the player" });
     follower.onchange = () => { if (follower.checked) st.when.follower = true; else delete st.when.follower; changed(true); };
     const e = st.onEnd;
-    const thenStage = select([["", "Stays at its stage"]].concat(QC.stagesOf(q).map((s) => [String(s.stage), `Moves to stage ${s.stage}` + (s.complete ? " (completes it)" : "")])),
+    const thenStage = select([["", "Stays at its stage"]].concat(QC.stagesOf(q).map((s) => [String(s.stage), `Moves to stage ${s.stage}` + (s.complete ? " · completes quest" : "")])),
       e.stage == null ? "" : String(e.stage), (v) => { if (v) e.stage = +v; else delete e.stage; changedStart(st); }, "After the story: stage");
     const complete = h("input", { type: "checkbox", checked: !!e.complete });
     complete.onchange = () => { if (complete.checked) e.complete = true; else delete e.complete; changedStart(st); };
@@ -1446,9 +1453,9 @@
       if (!ss.length) return cell("none", QC.isEvent(s) || QC.isSpell(s) || QC.isInteract(s) ? "No story" : "Reply only");
       const titleOf = storyTitle;
       const missing = ss.filter((x) => !scripts()[x]);
-      const sub = missing.length ? `missing: ${missing.join(", ")}`
-        : ss.length > 1 ? (QC.pickOf(s) === "menu" ? `the player picks 1 of ${ss.length}` : `or ${ss.length - 1} more, in order`) : ss[0];
-      return cell(missing.length ? "story bad" : "story", titleOf(ss[0]), sub, ss.map((x) => `${titleOf(x)} (${x}${scripts()[x] ? "" : ", missing"})`).join("\n"));
+      const sub = missing.length ? "Missing story"
+        : ss.length > 1 ? (QC.pickOf(s) === "menu" ? `the player picks 1 of ${ss.length}` : `or ${ss.length - 1} more, in order`) : "";
+      return cell(missing.length ? "story bad" : "story", titleOf(ss[0]), sub, ss.map(titleOf).join("\n"));
     };
     // what one set of end effects changes, as short pieces; a stage is a button to its block
     const effects = (e) => {

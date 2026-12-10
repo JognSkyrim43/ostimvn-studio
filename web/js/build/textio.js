@@ -193,9 +193,14 @@
   }
 
   // ---------------------------------------------------------------- export as an MO2 mod
+  function displayPath(path) {
+    return /^([a-z]:|\\\\)/i.test(path) ? path.replaceAll("/", "\\") : path;
+  }
+
   function childPath(root, name) {
-    const slash = root.includes("\\") ? "\\" : "/";
-    return root.replace(/[\\/]+$/, "") + slash + name;
+    const base = displayPath(root);
+    const slash = base.includes("\\") ? "\\" : "/";
+    return base.replace(/[\\/]+$/, "") + slash + name;
   }
 
   async function openExportMod() {
@@ -275,14 +280,14 @@
         }
         const questStamp = built ? p.stamps?.["quests.json"]?.hash : undefined;
         const r = await Store.api("/api/studio/export", { dir: p.dir, name: nm, questFiles, questStamp });
-        const cp = h("button", { text: "Copy path" }); cp.onclick = () => copy(r.path, cp);
+        const cp = h("button", { text: "Copy path" }); cp.onclick = () => copy(displayPath(r.path), cp);
         const extra = [];
         if (Store.app) {
           const of = h("button", { text: "Open folder" });
           of.onclick = () => Store.api("/api/app/open", { what: "export", name: nm }).catch((e) => { of.textContent = "Can't open: " + e.message; });
           extra.push(of);
         }
-        out.append(h("p", { class: "okc", text: "Exported." }), h("div", { class: "md-row" }, h("code", { class: "md-path", text: r.path }), cp, extra),
+        out.append(h("p", { class: "okc", text: "Exported." }), h("div", { class: "md-row" }, h("code", { class: "md-path", text: displayPath(r.path) }), cp, extra),
           h("details", {}, h("summary", { text: `Files · ${r.files.length}, ${r.plugin ? r.plugin + " included" : "stories only"}` }),
             h("ul", {}, r.files.map((file) => h("li", { text: file })))),
           h("details", {}, h("summary", { text: "Install a copy…" }), Store.app ? installBox(nm, installRoot, r.plugin) : null,
