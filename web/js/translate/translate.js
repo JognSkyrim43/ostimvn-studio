@@ -112,6 +112,7 @@
   function label(e) {
     if (e.kind === "line") return `Line ${e.index + 1} · ${WHO[e.who] || e.who}`;
     if (e.kind === "choice") return `Choice ${e.index + 1}`;
+    if (e.kind === "name") return `Name · ${e.who}`;
     return KIND[e.kind] || e.kind;
   }
   const STATUS = { missing: "Not translated", outdated: "Original changed", done: "Translated" };

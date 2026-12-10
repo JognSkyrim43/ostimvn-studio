@@ -168,6 +168,7 @@ Named roles. Keys are role names; values are role entries.
 |---|---|---|---|---|
 | `id` | character id | none | `"Skyrim.esm|0A2C8E"` | The role is that character. Without `id`, the role is "any other actor" |
 | `optional` | boolean | `false` | `true` | The story can play without this role's actor |
+| `name` | text (section 12) | none | `{ "en": "Colette", "ru": "Колетта" }` | What the speaker tab and `{role}` show for this role's actor, in the language in use. Without it they show the actor's name from the game. Translated like other texts (`list_translations` key `<story>/cast/<role>/name`) |
 
 | Rule | Detail |
 |---|---|
@@ -391,6 +392,7 @@ In a pack with `"language": "de"` the same line is `"Deine Hände sind kalt."`, 
 - In the Studio every text is edited in the main language. Translating is a separate step: the Translate screen lists
   each text with its main text next to the translation, or the text goes to an AI chat and back (Export for an AI /
   Import from an AI, `docs/script-text.md`). Play mode's Preview language plays a translation.
+- A cast role's `name` (section 8) is a text too: translate it like a line.
 - Quest texts (`quests.json`: journal, objectives, the lines to pick) are in the main language only: the quest plugin
   holds one language.
 - Placeholders, filled in when the line shows:

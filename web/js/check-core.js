@@ -573,6 +573,12 @@
       for (const [r, c] of Object.entries(s.cast || {})) {
         if (!ROLE.test(r) || WHO.test(r) && r !== "player") err(W + " cast", `role '${r}': use a name like "lydia" (not partner, narrator)`);
         if (c && c.id != null && !CHAR_ID.test(c.id)) err(W + " cast", `role '${r}': id '${c.id}' is not "player" or "<plugin>|<6 hex>"`);
+        // the speaker tab's name (as the DLL's PackLoad.cpp: a string or a language map of strings)
+        if (c && c.name != null) {
+          const n = c.name;
+          if (typeof n === "string" || (n && typeof n === "object" && !Array.isArray(n) && Object.keys(n).length && Object.values(n).every((v) => typeof v === "string"))) checkText(`${W} cast ${r} name`, n, false);
+          else err(W + " cast", `role '${r}': name is not a text ("Colette" or { "en": "Colette", "ru": "Колетта" })`);
+        }
       }
       const st = s.setup || {};
       (st.positions || []).forEach((r) => { if (!roleNames.has(r) && !WHO.test(r)) err(W + " setup", `positions: '${r}' is not a cast role`); });

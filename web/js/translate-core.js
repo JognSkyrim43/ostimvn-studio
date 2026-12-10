@@ -4,7 +4,7 @@
 
    mainOf(meta)                          -> the pack's main language ("en" when pack.json has none)
    entries(scripts, { main, lang, meta }) -> [{ key, scriptId, beatId, kind, index, who, source, text, status }]
-     every text of the pack (titles, lines, prompts, choices) in story order, with its main-language text (source),
+     every text of the pack (titles, cast role names, lines, prompts, choices) in story order, with its main-language text (source),
      its text in `lang` and its status: "missing" (no translation), "outdated" (the main text changed after it was
      translated), "done"; "nomain" when the main text itself is empty (nothing to translate yet).
    summary(list)                          -> { total, done, missing, outdated }
@@ -41,11 +41,14 @@
     return ("0000000" + h.toString(16)).slice(-8);
   }
 
-  /** the texts of one script in story order: the title, then each beat's lines, prompt and choices (file order) */
+  /** the texts of one script in story order: the title, the cast roles' names, then each beat's lines, prompt and
+      choices (file order). A role's name has the key <id>/cast/<role>/name */
   function textsOf(id, s) {
     const out = [];
     if (!isObj(s)) return out;
     if (s.title != null) out.push({ key: keyOf(id, null, "title"), scriptId: id, kind: "title", v: s.title, owner: s, field: "title" });
+    for (const [r, c] of Object.entries(isObj(s.cast) ? s.cast : {}))
+      if (isObj(c) && c.name != null) out.push({ key: [id, "cast", r, "name"].join("/"), scriptId: id, kind: "name", who: r, v: c.name, owner: c, field: "name" });
     for (const [bid, b] of Object.entries(isObj(s.beats) ? s.beats : {})) {
       if (!isObj(b)) continue;
       (Array.isArray(b.say) ? b.say : []).forEach((l, i) => { if (isObj(l)) out.push({ key: keyOf(id, bid, "line", i), scriptId: id, beatId: bid, kind: "line", index: i, who: l.who || "narrator", v: l.text, owner: l, field: "text" }); });
