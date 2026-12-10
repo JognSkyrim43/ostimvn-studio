@@ -127,9 +127,9 @@ async function carelessPath(B, stamp) {
   // both choices to one new, empty scene step: not a branch, and it would get stuck in game
   await B.eval(`(() => { const s = Store.script(); delete s.beats.start.end; s.beats.beat1 = { end: true };
     s.beats.start.choices = [{ text: "Kiss her", next: "beat1" }, { text: "Talk", next: "beat1" }]; Store.changed(Store.state.scriptId); BuildMode.refresh(); return true; })()`);
-  ok(await notDone(B) && (await B.step()).title === "Add a choice that branches" && /both go to scene step "beat1"/.test(await text(B)), "two choices into one step don't finish it, and it says why", await text(B));
+  ok(await notDone(B) && (await B.step()).title === "Add a choice that branches" && /both go to "Scene step 2"/.test(await text(B)), "two choices into one step don't finish it, and it says why", await text(B));
   await B.eval(`(() => { const s = Store.script(); s.beats.beat2 = { end: true }; s.beats.start.choices[1].next = "beat2"; Store.changed(Store.state.scriptId); BuildMode.refresh(); return true; })()`);
-  ok(await notDone(B) && (await B.step()).title === "Add a choice that branches" && /scene step "beat1", which has no lines yet/.test(await text(B)), "branches with no lines don't finish it (they get stuck in game)", await text(B));
+  ok(await notDone(B) && (await B.step()).title === "Add a choice that branches" && /"Scene step 2", which has no lines yet/.test(await text(B)), "branches with no lines don't finish it (they get stuck in game)", await text(B));
   await sane(B, "step 6 on an empty branch: the ring is on its Add line, the card leaves its lines free");
   await B.click("#packMenu summary"); await B.click("#exportMod");
   ok(await B.eval(`!!document.querySelector(".md .osv-stuck")`), "Export as mod warns about a story that can get stuck");

@@ -8,6 +8,7 @@
   const S = () => window.Store;
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const q = (s) => `"${s}"`;
+  const stepLabel = (s, id) => q(BuildUtil.beatLabel(s, id));
   // the examples the choice step offers: two choices that fit the start's "Sit with me?", and a line for each branch
   const CHOICE_EX = ["Sit by the fire", "Hold her close"];
   const BRANCH_EX = ["Then sit. Tell me about your day.", "Come here. Don't let go."];
@@ -57,9 +58,9 @@
         const to = [...new Set(named.map((c) => c.next).filter((n) => n && n !== bid && beats[n]))];
         if (to.length < 2) { best = best || "Send each choice to its own scene step: pick New scene step… in each choice's list."; continue; }
         const empty = to.find((n) => !lib.beatLines(beats[n]));
-        if (empty) { best = best || `Write a line in scene step ${q(empty)} (the highlighted one). A choice that leads to an empty step gets stuck in game.`; continue; }
+        if (empty) { best = best || `Write a line in ${stepLabel(s, empty)} (the highlighted scene step). A choice that leads to an empty step gets stuck in game.`; continue; }
         const stuck = window.OsvStuck ? OsvStuck.story(s) : [];
-        if (stuck.length) return `Scene step ${q(stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`;
+        if (stuck.length) return `The scene step ${stepLabel(s, stuck[0].beat)} ${stuck[0].why}. The story would get stuck there.`;
         return "";
       }
       return best;
@@ -104,7 +105,7 @@
         if (!named[i]) continue;
         const n = ch[i].next, sel = () => inSec(bid, `li.ch[data-i="${i}"] select`);
         if (!n || !beats[n] || n === bid) return todo(`Choice ${i + 1} goes ${n === bid ? "back to this scene step" : "nowhere"}. In its "goes to" list, pick New scene step.`, sel, ending);
-        if (seen.has(n)) return todo(`Choices ${seen.get(n) + 1} and ${i + 1} both go to scene step ${q(n)}. In the "goes to" list of choice ${i + 1}, pick New scene step.`, sel, ending);
+        if (seen.has(n)) return todo(`Choices ${seen.get(n) + 1} and ${i + 1} both go to ${stepLabel(s, n)}. In the "goes to" list of choice ${i + 1}, pick New scene step.`, sel, ending);
         seen.set(n, i);
       }
       // a line in each scene step a choice goes to
@@ -114,13 +115,13 @@
         const typingAt = rows.findIndex((l, j) => typing(lineKey(j)));
         if (lib.beatLines(b) && typingAt < 0) { nth++; continue; }
         const free = () => [inSec(n, ".lines")];
-        const what = `Choice ${q(lib.txt(ch[i].text))} goes to scene step ${q(n)}`;
+        const what = `Choice ${q(lib.txt(ch[i].text))} goes to ${stepLabel(s, n)}`;
         const row = typingAt >= 0 ? typingAt : rows.findIndex((l) => l && !lib.txt(l.text));
         if (row < 0) return todo(`${what}, which has no lines yet. Click Add line there.`, () => inSec(n, ".add-line"), free);
         return todo(`${what}. Type what is said there${inL}. Write your own, or copy and paste: ${BRANCH_EX[Math.min(nth, 1)]}`, () => inSec(n, lineKey(row)), free);
       }
       const stuck = window.OsvStuck ? OsvStuck.story(s) : [];
-      if (stuck.length) return todo(`Scene step ${q(stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`, () => sec(stuck[0].beat));
+      if (stuck.length) return todo(`The scene step ${stepLabel(s, stuck[0].beat)} ${stuck[0].why}. The story would get stuck there.`, () => sec(stuck[0].beat));
       // another scene step's choice is the one still to finish
       return todo(lib.choiceNeeds(s));
     },
@@ -321,6 +322,7 @@
     },
     {
       id: "link", title: "Back to Quests: play the story", mode: "quest",
+      alreadyText: "A quest start already links to a story and has its ending set.",
       text: () => {
         if (S().state.mode !== "quest") return `Click ${lib.stepName("quest")} at the top.`;
         if (!lib.storyStarts().length) return "On your start, under Then the story, pick your story.";

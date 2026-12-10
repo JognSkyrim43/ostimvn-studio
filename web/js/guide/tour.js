@@ -222,7 +222,7 @@
     const n = step.final ? (step.action ? "End of the guide" : "All done") : `Step ${cur.i + 1} of ${total}`, title = val(step.title, ctx);
     const done = ctx.justDone || cur.already;
     const text = a ? a.text : done ? "" : val(step.text, ctx);
-    const state = done ? h("p", { class: "tour-ok", text: ctx.justDone ? "✓ Done" : "✓ Already done" }) : null;
+    const state = done ? h("p", { class: "tour-ok", text: ctx.justDone ? "✓ Done" : step.alreadyText || "✓ Already done" }) : null;
     const foot = h("div", { class: "tour-foot" });
     if (a) foot.append(h("button", { class: "primary", text: a.label, onclick: act(() => Promise.resolve(a.run()).then(check)) }));
     else if (!step.final) {
