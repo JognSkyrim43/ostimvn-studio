@@ -22,6 +22,7 @@ const SUITES = [
   ["examples", node("tools/test-examples.js")],
   ["watch-checker", node("tools/test-watch-checker.js")],
   ["seating", node("tools/test-seating.js")],
+  ["scene-picker", node("--test", "tools/test-scene-picker.js")],
   // core's harness fixtures (vendor/ostimvn-core/spec/fixtures/harness) through the checker: the same answers as the DLL
   ["core-fixtures", node("tools/test-core-fixtures.js")],
   ["review-notes", node("tools/test-review-notes.js")],
