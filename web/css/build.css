@@ -400,6 +400,11 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .bl .tag.furn.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 .sp-filters { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; }
 .sp-filters select { padding: 2px 6px; }
+.sp-story-fit { flex-basis: 100%; }
+.sp-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-quick button { padding: 3px 10px; }
+.sp-quick button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
+.sp-fb > .add + .add { margin-left: 6px; }
 
 /* the versions strip never takes more than a third of the pane, so the story card stays in view under it */
 .bl-who { max-height: 34vh; }
