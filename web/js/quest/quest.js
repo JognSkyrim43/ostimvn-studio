@@ -346,27 +346,46 @@
     t.focus();
   }
 
-  const meetingButton = () => h("button", { class: "add", text: "Meet later at a place and time…", onclick: meetingQuest });
+  const meetingButton = () => h("button", { class: "primary", text: "Meet later at a place and time…", onclick: meetingQuest });
+  function starterQuest(m) {
+    const q = m.quests.main, st = q?.starts[0];
+    if (!st || q.fids?.quest || q.title !== Store.state.pack.meta?.name || q.starts.length !== 1 ||
+        q.type !== "side" || q.startsWithGame !== true || q.startsAfter || q.stages.length !== 2) return null;
+    const untouchedStages = q.stages.every((stage, i) => stage.stage === (i + 1) * 10 && stage.journal === "" &&
+      stage.objectives.length === 0 && !!stage.complete === (i === 1) && Object.keys(stage).length === 3 + i);
+    if (!untouchedStages) return null;
+    const blank = { id: "talk", npc: "", say: "", reply: "", follow: false, story: st.story, when: { stage: 10 }, onEnd: { stage: 20 } };
+    if (Object.keys(st).length !== Object.keys(blank).length ||
+        Object.entries(blank).some(([key, value]) => JSON.stringify(st[key]) !== JSON.stringify(value))) return null;
+    return q;
+  }
   function meetingQuest() {
     const m = Store.quests(true);
     const title = text("", () => {}, { aria: "Quest title", max: 200 });
     const canTalk = (n) => n && !QC.isCreature(n) && !QC.isGroup(n);
     const who = actorSelect("", () => {}, "Pick a named actor…", canTalk);
-    const storyChoice = select([["", "Create a new story"], ...mainStories().map((s) => [s.id, s.title])], "", () => {}, "Meeting story");
+    const starter = starterQuest(m);
+    const storyChoice = select([["", "Create a new story"], ...mainStories().map((s) => [s.id, s.title])],
+      starter?.starts[0].story || "", () => {}, "Meeting story");
     const hour = (n, label) => select(HOURS.map((x) => [String(x), hourWord(x)]), String(n), () => {}, label);
     const from = hour(20, "Meeting from"), to = hour(4, "Meeting until");
+    const indoors = select([["", "Either"], ["true", "Indoors"], ["false", "Outdoors"]], "", () => {}, "Indoors or outdoors");
+    const day = select([["any", "Any day"], ["later", "Not before tomorrow"], ["only", "Only that day"]], "any", () => {}, "Meeting day");
     let place;
     const pick = h("button", { text: "Choose a named location…", onclick: async () => {
-      const found = await pickPlace();
+      const found = await pickPlace(true);
       if (found) { place = found; pick.textContent = Store.placeName(found); }
     } });
     const err = h("p", { class: "bad", role: "alert" });
     const make = h("button", { class: "primary", text: "Create meeting quest" });
     const d = U().dialog("Meet later at a place and time", h("div", { class: "md-col" },
       field("Title in the journal", title), field("Who the player will meet", who), field("Where to meet", pick),
+      field("Indoors or outdoors", indoors),
       h("div", { class: "qm-row" }, field("From", from), field("Until", to)),
+      field("Meeting day", day, "Tomorrow starts 24 game hours after making plans. Only that day allows the following 24 hours."),
       field("Story at the meeting", storyChoice),
-      h("p", { class: "qm-help", text: "The first conversation makes the plan and adds it to the journal. The meeting line appears when the player is at the location during these hours and the actor is close enough to talk. The actor keeps their usual schedule. Pick a place and time where they already go. The same hours are available on later days until the story finishes." }), err),
+      starter ? h("p", { class: "qm-help", text: "This replaces the empty starter quest." }) : null,
+      h("p", { class: "qm-help", text: "The first conversation makes the plan and adds it to the journal. The meeting line appears when the player is at the location during these hours and the actor is close enough to talk. The actor keeps their usual schedule. Pick a place and time where they already go." }), err),
       [h("span", { class: "grow" }), make, h("button", { text: "Cancel", onclick: () => d.close() })]);
     make.onclick = () => {
       const name = title.value.trim(), npc = who.value;
@@ -377,20 +396,35 @@
       const story = storyChoice.value || BuildMode.newStory("quest");
       const k = slug(name, (x) => !!m.quests[x], "q");
       const actor = QC.npcName(m, npc), location = Store.placeName(place);
+      const setting = indoors.value === "" ? "" : indoors.value === "true" ? " inside" : " outside";
+      const at = setting ? `${setting} at ${location}` : ` at ${location}`;
+      const date = day.value === "only" ? " tomorrow only" : day.value === "later" ? " from tomorrow onward" : "";
       const hours = `${hourWord(+from.value)} to ${hourWord(+to.value)}`;
-      const objective = `Meet ${actor} at ${location} from ${hours}`;
+      const objective = `Meet ${actor}${at} from ${hours}${date}`;
       m.quests[k] = { title: name, type: "side", startsWithGame: true,
         stages: [
           { stage: 10, journal: `I should talk to ${actor} about meeting later.`, objectives: [] },
-          { stage: 20, journal: `I agreed to meet ${actor} at ${location} from ${hours}.`, objectives: [{ text: objective, target: npc }] },
+          { stage: 20, journal: `I agreed to meet ${actor}${at} from ${hours}${date}.`, objectives: [{ text: objective, target: npc }] },
           { stage: 30, journal: `I met ${actor} at ${location}.`, objectives: [], complete: true },
         ],
         starts: [
-          { id: "make-plans", npc, say: "Can we meet later?", reply: `Meet me at ${location} from ${hours}.`, follow: false, when: { stage: 10 }, onEnd: { stage: 20 } },
+          { id: "make-plans", npc, say: "Can we meet later?", reply: `Meet me${at} from ${hours}${date}.`, follow: false, when: { stage: 10 }, onEnd: { stage: 20 } },
           { id: "meet", npc, say: "I'm here for our meeting.", reply: "Good to see you.", follow: false,
-            story, when: { stage: 20, hour: [+from.value, +to.value], where: { places: [place], near: 500 } },
+            story, when: { stage: 20, hour: [+from.value, +to.value],
+              where: { places: [place], near: 500, ...(setting ? { indoors: indoors.value === "true" } : {}) } },
+            ...(day.value === "any" ? {} : { meeting: { after: "make-plans", only: day.value === "only" } }),
             cooldown: "once", onEnd: { stage: 30 } },
         ] };
+      if (starter && starterQuest(m) === starter) {
+        const blankId = starter.starts[0].story, blank = scripts()[blankId], step = blank?.beats?.start;
+        const line = step?.say?.[0], exclusive = questStories(m, starter);
+        const untouched = blank?.title === "New story" && blank.trigger === "quest" && blank.start === "start" &&
+          Object.keys(blank).length === 4 && Object.keys(blank.beats).length === 1 && step?.end === true &&
+          Object.keys(step).length === 2 && step.say.length === 1 && line?.who === "partner" && line.text === "" &&
+          Object.keys(line).every((key) => ["who", "text", "id"].includes(key));
+        delete m.quests.main;
+        if (blankId !== story && untouched && exclusive.size === 1 && exclusive.has(blankId)) Store.removeScript(blankId);
+      }
       sel = { quest: k, start: "make-plans" };
       useFromQuest(story);
       d.close(); changed(true);
@@ -413,6 +447,29 @@
     return Array.isArray(v) ? v.map(one) : one(v);
   }
 
+  function questStories(m, q) {
+    const all = scripts();
+    const used = (quest) => quest.starts.flatMap(QC.storiesOf);
+    const ids = new Set(used(q).filter((id) => all[id]));
+    const other = new Set(Object.values(m.quests).filter((quest) => quest !== q).flatMap(used));
+    for (const [id, story] of Object.entries(all)) if (ids.has(story?.versionOf)) ids.add(id);
+    // A story or version that another quest or story uses stays in the mod.
+    for (const id of other) ids.delete(id);
+    for (;;) {
+      const size = ids.size;
+      for (const [id, story] of Object.entries(all)) {
+        if (ids.has(id)) continue;
+        ids.delete(story?.versionOf);
+        ids.delete(story?.soloFallback);
+        for (const b of Object.values(story?.beats || {})) {
+          ids.delete(b?.then?.story);
+          ids.delete(b?.then?.fallback);
+        }
+      }
+      if (ids.size === size) return ids;
+    }
+  }
+
   function header(m, qk, q) {
     const title = text(q.title, (v) => { q.title = v; changed(false); }, { aria: "Quest title", max: 200 });
     const type = select([["side", "Side quest"], ["misc", "Miscellaneous"]], q.type || "side", (v) => { q.type = v; changed(true); }, "Quest type");
@@ -421,9 +478,20 @@
     swg.onchange = () => { q.startsWithGame = swg.checked; changed(true); };
     const afterRows = formRows(q.startsAfter, "+ Starts after another mod's quest", (v) => { if (v) { q.startsAfter = v; q.startsWithGame = false; } else delete q.startsAfter; changed(true); }, { def: ">=10", placeholder: ">=50" });
     const del = h("button", { class: "danger", text: "Delete quest" });
-    del.onclick = async () => {
-      if (!(await U().ask(del, { text: `Delete the quest "${q.title || qk}"?`, detail: "Its stages and starts go too. A save that had it keeps the old records until the next export.", yes: "Delete", danger: true }))) return;
-      delete m.quests[qk]; sel = { quest: Object.keys(m.quests)[0] || "", start: "" }; changed(true);
+    del.onclick = () => {
+      const ids = questStories(m, q);
+      const storiesToo = h("input", { type: "checkbox" });
+      const d = U().dialog(`Delete the quest "${q.title || qk}"?`,
+        h("div", { class: "md-col" }, h("p", { text: "This removes the quest, its stages, and its starts. Undo brings them back." }),
+          ids.size ? h("label", { class: "qm-check" }, storiesToo,
+            ` Also delete ${[...ids].map((id) => U().titleOf(scripts()[id], U().mainLang()) || id).join(", ")}`) : null),
+        [h("span", { class: "grow" }), h("button", { class: "danger-solid", text: "Delete quest", onclick: () => {
+          const remove = storiesToo.checked ? questStories(m, q) : [];
+          delete m.quests[qk];
+          for (const id of remove) Store.removeScript(id);
+          sel = { quest: Object.keys(m.quests)[0] || "", start: "" };
+          d.close(); changed(true);
+        } }), h("button", { text: "Cancel", onclick: () => d.close() })]);
     };
     return h("section", { class: "qm-card qm-head" },
       h("div", { class: "qm-row" }, field("Title in the journal", title), field("Kind", type)),
@@ -683,7 +751,7 @@
     if (Object.keys(w).length) st.when.where = w; else delete st.when.where;
     changed(true);
   }
-  function pickPlace() {
+  function pickPlace(meeting = false) {
     return new Promise((resolve) => {
       const input = h("input", { placeholder: "e.g. Bee and Barb", "aria-label": "Location name or ID" });
       const status = h("p", { class: "dim", "aria-live": "polite", text: "Search the active load order by name or location ID." });
@@ -701,7 +769,9 @@
           try {
             const places = await Store.findPlaces(query);
             if (token !== request) return;
-            status.textContent = places.length ? "Pick the location the player should be in." : "No matching location in this load order.";
+            status.textContent = places.length ? "Pick the location the player should be in."
+              : "No matching Location record. Search for the larger named location, such as Winterhold College for its courtyard."
+                + (meeting ? " Then choose Outdoors in the meeting setup." : "");
             for (const p of places) results.append(h("button", { class: "qm-pick", onclick: () => { picked = p.id; d.close(); } },
               h("b", { text: Store.placeName(p.id) }), h("span", { class: "dim", text: ` ${p.edid || ""} · ${p.id}` })));
           } catch (e) { if (token === request) status.textContent = e.message; }
@@ -872,10 +942,21 @@
     idIn.onchange = () => {
       const v = idIn.value.trim();
       if (!QC.KEY.test(v) || q.starts.some((x) => x !== st && x.id === v)) { idIn.value = st.id; idIn.classList.add("invalid"); return; }
+      for (const start of q.starts) if (start.meeting?.after === st.id) start.meeting.after = v;
       st.id = v; sel.start = v; changed(true);
     };
     const rm = h("button", { class: "x", text: "Remove start" });
-    rm.onclick = async () => { if (await U().ask(rm, { text: "Remove this start?", yes: "Remove", danger: true })) { q.starts.splice(q.starts.indexOf(st), 1); changed(true); } };
+    rm.onclick = async () => {
+      if (!(await U().ask(rm, { text: "Remove this start?", yes: "Remove", danger: true }))) return;
+      if (st.meeting) {
+        const plan = q.starts.find((s) => s.id === st.meeting.after);
+        for (const [key] of QC.meetingBounds(st)) {
+          if (plan?.onEnd.globals && st.fids?.[key]) delete plan.onEnd.globals[`${m.plugin}|${st.fids[key]}`];
+        }
+        if (plan?.onEnd.globals && !Object.keys(plan.onEnd.globals).length) delete plan.onEnd.globals;
+      }
+      q.starts.splice(q.starts.indexOf(st), 1); changed(true);
+    };
     const interact = QC.isPrompt(st), kind = QC.kindOf(st), creature = QC.isCreature(m.npcs[st.npc]) || QC.pairingsFor(m.npcs[st.npc], st) === QC.CREATURE_PAIRINGS;
     const preview = h("button", { text: "Try it in Play", title: interact ? "Play mode's quest preview: use the spell or the prompt on the actor and play the story" : "Play mode's quest preview: talk to the actor and play the story" });
     preview.onclick = () => { Store.setMode("play"); if (window.PlayQuest) PlayQuest.open(qk, st.id); };

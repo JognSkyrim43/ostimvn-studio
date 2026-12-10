@@ -109,6 +109,7 @@
 
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const MEETING_GLOBALS = { meetingFrom: "days+1", meetingUntil: "days+2" };
   const hex6 = (n) => n.toString(16).toUpperCase().padStart(6, "0");
   const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
   const txt = (t) => (typeof t === "string" ? t : isObj(t) ? t.en || Object.values(t)[0] || "" : "");
@@ -337,6 +338,8 @@
       add({ fn: "GetGlobalValue", param: { gate: true }, label: "the flags pass: " + Object.entries(w.flags).map(([k, v]) => `${k} ${String(v).match(/^[<>=!]/) ? v : "== " + v}`).join(", ") });
     affectionConditions(m, st, add);
     cooldownConditions(st, add);
+    for (const [key, op, label] of meetingBounds(st))
+      add({ fn: "GetGlobalValue", param: { meeting: key }, op, value: 0, valueGlobal: GAME_DAYS, label });
     return out;
   }
   /** when.affection: GetFactionRank on the actor's affection faction. The game reads -1 for an actor not in it yet
@@ -353,6 +356,15 @@
     }
   }
   const affectionWords = (c) => { const { op, value } = parseCmp(c); return ({ ">=": "at least ", "<=": "at most ", "!=": "not ", ">": "above ", "<": "below " }[op] || "") + value; };
+  // The meeting dialogue compares persistent globals written by the planning conversation.
+  function meetingBounds(st) {
+    if (!isObj(st.meeting) || typeof st.meeting.after !== "string") return [];
+    return [
+      ["meetingFrom", "<=", "at least 24 game hours have passed since making plans"],
+      ...(st.meeting.only ? [["meetingUntil", ">", "fewer than 48 game hours have passed since making plans"]] : []),
+    ];
+  }
+
   /** cooldown: the start's "ready at" global (game days) is at most GameDaysPassed (the comparison value is a global) */
   function cooldownConditions(st, add) {
     const c = cooldownOf(st);
@@ -592,6 +604,10 @@
       for (const [i, st] of q.starts.entries()) {
         const wst = `${wq} start '${isObj(st) && st.id ? st.id : "#" + i}'`;
         if (!isObj(st)) { add("error", wst, "is not an object", qk); continue; }
+        formCount += meetingBounds(st).length;
+        if (st.meeting != null && (!meetingBounds(st).length || typeof st.meeting.only !== "boolean" ||
+            !q.starts.some((plan) => plan !== st && plan?.id === st.meeting.after)))
+          add("error", wst, "The meeting day needs a planning start in this quest.", qk, st.id);
         formCount += (isEvent(st) ? 1 : isPrompt(st) ? 2 : 3) + (isObj(st.when) && isObj(st.when.flags) && Object.keys(st.when.flags).length ? 1 : 0) + (cooldownOf(st) ? 1 : 0);
         if (typeof st.id !== "string" || !KEY.test(st.id)) add("error", wst, "has no id (a short key: lower-case letters, digits, - and _)", qk, st.id);
         else if (sids.has(st.id)) add("error", wst, "the id is used twice in this quest", qk, st.id);
@@ -764,7 +780,7 @@
         if (st.parallelStages != null && (typeof st.parallelStages !== "boolean" || (st.parallelStages && !isStageOnlyEvent(st))))
           add("error", wst, "parallelStages needs an event with no story and only stage or quests end effects", qk, st.id);
         if (Object.hasOwn(st, "holdCast") && typeof st.holdCast !== "boolean") add("error", wst, "holdCast must be true or false", qk, st.id);
-        for (const k of Object.keys(st)) if (!["id", "npc", "say", "reply", "topicPriority", "interact", "spell", "on", "at", "event", "parallelStages", "story", "stories", "pick", "refuse", "follow", "holdCast", "when", "onEnd", "endings", "fids", "cooldown"].includes(k)) add("warn", wst, `unknown field '${k}'`, qk, st.id);
+        for (const k of Object.keys(st)) if (!["id", "npc", "say", "reply", "topicPriority", "interact", "spell", "on", "at", "event", "parallelStages", "story", "stories", "pick", "refuse", "follow", "holdCast", "when", "onEnd", "endings", "fids", "cooldown", "meeting"].includes(k)) add("warn", wst, `unknown field '${k}'`, qk, st.id);
       }
       // other quests' starts may move this one on too
       for (const q2 of Object.values(m.quests)) for (const st of (isObj(q2) && q2.starts) || []) if (isObj(st)) for (const en of [st.onEnd].concat(isObj(st.endings) ? Object.values(st.endings) : [])) if (isObj(en) && isObj(en.quests) && en.quests[qk] != null) setBy.add(en.quests[qk]);
@@ -1031,6 +1047,19 @@
         const gated = isObj(st.when.flags) && Object.keys(st.when.flags).length;
         if (gated && !(typeof st.fids.gate === "string" && FID.test(st.fids.gate))) st.fids.gate = alloc();
         if (cooldownOf(st) && !(typeof st.fids.cooldown === "string" && FID.test(st.fids.cooldown))) st.fids.cooldown = alloc();
+        for (const [key] of meetingBounds(st)) if (!FID.test(st.fids[key] || "")) st.fids[key] = alloc();
+      }
+      for (const st of q.starts) {
+        const plan = q.starts.find((s) => s?.id === st?.meeting?.after && s !== st);
+        if (!plan) continue;
+        plan.onEnd.globals ||= {};
+        for (const [key] of meetingBounds(st)) {
+          const form = `${m.plugin}|${st.fids[key]}`;
+          if (plan.onEnd.globals[form] !== MEETING_GLOBALS[key]) {
+            plan.onEnd.globals[form] = MEETING_GLOBALS[key];
+            changed = true;
+          }
+        }
       }
       // objectives: the index is kept; a new one takes the first free number from its stage on
       const idx = new Set();
@@ -1065,7 +1094,7 @@
     const m = normalize(model);
     opts = opts || {};
     const state = { quests: {}, flags: clone(opts.flags || {}), hour: opts.hour == null ? 12 : opts.hour, playerSex: opts.playerSex || "M", followers: clone(opts.followers || {}),
-      external: clone(opts.external || {}), forms: {}, turnBack: {}, log: [], day: opts.day || 0, cooldowns: {}, affection: clone(opts.affection || {}) };
+      external: clone(opts.external || {}), forms: {}, turnBack: {}, log: [], day: opts.day || 0, cooldowns: {}, meetings: {}, affection: clone(opts.affection || {}) };
     for (const [k, n] of Object.entries(m.npcs)) state.forms[k] = actorType(n);
     for (const [qk, q] of Object.entries(m.quests)) {
       state.quests[qk] = { running: false, stage: 0, done: [], completed: false };
@@ -1155,6 +1184,7 @@
         if (String(c.param).toLowerCase() !== FOLLOWER_FACTION.toLowerCase()) return isObj(state.external) && state.external[c.param] != null ? +state.external[c.param] : -1;
         return state.followers && state.followers[st.npc] ? 0 : -1;
       case "GetGlobalValue":
+        if (isObj(c.param) && c.param.meeting) return state.meetings?.[qk]?.[st.id]?.[c.param.meeting] ?? (c.param.meeting === "meetingFrom" ? Infinity : 0);
         if (isObj(c.param) && c.param.cooldown) return (state.cooldowns && state.cooldowns[`${qk}|${st.id}`]) || 0;
         return isObj(c.param) && c.param.gate ? gateValue(st, state.flags) : isObj(state.external) && state.external[c.param] != null ? +state.external[c.param] : 0;
       default: return 0;
@@ -1239,7 +1269,7 @@
       ended first), "refused" (the story can't play: the actor says `refuse`). A start without a story applies its end
       at once.
       -> the new state (a copy); state.log gets what happened */
-  function talk(model, state0, qk, startId, result, story, endBeat) {
+  function talk(model, state0, qk, startId, result, story, endBeat, titleOfStory) {
     const m = normalize(model), state = clone(state0);
     delete state.resultFlags;
     if (!isObj(state.forms)) state.forms = {};
@@ -1254,7 +1284,8 @@
     if (isEvent(st) && result === "refused") { state.log.push("no story can play now: nothing happens (an event says nothing)"); return state; }
     const stories = storiesOf(st);
     if (stories.length) {
-      const sid = story && stories.includes(story) ? story : stories[0];
+      const id = story && stories.includes(story) ? story : stories[0];
+      const sid = titleOfStory?.(id) || id;
       if (result === "refused") { state.log.push(`${npcName(m, st.npc)}: "${st.refuse || "Not now."}" (no story can play now; nothing changes)`); return state; }
       if (pickOf(st) === "menu") state.log.push(`the player picks '${sid}' from the menu`);
       if (result === "stopped") { state.log.push(`the story '${sid}' stopped before its end: nothing changes, the ${isPrompt(st) ? (isSpell(st) ? "spell works" : "prompt shows") : "line shows"} again`); turnBackAfter(m, state, st.npc); return state; }
@@ -1307,6 +1338,11 @@
       if (!isObj(state.cooldowns)) state.cooldowns = {};
       state.cooldowns[`${qk}|${st.id}`] = cd.once ? NEVER : gameDays(state) + cd.hours / 24;
       state.log.push(cd.once ? `'${st.id}' won't show again (only once)` : `'${st.id}' rests: ${cooldownWords(st)}`);
+    }
+    for (const meet of m.quests[qk].starts) {
+      if (meet.meeting?.after !== st.id) continue;
+      const dates = ((state.meetings ||= {})[qk] ||= {});
+      dates[meet.id] = { meetingFrom: gameDays(state) + 1, meetingUntil: gameDays(state) + 2 };
     }
     if (isObj(e.globals)) {
       if (!isObj(state.external)) state.external = {};
@@ -1435,7 +1471,7 @@
   const camel = (k) => String(k).split(/[-_]+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join("");
 
   return { EVENTS, PLACES, WEATHERS, WHERE_KEYS, PLAYER_REF, isEvent, eventWords, placeWords, whereWords, whereFits, PAIRINGS, CREATURE_PAIRINGS, PAIRING_WORDS, TYPES, FORM_RACES, actorType, isCreature, isInteract, isSpell, isPrompt, kindOf, wordOf, storiesOf, pickOf, topicPriorityOf, isGroup,
-    formRace, formType, formWords, formOf, transformWords, cooldownOf, cooldownWords, affectionActors, rankFor, affectionNotice, gameDays, wait,
+    formRace, formType, formWords, formOf, transformWords, cooldownOf, cooldownWords, meetingBounds, affectionActors, rankFor, affectionNotice, gameDays, wait,
     GAME_DAYS, NEVER, AFFECTION_MAX, RELATIONSHIP_RANKS, RANK_WORDS, requiresFailed, propertyKey, storyFits, storiesNow, pairingsFor, actorLabel, guessType,
  KEY, CHAR, CMP, FID, PLUGIN, FOLLOWER_FACTION, FIRST_ID, LAST_ID,
     empty, normalize, stagesOf, firstStage, stageOf, parseCmp, compare, conditionsOf, evalConditions, gateValue, versionFor, pairSexes,

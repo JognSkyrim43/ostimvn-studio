@@ -175,13 +175,19 @@ fn quests_json() {
 #[test]
 fn export_mod_file_and_install() {
     let f = fixture();
+    let data = f.root.join("Game/Data");
+    write(&data.join("OStimVN/scene-assets.json"),
+        r#"{"scenes":{"ostimstandingmf":{"props":[{"plugin":"SceneProps.esp"}]}}}"#);
+    assert_eq!(call(&f.app, "POST", "/api/app/source", Some(json!({"kind": "data", "data": data}))).0, 200);
     let (s, v) = call(&f.app, "POST", "/api/studio/export", Some(json!({"dir": "examples/demo/OStimVN/scripts/demo", "name": "My Demo"})));
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["rel"], json!("Documents/OStim VN Studio/mods/My Demo"));
     assert_eq!(v["files"], json!(["OStimVN/scripts/demo/pack.json", "OStimVN/scripts/demo/scripts.json", "README.txt", "meta.ini"]));
     let mod_ = f.root.join("Documents/OStim VN Studio/mods/My Demo");
-    assert!(std::fs::read_to_string(mod_.join("README.txt")).unwrap().contains("  demo-1 - Hi\r\n"));
-    assert!(std::fs::read_to_string(mod_.join("README.txt")).unwrap().contains("It has no plugin"));
+    let readme = std::fs::read_to_string(mod_.join("README.txt")).unwrap();
+    assert!(readme.contains("  Hi\r\n") && !readme.contains("demo-1"));
+    assert!(readme.contains("  SceneProps.esp\r\n"));
+    assert!(readme.contains("It has no plugin"));
     assert!(std::fs::read_to_string(mod_.join("meta.ini")).unwrap().starts_with("[General]\r\ngameName=SkyrimSE\r\n"));
     assert_eq!(call(&f.app, "POST", "/api/studio/export", Some(json!({"dir": "examples/demo/OStimVN/scripts/demo", "name": "../x"}))).0, 400);
 
@@ -202,7 +208,11 @@ fn export_mod_file_and_install() {
     assert_eq!((s, v["error"].as_str()), (409, Some("no-mo2")));
     let mo2 = f.root.join("MO2");
     assert_eq!(call(&f.app, "POST", "/api/app/source", Some(json!({"kind": "mo2", "instance": mo2.to_string_lossy()}))).0, 200);
-    let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo"})));
+    let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo", "destination": mo2.join("mods")})));
+    assert_eq!((s, v["error"].as_str()), (409, Some("confirm-mo2")));
+    assert!(!mo2.join("mods/My Demo").exists());
+    let confirm = v["mods"].clone();
+    let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo", "confirmMods": confirm})));
     assert_eq!(s, 200, "{v}");
     assert!(mo2.join("mods/My Demo/OStimVN/scripts/demo/scripts.json").is_file());
     assert!(mo2.join("mods/My Demo/Scripts/Quest.pex").is_file());
@@ -210,7 +220,7 @@ fn export_mod_file_and_install() {
     let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo"})));
     assert_eq!((s, v["error"].as_str(), v["suggest"].as_str()), (409, Some("installed"), Some("My Demo (2)")));
     std::fs::write(mo2.join("mods/My Demo/extra-by-hand.txt"), "kept").unwrap();
-    let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo", "update": true})));
+    let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo", "update": true, "confirmMods": confirm})));
     assert_eq!((s, v["updated"].as_bool()), (200, Some(true)));
     assert!(mo2.join("mods/My Demo/extra-by-hand.txt").is_file());
     // another mod's folder is never touched, update or not
@@ -218,7 +228,7 @@ fn export_mod_file_and_install() {
     let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Someone Else", "update": true})));
     assert_eq!((s, v["error"].as_str()), (409, Some("exists")));
     assert_eq!(std::fs::read_dir(mo2.join("mods/Someone Else")).unwrap().count(), 1);
-    let (s, _) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Someone Else", "as": "Someone Else (2)"})));
+    let (s, _) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Someone Else", "as": "Someone Else (2)", "confirmMods": confirm})));
     assert_eq!(s, 200);
     let scratch = f.root.join("scratch mods");
     std::fs::create_dir(&scratch).unwrap();
@@ -265,7 +275,8 @@ fn reexport_and_update_replace_the_managed_manifest() {
     write(&output.join("Manual.esp"), "my plugin");
     let mo2 = f.root.join("MO2");
     assert_eq!(call(&f.app, "POST", "/api/app/source", Some(json!({"kind": "mo2", "instance": mo2}))).0, 200);
-    let install = |update| call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Demo", "update": update, "mods": mo2.join("mods")})));
+    let confirm = std::fs::canonicalize(mo2.join("mods")).unwrap();
+    let install = |update| call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Demo", "update": update, "mods": mo2.join("mods"), "confirmMods": confirm})));
     assert_eq!(install(false).0, 200);
     let installed = mo2.join("mods/Demo");
     assert!(installed.join("First.esp").exists());

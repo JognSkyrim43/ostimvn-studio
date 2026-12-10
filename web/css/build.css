@@ -173,7 +173,9 @@
 .doc .src { font: 13px/1.4 var(--serif); color: var(--dim); padding: 3px 9px 0; }
 .doc .tf.untr .t { border: 1px dashed color-mix(in srgb, var(--acc) 65%, transparent); }
 .doc .tf.untr .t::placeholder { color: color-mix(in srgb, var(--acc) 75%, var(--dim)); font-style: italic; }
-.doc .emo { width: 96px; font-size: 12px; background: transparent; border: 1px dashed var(--line); color: var(--dim); margin-top: 3px; }
+.doc .step-label { font-weight: 650; max-width: 24ch; overflow-wrap: anywhere; }
+.doc .clothes-title { margin: 0 0 4px; font-size: 13px; }
+.doc .emo { width: 124px; font-size: 12px; background: transparent; border: 1px dashed var(--line); color: var(--dim); margin-top: 3px; }
 .doc .emo::placeholder { color: var(--dim); }
 .doc .emo.set { color: var(--w3); border-style: solid; }
 .doc .emo:hover, .doc .emo:focus { border-color: var(--dim); }

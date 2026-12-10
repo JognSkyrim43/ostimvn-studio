@@ -101,7 +101,10 @@ Stage 20  ──>  Talk to Farkas at night                    ──>  story "So
   template makes a line to arrange the meeting, a journal entry and objective with a marker on the actor, and a
   second line that plays the story once. The second line requires the player to be at the location during those
   hours and the actor to be nearby. The actor keeps their usual schedule, so choose a place and time they already
-  visit. The same hours are available on later days until the story finishes.
+  visit. Choose **Outdoors** with the larger location when a place has no Location record of its own. For a
+  courtyard at the College, choose Winterhold College and Outdoors. **Not before tomorrow** opens the meeting
+  24 game hours after making plans. **Only that day** closes it another 24 hours later. The chosen hours
+  still apply within that window.
 
 - **Follow me.** To offer it in a new Talk to start, turn on **Offer Follow me before the story** under **More start options**.
   After the reply, pick **Here** to start now or **Follow me** to lead the

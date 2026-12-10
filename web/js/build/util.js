@@ -152,6 +152,16 @@
   };
   U.titleOf = (s, lang) => (s ? U.textIn(s.title, lang) || U.textIn(s.title, U.mainLang()) || U.textIn(s.title, "en") || (U.isObj(s.title) ? Object.values(s.title)[0] || "" : "") : "");
 
+  U.beatLabel = (s, id, order) => {
+    const b = s.beats?.[id];
+    const line = (Array.isArray(b?.say) ? b.say : []).map((l) => U.textIn(l?.text, Store.state.lang) || U.textIn(l?.text, U.mainLang()))
+      .find((t) => t.trim());
+    const label = line?.replace(/\s+/g, " ").trim() || (b?.scene && U.sceneName(b.scene));
+    if (label) return label.length > 54 ? label.slice(0, 53) + "…" : label;
+    const index = (order || U.storyOrder(s).order).indexOf(id);
+    return index < 0 ? id : "Scene step " + (index + 1);
+  };
+
   // Story order: the start beat, then depth first along next and the choices; beats not reached from the start last.
   // -> { order: [id], tree: [{ id, depth, via: "next"|"choice", choice: n, ref: bool }], lost: [id] }
   U.targets = (b) => { if (!b) return []; const o = CheckCore.nextTargets(b.next); (Array.isArray(b.choices) ? b.choices : []).forEach((c) => c && o.push(c.next)); return o; };

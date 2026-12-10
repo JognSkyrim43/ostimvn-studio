@@ -182,6 +182,12 @@
           globs.push(record("GLOB", mine(st.fids.cooldown), [sub("EDID", zstring(cdEd)), sub("FNAM", u8(0x66)), sub("FLTV", f32(0))]));
           note("GLOB", st.fids.cooldown, cdEd, `cooldown of start '${st.id}' (${QC.cooldownWords(st)}; OStimVN.dll sets it at the story's end)`);
         }
+        for (const [key] of QC.meetingBounds(st)) {
+          const ed = edid(base + QC.camel(key));
+          const id = st.fids[key];
+          globs.push(record("GLOB", mine(id), [sub("EDID", zstring(ed)), sub("FNAM", u8(0x66)), sub("FLTV", f32(key === "meetingFrom" ? 1e9 : 0))]));
+          note("GLOB", id, ed, `meeting window for '${st.id}'`);
+        }
         // the conditions of the reply (Talk to) or of the perk entry's actor tab (Interact)
         const ctda = QC.conditionsOf(m, qk, st).map((c) => {
           const [fn, ptype] = FN[c.fn];
@@ -190,6 +196,7 @@
           else if (ptype === "form") {
             if (isObj(c.param) && c.param.quest) p1 = mine(m.quests[c.param.quest].fids.quest);
             else if (isObj(c.param) && c.param.gate) p1 = mine(st.fids.gate);
+            else if (isObj(c.param) && c.param.meeting) p1 = mine(st.fids[c.param.meeting]);
             else if (isObj(c.param) && c.param.cooldown) p1 = mine(st.fids.cooldown);
             else if (isObj(c.param) && c.param.affection) p1 = mine(m.npcs[c.param.affection].fids.affection);
             else p1 = formOf(c.param);

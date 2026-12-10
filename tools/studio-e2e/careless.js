@@ -110,7 +110,7 @@ async function carelessPath(B, stamp) {
   await sane(B, "step 3: the ring is on the pairing under the title");
   const ringAt = await B.eval(`(() => { const s = document.querySelector(".tour-ring").style, r = { left: parseFloat(s.left), top: parseFloat(s.top) }, b = document.querySelector(".for-btn").getBoundingClientRect(); return [r.left + 6, r.top + 6, b.left, b.top]; })()`);
   ok(Math.abs(ringAt[0] - ringAt[2]) < 3 && Math.abs(ringAt[1] - ringAt[3]) < 3, "the ring is on the pairing button under the title", ringAt.concat(await B.eval("Store.state.mode")));
-  await B.mouse(".tour-foot .primary", "Keep Any pair");
+  await B.mouse(".tour-foot .primary", "Keep this cast");
   await atStep(B, "Pick the first scene");
   // a double click on Skip step skips one step, not two
   await B.cardReady();
@@ -140,6 +140,10 @@ async function carelessPath(B, stamp) {
   // The template already links the story to the quest. Show that completed step before moving on to Play.
   await atStep(B, "Back to Quests: play the story");
   ok(await B.eval("Tour.active().already"), "step 7 explains that the template already linked the story");
+  await sleep(1300);
+  ok((await B.step()).title === "Back to Quests: play the story" && !/Click Quests/.test(await text(B)),
+    "an already completed step stays put and omits the completed instruction");
+  await B.mouse('.tour-foot [data-tour="next"]');
   await atStep(B, "Play: try it as in game");
 
   // a reload (saved first), and Back out of the Studio and Forward again: the guide reopens its mod at the same step

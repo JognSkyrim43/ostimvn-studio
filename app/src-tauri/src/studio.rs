@@ -381,7 +381,7 @@ fn output_error(e: io::Error) -> Reply {
 }
 
 /// POST /api/studio/export { dir, name, questFiles? }: publish the saved pack and its built plugin together.
-pub fn export(l: &Layout, j: &Value) -> Reply {
+pub fn export(l: &Layout, j: &Value, scene_assets: Option<&Path>) -> Reply {
     let rel = j.get("dir").and_then(Value::as_str).unwrap_or("");
     let name = j.get("name").and_then(Value::as_str).unwrap_or("");
     let Some((d, _)) = studio_dir(l, rel).filter(|(d, _)| d.is_dir()) else { return err(404, "no such pack", None) };
@@ -463,6 +463,26 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
             return err(409, "quests changed", Some("The saved quests changed during export. Reload the mod and export again.".into()));
         }
     }
+    // The authoring model keeps the meeting editor settings. The game reads the generated
+    // onEnd.globals effects and the plugin conditions, so the published JSON follows core's schema.
+    let mut runtime_quests = Value::Object(quests.clone());
+    let mut has_meetings = false;
+    for quest in runtime_quests.get_mut("quests").and_then(Value::as_object_mut).into_iter().flat_map(|q| q.values_mut()) {
+        for start in quest.get_mut("starts").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(start) = start.as_object_mut() {
+                has_meetings |= start.remove("meeting").is_some();
+                if let Some(fids) = start.get_mut("fids").and_then(Value::as_object_mut) {
+                    has_meetings |= fids.remove("meetingFrom").is_some();
+                    has_meetings |= fids.remove("meetingUntil").is_some();
+                }
+            }
+        }
+    }
+    if has_meetings {
+        if let Err(e) = fs::write(dst.join("quests.json"), pretty(&runtime_quests)) {
+            return output_error(e);
+        }
+    }
     for (f, bytes) in quest_files {
         let to = stage.path().join(&f);
         if let Err(e) = fs::create_dir_all(to.parent().unwrap()).and_then(|_| fs::write(&to, bytes)) {
@@ -470,21 +490,21 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
         }
         written.push(f);
     }
+    let language = pack_language(&meta);
+    let titles: std::collections::BTreeMap<_, _> = files.iter().flat_map(|(_, data)| data.iter()).filter_map(|(id, sc)| {
+        let t = sc.get("title")?;
+        let title = t.as_str().or_else(|| t[language].as_str()).filter(|s| !s.trim().is_empty())
+            .or_else(|| t["en"].as_str().filter(|s| !s.trim().is_empty()))
+            .or_else(|| t.as_object()?.values().filter_map(Value::as_str).find(|s| !s.trim().is_empty()))?;
+        Some((id.as_str(), title))
+    }).collect();
     let mut scripts = Vec::new();
     for (_, data) in &files {
         for (sid, sc) in data {
-            let t = sc.get("title");
-            let t = match t {
-                Some(Value::Object(m)) => m.get("en").and_then(Value::as_str).filter(|s| !s.is_empty()).or_else(|| m.values().next().and_then(Value::as_str)).unwrap_or("").to_owned(),
-                Some(Value::String(s)) => s.clone(),
-                _ => String::new(),
-            };
             let ver = sc.get("versionOf").and_then(Value::as_str).filter(|s| !s.is_empty());
-            let mut line = format!("  {sid}");
-            if !t.is_empty() {
-                line += &format!(" - {t}");
-            }
-            if let Some(v) = ver {
+            let main = ver.map(|v| titles.get(v).copied().unwrap_or(v));
+            let mut line = format!("  {}", titles.get(sid.as_str()).copied().or(main).unwrap_or(sid));
+            if let Some(v) = main {
                 let pairing = sc.get("pairing").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("any");
                 line += &format!(" (version of {v}, {pairing})");
             }
@@ -506,6 +526,29 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
         lines.push(String::new());
         lines.push("Required plugins (masters of the quest plugin). Install and enable these before enabling this mod:".into());
         lines.extend(masters.iter().map(|name| format!("  {name}")));
+    }
+    if let Some(index) = scene_assets {
+        let index = Value::Object(read_json(index));
+        let mut plugins = std::collections::BTreeMap::new();
+        for beat in files.iter().flat_map(|(_, data)| data.values()).filter_map(|s| s["beats"].as_object()).flat_map(|b| b.values()) {
+            let mut scenes: Vec<_> = ["scene", "sceneMissing"].iter().filter_map(|k| beat[*k].as_str()).collect();
+            match &beat["fallback"] {
+                Value::Array(ids) => scenes.extend(ids.iter().filter_map(Value::as_str)),
+                Value::String(id) => scenes.push(id),
+                _ => {}
+            }
+            for id in scenes {
+                if let Some(props) = index["scenes"][id.to_lowercase()]["props"].as_array() {
+                    for plugin in props.iter().filter_map(|p| p["plugin"].as_str()) {
+                        plugins.entry(plugin.to_lowercase()).or_insert(plugin);
+                    }
+                }
+            }
+        }
+        if !plugins.is_empty() {
+            lines.extend([String::new(), "Plugins used by this mod's scenes. Enable the plugins for the scenes you use:".into()]);
+            lines.extend(plugins.values().map(|name| format!("  {name}")));
+        }
     }
     lines.extend([
         String::new(),
@@ -652,7 +695,7 @@ pub fn mod_file(l: &Layout, j: &Value) -> Reply {
     (200, json!({ "ok": true, "path": path.to_string_lossy(), "rel": format!("{}/{name}/{joined}", l.mods_label), "bytes": bytes.len() }))
 }
 
-/// POST /api/app/install-mod { name, as?, update?, mods?, destination? }: mirror the export manifest.
+/// POST /api/app/install-mod { name, as?, update?, mods?, destination?, confirmMods? }: mirror the export manifest.
 /// `mods` checks the configured default, while `destination` selects an existing folder for this copy.
 /// With `update: true` the existing Studio install's manifest authorizes replacement of its managed files.
 pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
@@ -703,6 +746,14 @@ pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
         }
         if !update {
             return (409, json!({ "error": "installed", "detail": format!("\"{target}\" was installed by the Studio before. Update it?"), "canUpdate": true, "suggest": suggest }));
+        }
+    }
+    // Check the resolved directory so an alternate spelling or a junction still asks for confirmation.
+    if let Some(live) = mo2_mods.and_then(|p| fs::canonicalize(p).ok()) {
+        if fs::canonicalize(mods).ok().as_ref() == Some(&live)
+            && j["confirmMods"].as_str().map(Path::new) != Some(live.as_path())
+        {
+            return (409, json!({ "error": "confirm-mo2", "mods": live }));
         }
     }
     let result = (|| {

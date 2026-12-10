@@ -835,6 +835,32 @@ console.log("example packs");
     "combat blocks the default winner and opted-in stage effects in both event and individual-start previews");
 }
 
+{
+  const m = {
+    plugin: "Meeting.esp",
+    npcs: { lydia: { id: "Skyrim.esm|0A2C8E" } },
+    quests: { visit: {
+      stages: [{ stage: 10 }, { stage: 20 }, { stage: 30, complete: true }],
+      starts: [
+        { id: "plan", npc: "lydia", say: "Can we meet?", reply: "Tomorrow.", when: { stage: 10 }, onEnd: { stage: 20 } },
+        { id: "meet", npc: "lydia", say: "Hello.", reply: "Welcome.", story: "noon", when: { stage: 20, hour: [12, 13], where: { indoors: false } },
+          meeting: { after: "plan", only: true }, onEnd: { stage: 30 } },
+      ],
+    } },
+  };
+  const built = Esp.build(m), [plan, meet] = built.model.quests.visit.starts;
+  ok(plan.onEnd.globals[`Meeting.esp|${meet.fids.meetingFrom}`] === "days+1" &&
+    plan.onEnd.globals[`Meeting.esp|${meet.fids.meetingUntil}`] === "days+2" &&
+    built.records.filter((r) => r.type === "GLOB").length === 2 &&
+    !built.masters.includes("Meeting.esp"), "meeting starts write two local day globals without creating a self master");
+  const planned = QC.talk(m, QC.initial(m, { hour: 12 }), "visit", "plan", "end");
+  const shown = (state) => QC.available(m, state).find((start) => start.start === "meet")?.shown;
+  const tomorrow = QC.wait(planned, 24);
+  const inside = { ...tomorrow, where: { indoors: true } };
+  ok(!shown(planned) && shown(tomorrow) && !shown(inside) && !shown(QC.wait(planned, 48)),
+    "an outdoor meeting opens after the delay and closes at the end of the meeting day");
+}
+
 extendTests().catch((e) => ok(false, "extending another mod: " + e.stack)).then(() => {
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

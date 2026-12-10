@@ -141,12 +141,13 @@
         const row = (t, lost) => {
           const b = s.beats[t.id];
           const lbl = t.via && t.via.choice != null ? BuildUtil.textIn(t.via.text, Store.state.lang) || BuildUtil.textIn(t.via.text, BuildUtil.mainLang()) : "";
-          if (t.ref) return h("button", { class: "ol ref", style: `--d:${t.depth}`, title: "Goes back to " + t.id, onclick: () => go(t.id) },
-            lbl ? h("span", { class: "via", text: lbl }) : null, h("span", { class: "nm", text: "back to " + t.id }));
+          const label = BuildUtil.beatLabel(s, t.id, so.order);
+          if (t.ref) return h("button", { class: "ol ref", style: `--d:${t.depth}`, title: "Goes to " + label, onclick: () => go(t.id) },
+            lbl ? h("span", { class: "via", text: lbl }) : null, h("span", { class: "nm", text: "goes to " + label }));
           return h("button", { class: "ol" + (t.id === Store.state.beatId ? " on" : "") + (lost ? " lost" : ""), style: `--d:${t.depth}`, "data-beat": t.id, onclick: () => go(t.id),
             title: b && b.scene ? BuildUtil.sceneName(b.scene) : "" },
             lbl ? h("span", { class: "via", text: lbl }) : null,
-            h("span", { class: "nm", text: t.id }), b && b.end ? h("span", { class: "endm", title: "The story ends after this scene step", text: "story ends" }) : null,
+            h("span", { class: "nm", text: label }), b && b.end ? h("span", { class: "endm", title: "The story ends after this scene step", text: "story ends" }) : null,
             countTag(probsOf((i) => i.scriptId === Store.state.scriptId && i.beatId === t.id)));
         };
         so.tree.forEach((t) => outEl.append(row(t)));
@@ -243,12 +244,13 @@
         if (c.versionOf != null) { Object.assign(c, CheckCore.effective(Store.scripts(), src)); delete c.versionOf; }   // a copy of a version is a story of its own
         putScript(freeId(Store.state.scriptId + "-copy"), c);
       }
-      async function delScript(anchor) {
+      async function delScript() {
         const id = Store.state.scriptId; if (!id) return;
         const isVersion = mainOf(id) !== id, vs = isVersion ? [] : members(id).slice(1);
         const what = isVersion ? `the ${BuildUtil.pairingName(CheckCore.effective(Store.scripts(), Store.script()).pairing)} version` : `the story '${BuildUtil.titleOf(Store.script(), Store.state.lang) || id}'`;
-        const ok = await BuildUtil.ask(anchor, { text: `Delete ${what}?`, danger: true, yes: "Delete", no: "Keep it",
-          detail: (vs.length ? `Its ${vs.length} other version${vs.length > 1 ? "s stay but lose" : " stays but loses"} the title, cast and settings they take from it. ` : "") + "It is gone from the file when you save; Undo brings it back." });
+        const ok = await BuildUtil.confirmBox(`Delete ${what}?`,
+          (vs.length ? `Its ${vs.length} other version${vs.length > 1 ? "s stay but lose" : " stays but loses"} the title, cast and settings they take from it. ` : "")
+            + "Undo brings it back.", isVersion ? "Delete version" : "Delete story", "Keep it");
         if (!ok) return;
         const back = isVersion ? mainOf(id) : "";
         Store.removeScript(id); if (back) Store.select(back); if (!Store.state.scriptId) Store.emit("script", ""); all();

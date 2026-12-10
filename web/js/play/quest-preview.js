@@ -13,6 +13,10 @@
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const h = (...a) => BuildUtil.h(...a);
   const model = () => Store.quests(false);
+  const titleOf = (id) => {
+    const scripts = Store.scripts(), story = scripts[id];
+    return (story && BuildUtil.titleOf(CheckCore.effective(scripts, story), Store.state.lang)) || id;
+  };
 
   function fresh() {
     const m = model();
@@ -74,7 +78,8 @@
     const m = model(), p = pending;
     pending = null;
     syncIn();
-    state = QC.talk(m, state, p.quest, p.start, completed ? "end" : "stopped", p.picked, beat);
+    state = QC.talk(m, state, p.quest, p.start, completed ? "end" : "stopped", p.picked, beat,
+      () => titleOf(p.story));
     syncOut();
     ui.log(`quest preview: '${p.start}' ${completed ? (beat ? `ended on '${beat}'` : "reached its end") : "stopped early"}`, "event");
     open();
@@ -116,7 +121,7 @@
     syncIn();
     if (pending) {
       // the story's end is seen from the page (its end event, or the scene ending first): nothing to report by hand
-      const s = Store.scripts()[pending.story], title = (s && s.title && (typeof s.title === "object" ? s.title.en || Object.values(s.title)[0] : s.title)) || pending.story;
+      const title = titleOf(pending.story);
       body.append(h("div", { class: "pl-qwait", role: "status" }, h("p", {}, h("b", { text: "Playing " }), h("span", { text: `"${title}"` })),
         h("p", { class: "dim", text: "When it ends, the quest moves on here. If the scene ends first, nothing changes." })));
     }
@@ -132,7 +137,7 @@
       const say = a.how === "event" ? `when ${a.say}` : a.how === "spell" ? `cast ${a.say || "…"} (a spell at ${a.npcName})` : a.how === "interact" ? `[${a.say || "…"}] (a prompt on ${a.npcName})` : `"${a.say || "…"}"`;
       const plays = !a.stories.length ? (prompt ? "no story: only the end applies" : "no story: the reply is all")
         : !a.choices.length ? `no story has a version for them now: ${prompt ? "a notice says no" : "they refuse"}`
-        : menu ? `a menu lists ${a.choices.map((c) => c.title || c.story).join(", ")}` : `plays ${a.choices[0].id}`;
+        : menu ? `a menu lists ${a.choices.map((c) => titleOf(c.id || c.story)).join(", ")}` : `plays ${titleOf(a.choices[0].id)}`;
       const box = h("div", { class: "pl-qline " + (a.shown ? "on" : "off") + (ui.focus && ui.focus.quest === a.quest && ui.focus.start === a.start ? " sel" : "") },
         h("div", {}, a.how === "event" && !a.npc ? null : h("b", { text: a.npcName + (a.how === "event" ? " near, " : ": ") }), h("span", { class: "say", text: say })),
         h("div", { class: "why", text: a.shown ? why || plays : "doesn't show: " + a.why.join("; ") }));
@@ -143,7 +148,7 @@
         if (menu && a.choices.length > 1) {
           // the overlay's menu: "Which story do you want to play?"
           const row = h("div", { class: "row pl-qmenu" }, h("span", { class: "dim", text: `${label}: which story do you want to play?` }));
-          for (const c of a.choices) row.append(h("button", { class: "primary", text: c.title || c.story, disabled: !!pending, title: `${tip}, then pick ${c.story}`, onclick: () => talk(a, c) }));
+          for (const c of a.choices) row.append(h("button", { class: "primary", text: titleOf(c.id || c.story), disabled: !!pending, title: `${tip}, then pick ${titleOf(c.id || c.story)}`, onclick: () => talk(a, c) }));
           box.append(row);
         } else box.append(h("button", { class: "primary", text: label, disabled: !!pending, title: tip, onclick: () => talk(a) }));
       }
