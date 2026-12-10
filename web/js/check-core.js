@@ -770,7 +770,7 @@
         const slots = domAt(sceneSlots(domFirst[1]));
         const required = domRoles.filter((r) => r === "player" || cast[r]?.optional !== true).length;
         if (slots.length < required || slots.length > domRoles.length)
-          warn(W + " Lead actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its dominant ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Lead selections or the opening scene.`);
+          warn(W + " Lead actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its Lead ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Lead selections or the opening scene.`);
       }
       function domDrift(B, sid, sl) {
         if (!domFirst) return;
@@ -780,9 +780,9 @@
         if (a.join() === b.join()) return;
         const subs = ["player"].concat(Object.keys(s.cast || {}).filter((r) => r !== "player" && !(s.cast[r] && s.cast[r].id === "player"))).filter((r) => !domRoles.includes(r));
         const gained = b.filter((i) => !a.includes(i)), lost = a.filter((i) => !b.includes(i));
-        const who = gained.length ? (subs.length === 1 && gained.length === 1 ? subs[0] : gained.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " becomes dominant here"
-          : (domRoles.length === 1 && lost.length === 1 ? domRoles[0] : lost.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " is not dominant here";
-        warn(B, `scene '${sid}''s dominant slot${b.length === 1 ? " is" : "s are"} ${slotList(b)}; the first scene's ${a.length === 1 ? "is" : "are"} ${slotList(a)}: ${who}`);
+        const who = gained.length ? (subs.length === 1 && gained.length === 1 ? subs[0] : gained.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " takes the Lead here"
+          : (domRoles.length === 1 && lost.length === 1 ? domRoles[0] : lost.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " leaves the Lead here";
+        warn(B, `scene '${sid}''s Lead slot${b.length === 1 ? " is" : "s are"} ${slotList(b)}; the first scene's ${a.length === 1 ? "is" : "are"} ${slotList(a)}: ${who}`);
       }
       // one story plays on one furniture (docs/reference.md section 10: unset is false, no furniture): a scene on
       // furniture needs setup.furniture of that type; standing scenes play on it too; another furniture is the next

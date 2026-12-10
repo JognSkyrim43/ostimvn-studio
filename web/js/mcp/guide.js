@@ -110,7 +110,7 @@ What you want -> the built-in for it
 - Each ending moves the quest to its own stage (with its own journal) -> add_start "endings" {"<end beat>":
   {"stage": 40}}. Not a flag named "mymod.stage", and not hidden clock starts.
 - Days pass between two meetings -> the "N days between two starts" recipe (guide {"topic": "quests"}).
-- She leads, and both actors are the same sex -> setup.dominant: ["<her role>"], so she gets the dominant slot.
+- She leads, and both actors are the same sex -> setup.dominant: ["<her role>"], so she gets the Lead slot.
 - Three actors, two of the player's sex -> setup.positions (the roles in slot order, "player" included), so the
   player gets the place the lines describe.
 - Remember a choice for a later story -> "sets" on the choice, requires.flags on the later story.

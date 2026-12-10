@@ -69,7 +69,7 @@ const beat = (scene, extra) => Object.assign({ scene, say: [{ who: "narrator", t
   eq("seating takes the player and named cast roles", seatingErrors({ positions: ["hero", "guide", "scout"], dominant: ["player"] }), []);
   const fitWarnings = (dominant) => check({ dominant }).filter((i) => i.level === "warn" && i.msg.includes("cannot match the opening scene"));
   eq("two distinct Lead actors cannot fill one dominant slot", fitWarnings(["guide", "scout"]).length, 1);
-  eq("two names for the player count as one Dom actor", fitWarnings(["hero", "player"]).length, 0);
+  eq("two names for the player count as one Lead actor", fitWarnings(["hero", "player"]).length, 0);
 }
 
 // ---------------------------------------------------------------- 1. FF with dom, the player as sub
@@ -235,7 +235,7 @@ const beat = (scene, extra) => Object.assign({ scene, say: [{ who: "narrator", t
   const msgs = CC.check(scripts, { scenes, isBase: () => true }).items.map((i) => i.msg);
   eq("check: scene id case", msgs.some((m) => /scene id case: use 'TestMF'/.test(m)), true);
   eq("check: whole-number beat id", msgs.some((m) => /beat id '2' is a whole number/.test(m)), true);
-  eq("check: dom drift", msgs.find((m) => /dominant slots are 1 and 2/.test(m)), "scene 'TestMFTwoDom''s dominant slots are 1 and 2; the first scene's is 1: lydia becomes dominant here");
+  eq("check: dom drift", msgs.find((m) => /Lead slots are 1 and 2/.test(m)), "scene 'TestMFTwoDom''s Lead slots are 1 and 2; the first scene's is 1: lydia takes the Lead here");
 }
 
 // ---------------------------------------------------------------- the dev test osvdev-dom (tests/packs/ostimvn-dev): no pairing, Lydia dom
