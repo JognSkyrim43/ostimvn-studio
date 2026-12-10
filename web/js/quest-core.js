@@ -747,7 +747,7 @@
           if (startFollower) followers.delete(actor.id.toLowerCase());
           for (const [, name] of followers) {
             const whose = versions.length > 1 ? `a version of ${storyName(sid)}` : storyName(sid);
-            add("warn", wst, `“Following you” in ${whose} requires ${name} to follow. ${cannotFollow} Change “Following you” in Story Settings or choose another character.`, qk, st.id);
+            add("warn", wst, `“Following you” in ${whose} requires ${name} to follow. ${cannotFollow} Clear the follower rule in Conditions or choose another actor.`, qk, st.id);
           }
           // the rest of the cast comes along when it is near the player (OStimVN.dll looks for it); without
           // requires.nearby the story can't say how near, and the player isn't told why it doesn't play

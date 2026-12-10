@@ -748,7 +748,19 @@
         if (target) target.classList.add(cls);
         const box = sec ? sec.querySelector(".bprobs") : el.querySelector(".sprobs");
         if (!box || (sec && it.msg === "no lines" && sec.querySelector(".empty-lines"))) continue;   // the empty beat says it already
-        box.append(h("div", { class: "prob " + cls, onclick: target ? () => { const f = target.querySelector("textarea, input"); if (f) BuildUtil.reveal(f); } : null },
+        const follower = !sec && /follows the player|requires .* to follow/i.test(it.msg);
+        const go = target ? () => BuildUtil.reveal(target.querySelector("textarea, input"))
+          : follower ? () => {
+            const linked = QuestMode.storyStarts(sid)[0];
+            const field = ".story-conditions .chks input:checked";
+            if (linked) QuestMode.openConditions(linked.quest, linked.start, sid, field);
+            else {
+              settingsOpen = true;
+              renderHead();
+              BuildUtil.reveal(el.querySelector(field));
+            }
+          } : null;
+        box.append(h(go ? "button" : "div", { class: "prob " + cls, onclick: go },
           h("span", { class: "lv", text: it.level === "error" ? "Error" : "Warning" }), h("span", { text: BuildUtil.readable((where ? where + (/^is /.test(it.msg) ? " " : ": ") : "") + it.msg, Store.script(), sid) })));
         (sec || el.querySelector("header.card")).classList.add(cls);
       }

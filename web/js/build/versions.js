@@ -82,12 +82,12 @@
       return true;
     }
     // before the main story's cast changes: its versions that inherit cast, setup or requires keep the old ones
-    function keepInherited(mainId, changing = []) {
+    function keepInherited(mainId, changing) {
       const main = all()[mainId];
       ctx.members(mainId).filter((v) => v !== mainId).forEach((v) => {
         const s = all()[v]; let ch = false;
-        for (const k of ["cast", "setup", "requires"]) {
-          if (s[k] === undefined && (main[k] !== undefined || changing.includes(k))) {
+        for (const k of changing || ["cast", "setup", "requires"]) {
+          if (s[k] === undefined && (main[k] !== undefined || changing)) {
             s[k] = clone(main[k] ?? {}); ch = true;
           }
         }

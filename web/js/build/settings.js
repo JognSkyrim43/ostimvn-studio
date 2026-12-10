@@ -92,6 +92,8 @@
     if (s.public === true || hasAudience(s)) out.push(["Audience", "Public"]);
     const roles = Object.keys(s.cast || {});
     if (roles.length) out.push(["Cast", roles.map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ")]);
+    const gates = BuildUtil.requirementWords(s, Store.state.scriptId);
+    if (gates.length) out.push(["Conditions", gates.join(", ")]);
     if (s.priority != null) out.push(["Priority", String(s.priority)]);
     return out;
   }

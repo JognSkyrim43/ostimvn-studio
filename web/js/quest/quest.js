@@ -81,14 +81,14 @@
       }
     }
   }
-  function openConditions(quest, start, story) {
+  function openConditions(quest, start, story, field) {
     Store.setMode("quest"); sel = { quest, start }; render();
     const card = document.getElementById("qm-start-" + start);
     if (!card) return;
     const group = story ? [...card.querySelectorAll("[data-story-conditions]")].find((e) => e.dataset.storyConditions === story) : null;
-    U().reveal(group?.querySelector("summary") || card.querySelector(".qm-conditions > summary"));
-    if (group) group.open = true;
     card.querySelector(".qm-conditions").open = true;
+    if (group) group.open = true;
+    U().reveal((field && group?.querySelector(field)) || group?.querySelector("summary") || card.querySelector(".qm-conditions > summary"));
   }
   function useFromQuest(id) {
     const s = scripts()[id];

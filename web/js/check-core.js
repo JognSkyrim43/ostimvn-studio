@@ -703,7 +703,7 @@
       onClimax(W + " onClimax", s0.onClimax);
       if (!s.title) warn(W, "no title"); else if (!isVersion || s0.title != null) checkText(W + " title", s.title, false);
       for (const [, name] of unrecruitableFollowers(s, opts.npcOf)) {
-        warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Change “Following you” in Story Settings or choose another character.`);
+        warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Clear the follower rule in Conditions or choose another actor.`);
       }
       if (!beats[s.start]) { err(W, `start beat '${s.start}' does not exist`); continue; }
       const sc = beats[s.start].scene;
