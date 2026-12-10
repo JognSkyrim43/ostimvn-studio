@@ -96,7 +96,7 @@
     const mains = Object.keys(all).filter((id) => mainOf(id) === id);
     const html = mains.map((id) => {
       const ps = versionsOf(id).map(pairingOf).filter((p) => p != null).map(pairName);
-      return `<option value="${esc(id)}" title="Story id: ${esc(id)}">${all[id] && all[id].title ? esc(text(all[id].title)) : esc(id)}${ps.length ? " (" + esc(ps.join(", ")) + ")" : ""}</option>`;
+      return `<option value="${esc(id)}" >${all[id] && all[id].title ? esc(text(all[id].title)) : "Untitled story"}${ps.length ? " (" + esc(ps.join(", ")) + ")" : ""}</option>`;
     }).join("") || `<option value="">(no stories yet)</option>`;
     if ($.script.innerHTML !== html) $.script.innerHTML = html;
     $.script.value = all[cur] ? cur : mains[0] || "";
@@ -131,7 +131,7 @@
     const id = $.script.value, s = Store.scripts()[id];
     if (!s) { $.pairing.innerHTML = ""; H.sexes = null; pairOpts = []; return; }
     pairOpts = pairingOptions(id);
-    const html = `<option value="">As the scene's slots say</option>` + pairOpts.map((o) => `<option value="${esc(o.key)}" title="${esc(o.title)}">${esc(o.label)}</option>`).join("");
+    const html = `<option value="">As cast</option>` + pairOpts.map((o) => `<option value="${esc(o.key)}" title="${esc(o.title)}">${esc(o.label)}</option>`).join("");
     if ($.pairing.innerHTML !== html) $.pairing.innerHTML = html;
     defaultPairing(id);
     const cur = H.toSlots(H.sexes), key = cur ? CheckCore.pairingKey(cur) : "";
@@ -173,11 +173,12 @@
     const beats = (s && s.beats) || {};
     const fur = s && window.CheckCore ? ((CheckCore.effective(Store.scripts(), s) || s).setup || {}).furniture : undefined;
     $.place.textContent = s && window.BuildUtil ? "Place: " + BuildUtil.placeName(fur) : "";
-    const html = `<option value="">The start (${esc((s && s.start) || "-")})</option>` +
-      Object.keys(beats).map((b) => `<option value="${esc(b)}" title="${esc(beats[b].scene || "")}">${esc(b)}</option>`).join("");
+    const html = `<option value="">${s?.start ? esc(BuildUtil.beatLabel(s, s.start)) + " (start)" : "The start"}</option>` +
+      BuildUtil.storyOrder(s).order.filter((b) => b !== s?.start)
+        .map((b) => `<option value="${esc(b)}">${esc(BuildUtil.beatLabel(s, b))}</option>`).join("");
     if ($.beat.innerHTML !== html) $.beat.innerHTML = html;
     const picked = blockedStart?.beatId ?? (playing === H.scriptId ? H.startBeat : "");
-    $.beat.value = beats[picked] ? picked : "";
+    $.beat.value = picked !== s?.start && beats[picked] ? picked : "";
   }
   // the cast fields: one per actor of the story (H.order), filled with the names typed so far
   /** the script whose actors the pairing switch stands for: of the story's versions, the first with as many actors as
@@ -363,6 +364,10 @@
     if (!keys.length) { const p = document.createElement("p"); p.className = "dim"; p.textContent = "No flags yet. Choices, scene steps and story ends with \"sets\" write them; they stay for the next play until Reset."; box.prepend(p); }
     return box;
   }
+  function lastStep() {
+    const story = Store.scripts()[H.scriptId];
+    return story ? BuildUtil.beatLabel(story, lastBeat) : "Last step";
+  }
   function renderStatus() {
     const st = H.st;
     if (!st) { $.status.textContent = ""; return; }
@@ -371,7 +376,7 @@
     parts.push((st.name || st.sceneId) + (st.transition ? " (transition)" : "") + (st.preview ? "" : " · no preview"));
     if (st.maxSpeed > 0) parts.push(`speed ${(st.speed | 0) + 1}/${st.maxSpeed + 1}`);
     if (st.auto) parts.push("OStim auto");
-    if (lastBeat) parts.push("beat " + lastBeat);
+    if (lastBeat) parts.push(lastStep());
     if (!st.active) parts.push("ended");
     if (H.version && H.version.id && H.version.id !== mainOf(H.version.id)) parts.push("version " + versionWords(H.version.id));
     if (editedHint) parts.push("edited: Restart to play the changes");
@@ -635,7 +640,7 @@
       hideNote();
       if (window.PlayQuest) PlayQuest.onEnded();
       $.ended.hidden = false;
-      $.endedText.textContent = lastBeat ? `The scene ended (last scene step: ${lastBeat}).` : "The scene ended.";
+      $.endedText.textContent = lastBeat ? `The scene ended at ${lastStep()}.` : "The scene ended.";
       if (frame) frame.hidden = true;   // in game the view hides when the thread ends
       renderStatus();
     },

@@ -445,3 +445,14 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .beat-routes { margin: 0; padding-inline-start: 1.5rem; min-width: 0; }
 .beat-routes li + li { margin-top: .35rem; }
 .beat-routes .dim { margin-inline-start: .5rem; }
+
+.sp > details, .sp > input, .sp > .sp-quick { flex-shrink: 0; }
+.sp-list { flex: 1 0 120px; }
+.clothes-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.line-details { margin-top: 4px; font-size: 12px; color: var(--dim); }
+.cast-nearby { flex-basis: 100%; }
+.vp-assignment select { min-width: 0; max-width: 100%; }
+.vp-position-actions details { display: inline-block; }
+.bmenu[open] { margin-bottom: 8px; }
+.bmenu[open] .menu { position: static; }
+.set-sec > summary, .sp-more > summary { margin-bottom: 4px; }

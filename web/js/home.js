@@ -221,13 +221,31 @@
   }
   function openGuide() {
     const saved = window.Tour && Tour.saved(), act = window.Tour && Tour.active();
+    const ref = () => {
+      d.close();
+      const m = Store.quests(false), { quest, start } = QuestMode.selected();
+      const q = m?.quests[quest];
+      const st = q?.starts.find((s) => s.id === start) || q?.starts[0];
+      const items = st ? QuestCore.check(m, { scripts: Store.scripts(), npcOf: Store.npc }).items
+        .filter((item) => item.quest === quest && (!item.start || item.start === st.id)) : [];
+      const help = U().dialog("Why doesn’t my line show?", h("div", { class: "md-col" },
+        h("p", { text: "Check the quest stage, actor, location, time and follower requirements in Conditions. The story’s conditions also have to pass before it can play." }),
+        h("p", { text: "In Play, change the hour, wait or toggle Following and read the reason on the start. Checks can tell you when a requirement can’t be met in this load order." }),
+        st ? h("div", { class: "md-row" },
+          h("button", { text: "Show Conditions and Checks", onclick: () => { help.close(); QuestMode.openConditions(quest, st.id); } }),
+          h("button", { text: "Try this start in Play", onclick: () => { help.close(); Store.setMode("play"); PlayQuest.open(quest, st.id); } })) : null,
+        items.length ? h("ul", {}, items.map((item) => h("li", { text: U().readable(item.msg) }))) : null),
+        [h("button", { text: "Back to Guide", onclick: () => { help.close(); openGuide(); } }),
+          h("button", { text: "Close", onclick: () => help.close() })]);
+    };
     const d = U().dialog("Guide", h("div", { class: "md-col" },
       saved || act ? h("button", { class: "primary", "data-tour": "continue", text: continueText(saved, act), onclick: () => { d.close(); Tour.resume(); } }) : null,
-      h("nav", { class: "md-row", "aria-label": "Reference" },
+      h("nav", { class: "md-row", "aria-label": "Further reading" },
         ...[["Quests", "quests.md"], ["Writing stories", "writing-stories.md"], ["Story format", "reference.md"], ["Using an AI assistant", "mcp.md"]]
           .map(([label, file]) => h("a", { text: label, href: "https://github.com/JognSkyrim43/ostimvn-studio/blob/main/docs/" + file, target: "_blank", rel: "noopener" }))),
       h("section", { class: "md-col" },
         h("h3", { text: "Studio reference" }),
+        h("button", { text: "Why doesn’t my line show?", onclick: ref }),
         h("p", { text: "Quests sets up who starts a story, how it starts, and what changes in the journal." }),
         h("p", { text: "Stories edits scene steps, cast, lines and choices. In dialogue, a tag such as {lydia} shows the name of the actor filling that cast role." }),
         h("p", { text: "Play rehearses a story or a quest start. Mod → Export as mod makes the folder and any quest plugin you can share." })),

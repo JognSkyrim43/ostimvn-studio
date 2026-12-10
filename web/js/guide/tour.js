@@ -269,6 +269,8 @@
     if (!t) { ring.hidden = true; cur.ringEl = null; return; }
     if (t !== cur.shown) {
       cur.shown = t;
+      const folded = t.closest("details:not([open])");
+      if (folded && !folded.querySelector("summary")?.contains(t)) U().reveal(t);
       scrollPanel(t, document.getElementById("top").offsetHeight);
       guardPage();
     }

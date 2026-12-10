@@ -93,7 +93,7 @@ Save `out/studio/my-first-pack/walk.json`:
 What each part does:
 
 - `"my-first-walk"` is the script id. Write ids in lower case with `-`. Start them with your mod's name.
-- `"scene"` is an OStim scene id. `OStim2PStandingApartMF` is a base OStim scene: two people, man and woman,
+- `"scene"` is an OStim scene id. `OStim2PStandingApartMF` is a base OStim scene: two actors, man and woman,
   standing apart. Take scene ids from `ostimvn-core/docs/resources.md` or the Studio's scene picker. Never guess one.
 - `"say"` is the list of lines. `who` is the speaker: `player`, `partner` (the other actor), or `narrator`.
 - `{partner}` and `{player}` become the actors' names.
@@ -319,7 +319,7 @@ How the cast and pairing work in game:
    story doesn't play (reason `cast`).
 2. The pairing `"MF"` is **seated** in the slot order of the story's first scene. `OStim2PStandingApartMF` has a
    male slot 1 and a female slot 2, so the man sits in slot 1.
-3. Every later scene must have the same people in the same slots. All scenes here are MF scenes, so they fit.
+3. Every later scene must have the same actors in the same slots. All scenes here are MF scenes, so they fit.
 4. `dominant: ["player"]` puts the player in the first scene's dominant slot (slot 1 when the scene file tags none).
    In the Studio this is the **Dom / Sub / Any** switch per actor in the "Who" panel.
 5. With a male player and Lydia this plays. With a female player it doesn't (reason `sexes`) until step 6.
@@ -524,7 +524,7 @@ OK (0 warning(s))
 
 ## Step 8. A scene from an animation pack, with a fallback
 
-Scenes from animation packs work in any beat. Give the beat a **fallback** with the same people so it can still
+Scenes from animation packs work in any beat. Give the beat a **fallback** with the same actors so it can still
 change scenes without the pack. The overlay names the unavailable source and says when stand-ins play.
 
 Change the `walk` beat of the main script to use Open Animations RE's hand-holding scene:
@@ -673,7 +673,7 @@ assistant without MCP support runs the same tools as commands: `node tools/osv-s
 The workflow is the same as the steps above:
 
 1. **Read the guide:** call `guide` once.
-2. **Find scenes:** call `find_scenes` with the people (for example a man and a woman, no furniture), or
+2. **Find scenes:** call `find_scenes` with the actors (for example a man and a woman, no furniture), or
    `next_scenes` from a scene you have. `scene_info` tells you more about one. Use only ids these tools return.
 3. **Find characters:** call `list_characters` for cast ids (and `list_actor_types` for creature pairings). For a
    named character, check the lore first: `find_dialogue` shows what they already say, `find_quests` the quests they
@@ -691,7 +691,7 @@ The workflow is the same as the steps above:
 
 Give the assistant `docs/rules.md` and this file. The tools' arguments are in `docs/mcp.md`.
 
-## Watch stories (a scene between other people)
+## Watch stories (a scene between other actors)
 
 Add `"watch": true`, give the cast two or more NPCs, count only them in `pairing`, and write the player as the watcher: their
 lines are thoughts and their choices are stay, leave, knock or step in. End beats: plain `end` (caught: the scene stops), `end` with

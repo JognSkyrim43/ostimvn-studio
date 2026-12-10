@@ -237,3 +237,11 @@ details.qm-fopenrow[open] > .qm-fopen { margin-top: 4px; }
 .qm-chips:empty { display: none; }
 .qm-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12.5px; }
 .qm-chip .x { padding: 0 5px; min-height: 0; line-height: 1.2; }
+
+.qm-conditions { margin: 10px 0; overflow-wrap: anywhere; }
+.qm-conditions > summary { white-space: normal; }
+.qm-show-conditions { padding-block: 8px; }
+.qm-start > .qm-col { gap: 5px; }
+
+.qm-row[hidden] { display: none; }
+.qm-show-conditions { max-width: 760px; }

@@ -82,6 +82,10 @@ lists the packs from `vendor/ostimvn-core/tests/packs/`.
 
 ## UI iteration
 
+- Use “actor” and “actors” for cast members in UI text, checks, tutorials, MCP descriptions and linked help.
+  An actor can be a human or a creature. Keep existing saved keys and API values.
+
+
 - Work on the overlay page without the game: `vendor/ostimvn-core/overlay-dev/harness.html` (core's) (interactive; serve it with `tools\ui-serve.ps1` and
   open http://127.0.0.1:8777/dev/harness.html) and `tools\ui-shot.ps1` (a PNG per scenario in `out\shots`; run with
   `powershell -ExecutionPolicy Bypass -File`). Look at the shots after every UI change, at 2560×1440 and 1920×1080,

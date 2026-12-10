@@ -57,7 +57,7 @@ async function actorsRow(B) {
   await B.eval(`(() => { [...${sec}.querySelectorAll(".pp-row button.x")].forEach((x) => x.click()); return true; })()`);
   await B.eval(`(() => { [...${sec}.querySelectorAll(".pp-row button.x")].forEach((x) => x.click()); return true; })()`);
   ok(await B.eval(`(() => { const b = Store.script().beats[Store.script().start]; return b.excitement === undefined && b.onClimax === undefined; })()`), "× removes them again");
-  ok(await B.eval(`!!document.querySelector('section.beat input[aria-label="OStim expression of line 1"]')`), "each line has a Face field");
+  ok(await B.eval(`!!document.querySelector('section.beat .line-details input[aria-label="OStim expression of line 1"]')`), "in-game expression is available in Line details");
   const options = `document.querySelector("section.beat .bopts:last-child")`;
   await B.eval(`(() => { const d = ${options}; d.open = true; d.querySelector('input[type="checkbox"]').click(); return true; })()`);
   ok(await B.eval(`Store.script().beats[Store.script().start].noBack === true && /Back stops here/.test(${options}.querySelector("summary").textContent)`), "Back stops here sets noBack and appears in the scene step summary");
@@ -302,7 +302,7 @@ async function extendPath(B) {
   ok(true, "the plugin list has the enabled mods' plugins (Mock Romance.esp)");
   await B.click(".md .qm-pick", "Mock Romance.esp");
   await waitFor(() => B.eval(`!!document.querySelector(".qm-extrow")`), 5000, "the plugin to read");
-  ok(await B.eval(`Store.quests(false).extends.plugin === "Mock Romance.esp" && /1 quests, 1 people, 1 globals, 2 factions, 1 dialogue topics/.test(document.querySelector(".qm-extbody").textContent)`), "the mod's plugin reads: its quest, person, global, factions and topic");
+  ok(await B.eval(`Store.quests(false).extends.plugin === "Mock Romance.esp" && /1 quests, 1 actors, 1 globals, 2 factions, 1 dialogue topics/.test(document.querySelector(".qm-extbody").textContent)`), "the mod's plugin reads: its quest, person, global, factions and topic");
   ok(await B.eval(`/Mira and I are lovers now\\./.test(document.querySelector(".qm-extlist").textContent)`), "its quest's stages show their journal text");
   log("  shot " + path.relative(ROOT, await B.shot("05b-extend-browse")));
   const stage50 = `[...document.querySelectorAll(".qm-extstage")].find((r) => /stage 50/.test(r.textContent))`;

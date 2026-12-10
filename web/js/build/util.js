@@ -38,13 +38,15 @@
   };
 
   U.npcDetails = (npc) => {
-    const [plugin, form] = String(npc.id || "").split("|");
+    const [plugin] = String(npc.id || "").split("|");
     const official = /^(Skyrim|Update|Dawnguard|HearthFires|Dragonborn)\.esm$/i.test(plugin);
+    return [official ? "Base game" : plugin && "From " + plugin, npc.follower ? "Potential follower" : "",
+      typeof npc.location === "string" ? npc.location : ""].filter(Boolean).join(" · ");
+  };
+  U.npcTechnicalDetails = (npc) => {
+    const [plugin] = String(npc.id || "").split("|");
     const overrides = npc.overrides || (npc.by && npc.by.toLowerCase() !== plugin.toLowerCase() ? [npc.by] : []);
-    const source = official || !plugin ? plugin : "New NPC from " + plugin;
-    return [source + (overrides.length ? ", changed by " + overrides.slice().reverse().join(", ") : ""),
-      official ? "Original game NPC" : "",
-      npc.follower ? "Potential follower" : "", typeof npc.location === "string" ? npc.location : "", form].filter(Boolean).join(" · ");
+    return [npc.id, overrides.length ? "Changed by " + overrides.slice().reverse().join(", ") : ""].filter(Boolean).join(" · ");
   };
   U.characterType = (npc) => npc?.type?.toLowerCase() || QuestCore.guessType(npc?.raceEditorId || npc?.race, Store.state.actorTypes) || "npc";
   // A single named quest speaker is the preview partner even for older stories with no explicit cast.
@@ -64,20 +66,19 @@
     if (!story || !/^partner[2-9]?$/.test(role)) return null;
     const order = U.positionRoles(story, true);
     const slots = CheckCore.sceneSlots(CheckCore.firstScene(story, Store.state.scenes)?.[1]);
-    if (order.length !== slots.length || !order.length) return null;
-    const seating = U.castSeating(story, order, slots);
-    const others = seating.order?.map((i) => order[i]).filter((r) => r !== "player" && story.cast?.[r]?.id !== "player");
-    return others?.[(Number(role.slice(7)) || 1) - 1] || null;
+    const seat = order.length === slots.length && order.length ? U.castSeating(story, order, slots).order : null;
+    const others = (seat ? seat.map((i) => order[i]) : order).filter((r) => r !== "player" && story.cast?.[r]?.id !== "player");
+    return others[(Number(role.slice(7)) || 1) - 1] || null;
   };
   U.roleName = (story, role, sid) => {
     const c = story?.cast?.[role];
     if (role === "player" || c?.id === "player") return "Player";
     const npc = Store.npc(c?.id);
-    if (c) return (c.name && U.textIn(c.name, Store.state.lang || U.mainLang())) || npc?.name || (c.id || (/^actor\d+$/.test(role) ? "Actor " + role.slice(5) : role));
+    if (c) return (c.name && U.textIn(c.name, Store.state.lang || U.mainLang())) || npc?.name || (/^actor\d+$/.test(role) ? "Actor " + role.slice(5) : roleLabels[role] || role);
     if (role === "partner" && !CheckCore.castRoles(story).length) return U.questSpeaker(story, sid)?.name || "Partner";
     const bound = U.partnerRole(story, role);
     if (story?.cast?.[bound]?.id) return U.roleName(story, bound, sid);
-    return roleLabels[role] || role;
+    return roleLabels[role] || (/^actor\d+$/.test(role) ? "Actor " + role.slice(5) : role);
   };
   U.characterSlot = (npc) => npc ? {
     type: U.characterType(npc),
@@ -202,13 +203,14 @@
   U.titleOf = (s, lang) => (s ? U.textIn(s.title, lang) || U.textIn(s.title, U.mainLang()) || U.textIn(s.title, "en") || (U.isObj(s.title) ? Object.values(s.title)[0] || "" : "") : "");
 
   U.beatLabel = (s, id, order) => {
-    const b = s.beats?.[id];
+    const b = s?.beats?.[id];
     const line = (Array.isArray(b?.say) ? b.say : []).map((l) => U.textIn(l?.text, Store.state.lang) || U.textIn(l?.text, U.mainLang()))
       .find((t) => t.trim());
-    const label = line?.replace(/\s+/g, " ").trim() || (b?.scene && U.sceneName(b.scene));
-    if (label) return label.length > 54 ? label.slice(0, 53) + "…" : label;
+    const label = (line?.replace(/\s+/g, " ").trim() || (b?.scene && U.sceneName(b.scene)))?.replace(
+      /\{([a-z][\w-]*)\}/gi, (_, role) => U.roleName(CheckCore.effective(Store.scripts(), s), role));
     const index = (order || U.storyOrder(s).order).indexOf(id);
-    return index < 0 ? id : "Scene step " + (index + 1);
+    return index < 0 ? "Missing step" : "Step " + (index + 1) +
+      (label ? " · " + (label.length > 54 ? label.slice(0, 53) + "…" : label) : "");
   };
 
   // Story order: the start beat, then depth first along next and the choices; beats not reached from the start last.
@@ -301,7 +303,7 @@
     if (p != null) {
       const f = CheckCore.firstScene(CheckCore.effective(Store.scripts(), s), Store.state.scenes, beatId);
       const seat = f && CheckCore.seatSlots(p, CheckCore.sceneSlots(f[1]), CheckCore.beatSlots(CheckCore.effective(Store.scripts(), s), Store.state.scenes, beatId));
-      return seat ? CheckCore.fitsSlots(seat, sl) : CheckCore.fitsAnyOrder(p, sl);
+      return seat?.length === CheckCore.pairingSlots(p)?.length ? CheckCore.fitsSlots(seat, sl) : CheckCore.fitsAnyOrder(p, sl);
     }
     const st = s ? CheckCore.startScene(s, Store.state.scenes) : "", n = st ? U.slots(st).length : 0;
     return n ? n === sl.length : null;
@@ -362,6 +364,50 @@
     .replace(/Declare ([^.]+?) in pack\.json requires/g, "List $1 as a mod requirement")
     .replace("give the beat a fallback without it", "pick a stand-in without it")
     .replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
+  U.reveal = (target, focus = true) => {
+    if (!target) return;
+    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+    }
+    target.scrollIntoView({ block: "nearest" });
+    if (focus) target.focus({ preventScroll: true });
+  };
+  U.recordName = (id, kind) => {
+    if (!QuestCore.CHAR.test(String(id))) return kind + " " + id;
+    return kind + " from " + id.split("|")[0];
+  };
+  U.readable = (message, story, id) => {
+    const s = CheckCore.effective(Store.scripts(), story);
+    const all = Store.scripts();
+    return U.words(message)
+      .replace(/'([^']+)'/g, (quoted, value) => {
+        if (s?.beats?.[value]) return "“" + U.beatLabel(s, value) + "”";
+        if (all[value]) return "“" + (U.titleOf(all[value], Store.state.lang) || "Untitled story") + "”";
+        return quoted;
+      })
+      .replace(/\b(?:when\.|requires\.)?where\.places\b/g, "Place conditions")
+      .replace(/\bactor(\d+)\b/g, (_, n) => U.roleName(s, "actor" + n, id))
+      .replace(/[\w .'-]+\.(?:esm|esl|esp)\|[0-9a-f]{6}/gi, (record) => {
+        const key = record.trim();
+        return " " + (Store.npc(key)?.name || (QuestCore.CHAR.test(Store.placeName(key)) ? "game record" : Store.placeName(key)));
+      }).trim();
+  };
+  U.requirementWords = (s, id) => QuestCore.storyConditions(s, (r) => U.roleName(s, r, id), U.recordName);
+  U.hours = (value, change) => {
+    const on = Array.isArray(value);
+    const cb = h("input", { type: "checkbox", checked: on });
+    const selector = (name, picked) => h("select", { "aria-label": name, disabled: !on },
+      Array.from({ length: Number(picked) === 24 ? 25 : 24 }, (_, hour) =>
+        new Option(String(hour).padStart(2, "0") + ":00", hour, false, Number(picked) === hour)));
+    const from = selector("From", value?.[0] ?? 18), to = selector("To", value?.[1] ?? 4);
+    const range = h("div", { class: "qm-row", hidden: !on }, from, " to ", to);
+    const save = () => {
+      range.hidden = from.disabled = to.disabled = !cb.checked;
+      change(cb.checked ? [+from.value, +to.value] : undefined);
+    };
+    cb.onchange = from.onchange = to.onchange = save;
+    return h("div", { class: "qm-field" }, h("label", { class: "qm-check" }, cb, " Only at certain hours"), range);
+  };
   // an in-page window (the .md styles of studio.css): U.dialog(title, body, foot) -> { box, close }; Esc closes
   const dialogs = [];
   U.dialog = function (title, body, foot, onClose) {
@@ -469,7 +515,11 @@
       U.clear(wrap);
       const o = obj() || {};
       Object.entries(o).forEach(([k, v]) => {
-        const ki = h("input", { class: "k", value: k, placeholder: opts.keyPh || "", list: opts.keyList });
+        const keys = opts.keys?.();
+          const ki = keys ? h("select", { "aria-label": opts.keyPh || "Actor" },
+            [...keys, ...(keys.some(([value]) => value === k) ? [] : [[k, opts.keyName(k)]])]
+              .map(([value, text]) => h("option", { value, text, selected: value === k })))
+            : h("input", { class: "k", value: k, placeholder: opts.keyPh || "", list: opts.keyList });
         const vi = h("input", { class: "v", value: v == null ? "" : String(v), placeholder: opts.valPh || "" });
         ki.onchange = () => {
           const cur = obj(), ent = Object.entries(cur), nk = ki.value;

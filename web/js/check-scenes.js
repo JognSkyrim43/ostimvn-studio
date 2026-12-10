@@ -111,14 +111,14 @@
       if (dup) warn(B, `lines ${dup[0]} and ${dup[1]} say nearly the same thing (${dup[2].join(", ")}): cut one, or let the second move things on`);
     }
     cur.beatId = "";
-    // three or more people, two or more of one sex: a player of that sex may get any of those slots unless
+    // three or more actors, two or more of one sex: a player of that sex may get any of those slots unless
     // setup.positions (or setup.dominant) names the player, and lines that give the player one place read wrong
     const psl = pairingSlots(s.pairing), pst = s.setup || {};
     const pinned = ["positions", "dominant"].some((k) => Array.isArray(pst[k]) && pst[k].includes("player"));
     if (psl && psl.length >= 3 && !pinned && s.watch !== true) {
       const sx = ["F", "M"].find((x) => psl.filter((y) => y.type === "npc" && y.sex === x).length >= 2);
       if (sx) warn(W + " setup", `${pairingName(s.pairing)}: a ${sx === "F" ? "female" : "male"} player fits ${psl.filter((y) => y.type === "npc" && y.sex === sx).length} slots, and nothing says which one, so OStim may put the player in any of them. ` +
-        "Open Actor positions and Dom on the scene step and move the player to the preferred slot.");
+        "Open Cast positions and Lead on the scene step and move the player to the preferred slot.");
     }
     if (!sceneData) return;
     // the scene each beat shows: its own, else the one it was reached in (a beat without a scene keeps it)
@@ -140,7 +140,7 @@
       const lv = sceneLevel(dataOf(sceneData, at[bid]));
       if (lv != null && lv >= 3 && say.length && say.every((l) => l && (l.who || "narrator") === "narrator")) {
         cur.beatId = bid;
-        warn(`${W} beat '${bid}'`, `only narrator lines in an intimate scene step (${LEVEL_WORDS[lv]}): a line or two from the people in it, and a face (expression) or excitement, make it more vivid`);
+        warn(`${W} beat '${bid}'`, `only narrator lines in an intimate scene step (${LEVEL_WORDS[lv]}): a line or two from the actors in it, and a face (expression) or excitement, make it more vivid`);
       }
     }
     // a strap-on put on over a scene where nothing goes in: the toy is only in the text
@@ -238,7 +238,7 @@
         warn(`${W} beat '${sex[0]}'`, `only one sex position ('${at[sex[0]]}'): two or more, linked with OStim's own moves (next_scenes), make a fuller night. Keep one if the user wants it short`);
       }
       // an ending right after the climax with no afterglow talk: the story ends on the climax beat, or the beat after
-      // it has no line from the people in it (a climax that leads on through onClimax is left alone)
+      // it has no line from the actors in it (a climax that leads on through onClimax is left alone)
       const climaxTo = (k) => [s.onClimax].concat(Object.values(beats).map((b) => b && b.onClimax)).some((v) => v != null && Actions.parseOnClimax(v).entries.some((e) => e.beat === k));
       const talks = (k) => (beats[k].say || []).some((l) => l && (l.who || "narrator") !== "narrator");
       const releases = (k) => vals(beats[k]).some((x) => x === "now" || x === "allow");
@@ -250,10 +250,10 @@
         if (!onSex && !after) continue;
         cur.beatId = k;
         warn(`${W} beat '${k}'`, onSex ? `the story ends on the climax ('${k}'): an afterglow beat after it (cuddling, lying together) where they talk reads better in a visual novel. Keep it if the user wants it to end there`
-          : `the afterglow '${k}' after the climax has no line from the people in it: a line or two of talk (what they say after) reads better. Keep it if the user wants it quiet`);
+          : `the afterglow '${k}' after the climax has no line from the actors in it: a line or two of talk (what they say after) reads better. Keep it if the user wants it quiet`);
       }
     }
-    // two people of the same sex and a scene with a dominant slot: who takes it is open unless setup.dominant pins it.
+    // two actors of the same sex and a scene with a dominant slot: who takes it is open unless setup.dominant pins it.
     // Said only when the lines make someone lead
     const sl = pairingSlots(s.pairing), st = s.setup || {};
     if (sl && sl.length > 1 && sl.every((x) => x.type === sl[0].type && x.sex === sl[0].sex && x.sex !== "*") && !(Array.isArray(st.dominant) && st.dominant.length) && !(Array.isArray(st.positions) && st.positions.length)) {
@@ -400,7 +400,7 @@
     if (!df) return `has no furniture, but the story uses a ${want}` + (storyF.required ? "" : " when one is near");
     return `is on a ${df}, but the story uses a ${want}`;
   }
-  // ---- going somewhere: a chain ("then") to a story on other furniture, the same people (docs/reference.md, "then")
+  // ---- going somewhere: a chain ("then") to a story on other furniture, the same actors (docs/reference.md, "then")
   /** a scene on that furniture for these slots, in their order (OStim keeps each actor in their slot): not a transition;
       the least intimate first (a start that builds up), then base OStim (isBase), then the shortest id. null when none */
   function furnitureScene(sceneData, furniture, slots, isBase) {
@@ -414,7 +414,7 @@
     c.sort((x, y) => exact(x) - exact(y) || lv(x) - lv(y) || x[0].length - y[0].length || (x[0] < y[0] ? -1 : 1));
     return c.length ? c[0][0] : null;
   }
-  /** the next story of a chain: the same people as story fromId (its pairing, cast and language) on that furniture,
+  /** the next story of a chain: the same actors as story fromId (its pairing, cast and language) on that furniture,
       started only by the chain (trigger "quest": never a Play button). opts: { title, beat, scene, say } */
   function chainStory(scripts, fromId, furniture, opts) {
     opts = opts || {};

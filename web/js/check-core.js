@@ -150,7 +150,7 @@
     }
   }
   const castOf = (s) => (s && s.cast && typeof s.cast === "object" && !Array.isArray(s.cast) ? s.cast : {});
-  const seatingFields = { positions: "Actor positions", dominant: "Dom actors" };
+  const seatingFields = { positions: "Actor positions", dominant: "Lead actors" };
   /** the cast roles of a script that are not the player, in cast (file) order */
   const castRoles = (s) => { const c = castOf(s); return Object.keys(c).filter((r) => r !== "player" && !(c[r] && c[r].id === "player")); };
   /** the actors in the order a mod passes them (StartScript: the player first, then the others): the player, then the
@@ -494,7 +494,7 @@
       } else checkPlaceholders(where, t);
       texts.push({ where, t, main });
     }
-    /** a memory for SkyrimNet: a text (string or { en, ... }), plain sentences that name the people (docs/reference.md) */
+    /** a memory for SkyrimNet: a text (string or { en, ... }), plain sentences that name the actors (docs/reference.md) */
     function checkMemory(where, t) {
       if (t == null) return;
       if (typeof t !== "string" && (typeof t !== "object" || Array.isArray(t))) return err(where, 'must be a text: "{player} and {lydia} ..." or { "en": "..." }');
@@ -597,7 +597,7 @@
       for (const [key, label] of Object.entries(seatingFields)) {
         const value = st[key];
         if (value === undefined) continue;
-        if (!Array.isArray(value)) { err(W + " " + label, "expected a list of role names. Open Actor positions and Dom to reset it."); continue; }
+        if (!Array.isArray(value)) { err(W + " " + label, "expected a list of role names. Open Cast positions and Lead to reset it."); continue; }
         const seen = new Set();
         for (const role of value) {
           if (typeof role !== "string") err(W + " " + label, "every entry must be a role name");
@@ -703,7 +703,7 @@
       if (pslots) {
         const roles = Object.entries(s.cast || {}).filter(([r, c]) => r !== "player" && !(c && c.id === "player"));
         const need = (watch ? 0 : 1) + roles.filter(([, c]) => !(c && c.optional)).length;
-        if (need > pslots.length) err(W + " pairing", `the cast needs ${need} actors. The pairing '${pairing}' has ${pslots.length}. Remove a person from Who or make them optional, or pick a pairing and scene with ${need} actors.` + (watch ? " For a watch story, count only the people in the scene." : ""));
+        if (need > pslots.length) err(W + " pairing", `the cast needs ${need} actors. The pairing '${pairing}' has ${pslots.length}. Remove an actor from Who or make them optional, or pick a pairing and scene with ${need} actors.` + (watch ? " For a watch story, count only the actors in the scene." : ""));
         else if (watch && roles.length < pslots.length) err(W + " pairing", `the pairing '${pairing}' has ${pslots.length} slots but the cast names ${roles.length} role${roles.length === 1 ? "" : "s"}: a watch story has no slot for the player, so every actor needs a cast role`);
       }
       // the scenes against the pairing, or (no pairing) against the start scene's actor count
@@ -736,7 +736,7 @@
       // bigger than that never binds (a solo scene with a cast role, say)
       if (!pslots && count) {
         const need = (watch ? 0 : 1) + Object.entries(s.cast || {}).filter(([r, c]) => r !== "player" && !(c && c.id === "player") && !(c && c.optional)).length;
-        if (need > count) err(W + " cast", `the cast needs ${need} actors. The opening scene '${startData?.name || startId}' has ${count}. Remove a person from Who or make them optional, or pick a scene with ${need} actors.`);
+        if (need > count) err(W + " cast", `the cast needs ${need} actors. The opening scene '${startData?.name || startId}' has ${count}. Remove an actor from Who or make them optional, or pick a scene with ${need} actors.`);
       }
       // (a manual story with no character in the cast is offered with any partner: that is a story for any partner, not
       // a fault, so the checker says nothing about it)
@@ -758,7 +758,7 @@
         const slots = domAt(sceneSlots(domFirst[1]));
         const required = domRoles.filter((r) => r === "player" || cast[r]?.optional !== true).length;
         if (slots.length < required || slots.length > domRoles.length)
-          warn(W + " Dom actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its dominant ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Dom selections or the opening scene.`);
+          warn(W + " Lead actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its dominant ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Lead selections or the opening scene.`);
       }
       function domDrift(B, sid, sl) {
         if (!domFirst) return;
@@ -813,7 +813,7 @@
               if (!fitsPlayer) err(T, `join: '${t.story}' (${pairingName(e.pairing)}) is not the watch pairing (${pairingName(s.pairing)}) plus one slot for the player`);
             }
             const ecast = e.cast || {};
-            Object.keys(s.cast || {}).filter((r) => r !== "player" && !(ecast[r])).forEach((r) => err(T, `join: '${t.story}' has no cast role '${r}': the same people play on (name the roles alike)`));
+            Object.keys(s.cast || {}).filter((r) => r !== "player" && !(ecast[r])).forEach((r) => err(T, `join: '${t.story}' has no cast role '${r}': the same actors play on (name the roles alike)`));
           }
         }
         for (const k of Object.keys(t)) if (!THEN_KEYS.includes(k)) warn(T, `unknown field '${k}' (${THEN_KEYS.join(", ")})`);
@@ -843,7 +843,7 @@
           sceneOn(t.story, f, "story");
           const need = Object.entries(effective(all, all[t.story]).cast || {}).filter(([, c]) => c && c.id && c.id !== "player" && !c.optional).map(([, c]) => c.id);
           const have = new Set(Object.values(s.cast || {}).map((c) => c && c.id).filter(Boolean));
-          need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same people play on`));
+          need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same actors play on`));
         }
         if (t.fallback != null && typeof t.fallback === "string" && t.fallback) {
           if (!all[t.fallback]) warn(T, `fallback '${t.fallback}' is not in this mod`);
@@ -1083,7 +1083,7 @@
           warn(`script '${ids[i]}'`, `this version has ${[missing.length ? `no beat${missing.length > 1 ? "s" : ""} ${missing.map((k) => `'${k}'`).join(", ")}` : "", fewer.length ? `fewer choices in ${fewer.map((k) => `'${k}'`).join(", ")}` : ""].filter(Boolean).join(" and ")} that the main story '${main}' has: players of this pairing miss ${missing.length + fewer.length > 1 ? "those branches" : "that branch"}. Copy ${missing.length + fewer.length > 1 ? "them" : "it"} over, or keep it shorter on purpose`);
       }
     }
-    // two stories with the same people on other furniture that look like one night (one id is the other's plus
+    // two stories with the same actors on other furniture that look like one night (one id is the other's plus
     // "-<word>", as move_to names them, and the second has no conditions of its own) but no "then" joins them: a hint
     {
       const mains = Object.keys(scripts).filter((k) => scripts[k] && typeof scripts[k] === "object" && typeof scripts[k].versionOf !== "string");
@@ -1103,7 +1103,7 @@
         if (fa === fb || castKey(a) !== castKey(b) || joined(a, b) || (rq && typeof rq === "object" && Object.keys(rq).length)) continue;
         const lab = (f) => (f === "none" ? "standing" : "on a " + f);
         cur = { scriptId: b, beatId: "" };
-        warn(`script '${b}'`, `same people as '${a}' (${lab(fa)}), here ${lab(fb)}, but no "then" joins them: if they are one night, end '${a}' with "then": {"story": "${b}", "furniture": "${fb}"}. Keep them apart if they are separate meetings`);
+        warn(`script '${b}'`, `same actors as '${a}' (${lab(fa)}), here ${lab(fb)}, but no "then" joins them: if they are one night, end '${a}' with "then": {"story": "${b}", "furniture": "${fb}"}. Keep them apart if they are separate meetings`);
         break;
       }
     }

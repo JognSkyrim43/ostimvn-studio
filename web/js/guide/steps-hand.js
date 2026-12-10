@@ -59,7 +59,7 @@
         const empty = to.find((n) => !lib.beatLines(beats[n]));
         if (empty) { best = best || `Write a line in scene step ${q(empty)} (the highlighted one). A choice that leads to an empty step gets stuck in game.`; continue; }
         const stuck = window.OsvStuck ? OsvStuck.story(s) : [];
-        if (stuck.length) return `Scene step ${q(stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`;
+        if (stuck.length) return `${BuildUtil.beatLabel(s, stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`;
         return "";
       }
       return best;
@@ -104,7 +104,7 @@
         if (!named[i]) continue;
         const n = ch[i].next, sel = () => inSec(bid, `li.ch[data-i="${i}"] select`);
         if (!n || !beats[n] || n === bid) return todo(`Choice ${i + 1} goes ${n === bid ? "back to this scene step" : "nowhere"}. In its "goes to" list, pick New scene step.`, sel, ending);
-        if (seen.has(n)) return todo(`Choices ${seen.get(n) + 1} and ${i + 1} both go to scene step ${q(n)}. In the "goes to" list of choice ${i + 1}, pick New scene step.`, sel, ending);
+        if (seen.has(n)) return todo(`Choices ${seen.get(n) + 1} and ${i + 1} both go to ${BuildUtil.beatLabel(s, n)}. In the "goes to" list of choice ${i + 1}, pick New scene step.`, sel, ending);
         seen.set(n, i);
       }
       // a line in each scene step a choice goes to
@@ -114,13 +114,13 @@
         const typingAt = rows.findIndex((l, j) => typing(lineKey(j)));
         if (lib.beatLines(b) && typingAt < 0) { nth++; continue; }
         const free = () => [inSec(n, ".lines")];
-        const what = `Choice ${q(lib.txt(ch[i].text))} goes to scene step ${q(n)}`;
+        const what = `Choice ${q(lib.txt(ch[i].text))} goes to ${BuildUtil.beatLabel(s, n)}`;
         const row = typingAt >= 0 ? typingAt : rows.findIndex((l) => l && !lib.txt(l.text));
         if (row < 0) return todo(`${what}, which has no lines yet. Click Add line there.`, () => inSec(n, ".add-line"), free);
         return todo(`${what}. Type what is said there${inL}. Write your own, or copy and paste: ${BRANCH_EX[Math.min(nth, 1)]}`, () => inSec(n, lineKey(row)), free);
       }
       const stuck = window.OsvStuck ? OsvStuck.story(s) : [];
-      if (stuck.length) return todo(`Scene step ${q(stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`, () => sec(stuck[0].beat));
+      if (stuck.length) return todo(`${BuildUtil.beatLabel(s, stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`, () => sec(stuck[0].beat));
       // another scene step's choice is the one still to finish
       return todo(lib.choiceNeeds(s));
     },
@@ -184,7 +184,7 @@
         id: "export", title: "Export it as a mod", once: true,
         text: () => {
           const menu = document.getElementById("packMenu"), dlg = document.querySelector(".md-mod");
-          if (dlg) return "Click Export (it saves first)." + (mo2() ? " Then Install into MO2 puts it in Mod Organizer 2." : " The window then says how to copy it into Mod Organizer 2.");
+          if (dlg) return "Click Export (it saves first)." + (mo2() ? " Open Install a copy to choose where it goes in Mod Organizer 2." : " The window then says how to copy it into Mod Organizer 2.");
           return menu && menu.open ? "Click Export as mod… in the menu." : "Click the mod's name at the top to open its menu.";
         },
         go: () => { const m = document.getElementById("packMenu"); if (m) m.open = true; },
@@ -209,7 +209,7 @@
           if (!made()) return ai ? "Your AI app hasn't made a quest with a story yet. Ask it again, or make it by hand." : "Some steps were skipped: the mod has no quest start that plays a story yet.";
           const [, st] = lib.storyStarts()[0];
           const how = st.interact != null ? `look at ${lib.npcName(st)} and press ${lib.txt(st.interact) || "the prompt"}` : st.spell != null ? `cast ${lib.txt(st.spell) || "your spell"} at ${lib.npcName(st)}` : `talk to ${lib.npcName(st)} and pick ${q(lib.txt(st.say))}`;
-          return `In game, ${how}.` + (!ctx.data.did.export ? " Export it from the Mod menu when you are ready." : ctx.data.did.installed || !(S().app && S().app.mo2Mods) ? "" : " Install into MO2 in the Export window puts it in Mod Organizer 2.") + " Open Guide at the top to run the tutorial again.";
+          return `In game, ${how}.` + (!ctx.data.did.export ? " Export it from the Mod menu when you are ready." : ctx.data.did.installed || !(S().app && S().app.mo2Mods) ? "" : " Open Install a copy in the Export window to choose an installation folder.") + " Open Guide at the top to run the tutorial again.";
         },
         get action() { return made() ? null : ai ? { label: "Make it by hand", run: () => window.Tour && Tour.switchTo("hand") } : { label: "Go to what's missing", run: () => window.Tour && Tour.recover(true) }; },
         done: () => false,
@@ -257,7 +257,7 @@
       text: () => S().state.mode !== "build" ? `Click ${lib.stepName("build")} at the top.`
         : !Object.keys(lib.stories()).length ? "Click + New story. A story is what plays during the OStim scene: the lines, the choices, the animations."
         : BuildUtil.castLabel(CheckCore.effective(S().scripts(), S().script()) || {}, S().state.scriptId)
-          ? "Click the cast under the title to change who is in the story. Use Add a person to open another slot."
+          ? "Click the cast under the title to change who is in the story. Use Add an actor to choose another cast member."
           : "Click the pairing under the title to pick who is in the story, for example Man + Woman. Any pair is fine too.",
       go: () => lib.toBuild(),
       goLabel: "Open Stories",

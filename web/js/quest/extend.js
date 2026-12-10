@@ -63,9 +63,9 @@
       rm.onclick = () => { delete m.extends; changed(true); };
       box.append(h("div", { class: "qm-person" }, h("span", { class: "ti", text: x.name || x.plugin, title: x.plugin }), rm),
         h("p", { class: "qm-help pad", text: `Its plugin ${x.plugin} is a master of yours: players need that mod, and your mod ships none of its files.` }),
-        h("button", { class: "add qm-ext-browse", text: "Browse its quests, people, globals…", disabled: !!unavailable, onclick: () => browse(ctx) }));
+        h("button", { class: "add qm-ext-browse", text: "Browse its quests, actors, globals…", disabled: !!unavailable, onclick: () => browse(ctx) }));
     } else {
-      box.append(h("p", { class: "qm-help pad", text: "Add your stories to another mod's quests and people (an extension of it). Your mod ships none of its files." }),
+      box.append(h("p", { class: "qm-help pad", text: "Add your stories to another mod's quests and actors (an extension of it). Your mod ships none of its files." }),
         h("button", { class: "add qm-ext-pick", text: "+ Extend a mod", disabled: !!unavailable, onclick: () => pickPlugin(ctx) }));
     }
     if (unavailable) box.append(h("p", { class: "qm-help pad", text: unavailable }));
@@ -104,7 +104,7 @@
     q.focus();
   }
 
-  const TABS = [["quests", "Quests"], ["npcs", "People"], ["globals", "Globals"], ["factions", "Factions"], ["topics", "Dialogue"]];
+  const TABS = [["quests", "Quests"], ["npcs", "Actors"], ["globals", "Globals"], ["factions", "Factions"], ["topics", "Dialogue"]];
 
   /** the other mod's forms, each with what it can do for the open quest and start */
   async function browse(ctx) {
@@ -124,7 +124,7 @@
     const list = h("div", { class: "qm-extlist" });
     const target = h("p", { class: "qm-help" });
     U().clear(body);
-    body.append(h("p", { class: "qm-help", text: `${x.plugin}: ${index.quests.length} quests, ${index.npcs.length} people, ${index.globals.length} globals, ${index.factions.length} factions, ${index.topics.length} dialogue topics. Masters: ${index.masters.join(", ") || "none"}.` }),
+    body.append(h("p", { class: "qm-help", text: `${x.plugin}: ${index.quests.length} quests, ${index.npcs.length} actors, ${index.globals.length} globals, ${index.factions.length} factions, ${index.topics.length} dialogue topics. Masters: ${index.masters.join(", ") || "none"}.` }),
       target, h("div", { class: "qm-row" }, tabs, filter), list);
     const draw = () => {
       const ctxNow = ctx.current();
@@ -209,7 +209,7 @@
         act("Line shows only if the actor is in it", "when.factions >=0: the actor's rank in it (-1 is not in it)", () => { st.when.factions = Object.assign({}, st.when.factions || {}, { [id]: ">=0" }); changed(true); }, noSt),
         act("…and not if in it", "when.factions <0", () => { st.when.factions = Object.assign({}, st.when.factions || {}, { [id]: "<0" }); changed(true); }, noSt));
     }
-    // dialogue topics: who says it, when; a new line for that person with the same stage conditions
+    // dialogue topics: who says it, when; a new line for that actor with the same stage conditions
     const who = it.speakers.map((s) => label(s) || s);
     const when = it.stages.map((s) => `${label(s.quest) || s.quest} ${s.op} ${s.value}`);
     const box = h("div", { class: "qm-extrow" }, head(it.text ? `"${it.text}"` : "(no player line)", `${it.edid}${it.speakers.length ? " · said to " + who.join(", ") : ""}${when.length ? " · when " + when.join(", ") : ""}`));

@@ -25,7 +25,7 @@ Quests mode, left side, **Another mod**: **+ Extend a mod** lists the plugins of
 | Tab | What you see | What you can do |
 |---|---|---|
 | Quests | each quest, its stages and journal text; a stage that plays the mod's own sex scene says so | **Start my quest at this stage** (`startsAfter`), **Line shows from this stage** (`when.quests`), **Hand "original" over to this stage** (`endings`, below) |
-| People | the characters it adds | **Add as an actor** |
+| Actors | the characters it adds | **Add as an actor** |
 | Globals | each global and its value | **Line shows only if at least** (`when.globals`), **After the story, set it to** / **days passed + value** (`onEnd.globals`) |
 | Factions | each faction | **Line shows only if the actor is in it** (`when.factions >=0`), **not if in it** (`<0`) |
 | Dialogue | its topics, who they're said to and from which stage | **New line for <name>**: their character as your actor, a new Talk to start with the same stage condition |

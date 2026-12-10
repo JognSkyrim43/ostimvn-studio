@@ -30,7 +30,7 @@
         mainOf, members,
         editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
         canAddPerson() { return versions.canAddPerson(); },
-        addPerson() { versions.open("edit", true); whoEl.scrollIntoView({ block: "nearest" }); },
+        addPerson() { versions.addActor(); },
       };
       const versions = BuildVersions({ mainOf, members, freeId, scopedId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
         refreshStory: ctx.refreshStory,
@@ -128,7 +128,7 @@
         ids.forEach((id) => {
           const ms = members(id), c = probsOf((i) => ms.includes(i.scriptId));
           listEl.append(h("button", { class: "it" + (id === cur ? " on" : ""), "aria-current": id === cur ? "true" : null, onclick: () => { versions.close(); Store.select(id); } },
-            h("span", { class: "ti", text: BuildUtil.titleOf(scripts[id], Store.state.lang) || id }), countTag(c),
+            h("span", { class: "ti", text: BuildUtil.titleOf(scripts[id], Store.state.lang) || "Untitled story" }), countTag(c),
             h("span", { class: "id", text: ms.length > 1 ? `${ms.length} versions: ${ms.map(label).join(", ")}` : label(id) })));
         });
         if (!ids.length) listEl.append(h("p", { class: "dim pad", text: "No stories yet. Start one with + New story." }));
@@ -225,7 +225,7 @@
         putScript(id, { title: "New story", trigger, start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
         return id;
       }
-      /** "Move them to a bed": a new story on that furniture with the same people (CheckCore.chainStory), in this story's
+      /** "Move them to a bed": a new story on that furniture with the same actors (CheckCore.chainStory), in this story's
           file, that the end beat leads on to; this story stays open. -> the new id, or "" */
       function chainTo(furniture) {
         const p = Store.state.pack, id = Store.state.scriptId, all = Store.scripts(), s = Store.script();

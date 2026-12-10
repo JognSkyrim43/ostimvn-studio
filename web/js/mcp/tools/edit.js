@@ -141,9 +141,9 @@ tool("edit_story", "Change a story's own fields: title, trigger, public (true wh
 
 // a beat's undress / dress (view/js/clothes.js)
 const CLOTHES = { anyOf: [{ type: "string" }, { type: "array", items: { anyOf: [{ type: "string" }, { type: "integer" }] } }, { type: "object" }],
-  description: '"all", a list of parts (head, top, bottom, hands, feet, or a slot number 30-61), or per person {"lydia": "all", "player": ["top"], "everyone": ["feet"]}' };
+  description: '"all", a list of parts (head, top, bottom, hands, feet, or a slot number 30-61), or per actor {"lydia": "all", "player": ["top"], "everyone": ["feet"]}' };
 // the optional beat fields in one line each; guide {"topic": "features"} has the details and examples
-const BEAT_EXTRAS = 'Optional extras, only if the story wants them (each runs when the beat shows; a bare value for everyone or per person {"lydia": ..., "player": ...}; guide {"topic": "features"} has examples):\n' +
+const BEAT_EXTRAS = 'Optional extras, only if the story wants them (each runs when the beat shows; a bare value for everyone or per actor {"lydia": ..., "player": ...}; guide {"topic": "features"} has examples):\n' +
   '- undress / dress: clothes off / back on: "all", ["top", "bottom"], or {"lydia": ["top"]}\n' +
   '- expression: a face (kiss, moan...); excitement: 0-100; climax: "hold", "allow" or "now"\n' +
   '- equip / unequip: an OStim object (strapon, light, book...); mute: true / false\n' +
@@ -152,15 +152,15 @@ const BEAT_EXTRAS = 'Optional extras, only if the story wants them (each runs wh
 const NO_BACK = { type: "boolean", description: "true: this beat becomes the earliest beat Back can reach" };
 // faces, excitement, climax, equip objects, moans, onClimax, sequence (view/js/actions.js, docs/reference.md 9d)
 const ACT_EX = { expression: { lydia: "kiss" }, excitement: { lydia: 60 }, climax: { player: "hold" }, equip: { lydia: "strapon" }, unequip: { lydia: "strapon" }, mute: { lydia: true } };
-const PERSON = (what) => ({ description: what + '; a bare value for everyone, or per person {"lydia": ..., "player": ..., "everyone": ...}' });
+const PER_ACTOR = (what) => ({ description: what + '; a bare value for everyone, or per actor {"lydia": ..., "player": ..., "everyone": ...}' });
 const ACT_SCHEMA = {
-  expression: PERSON('face: an OStim expression event: kiss, moan, spank, climax (mods add more), or "none"'),
-  excitement: PERSON("OStim excitement 0-100 (Back restores it)"),
-  climax: PERSON('"hold" (not yet), "allow" (again) or "now"'),
-  equip: PERSON('an equip object type or a list: strapon, light, tongue, tail, book (mods add more)'),
-  unequip: PERSON("the same, taken off"),
-  mute: PERSON("true: no moans or talk; false: back on"),
-  onClimax: { type: "object", description: '{"<who>": "<beat>"}: when that person climaxes, go to that beat (who: player, partner, a cast role, everyone = anyone)' },
+  expression: PER_ACTOR('face: an OStim expression event: kiss, moan, spank, climax (mods add more), or "none"'),
+  excitement: PER_ACTOR("OStim excitement 0-100 (Back restores it)"),
+  climax: PER_ACTOR('"hold" (not yet), "allow" (again) or "now"'),
+  equip: PER_ACTOR('an equip object type or a list: strapon, light, tongue, tail, book (mods add more)'),
+  unequip: PER_ACTOR("the same, taken off"),
+  mute: PER_ACTOR("true: no moans or talk; false: back on"),
+  onClimax: { type: "object", description: '{"<who>": "<beat>"}: when that actor climaxes, go to that beat (who: player, partner, a cast role, everyone = anyone)' },
   sequence: { type: "string", description: "an OStim sequence id (SKSE/Plugins/OStim/sequences): plays when the beat shows; when it ends the story goes on. Not with scene or choices" },
 };
 function actions(v, field, ex) {
@@ -187,7 +187,7 @@ function clothes(v, field, ex) {
 
 // ---------------------------------------------------------------- going somewhere (a chain to other furniture)
 
-const MOVE = { type: "object", description: 'another place (when the user names one): this beat ends the story here and the same people go on in a new story on that furniture ' +
+const MOVE = { type: "object", description: 'another place (when the user names one): this beat ends the story here and the same actors go on in a new story on that furniture ' +
   '(a chain, "then"; one OStim scene, OStim walks them there). {"furniture": "bed"} (or chair, bench, table, wall...). Optional: "story" (the new story\'s id, ' +
   'default "<story>-<furniture>"; a story that exists is linked, not made), "scene" (its first scene; default a calm one on that furniture), "lines" ' +
   '(its first lines), "title", "fallback" (a story that plays where they are when no such furniture is near)',
@@ -250,7 +250,7 @@ function moveTo(scripts, pack, S, id, bid, b, mv, ex) {
     say.forEach(ReviewKey.assignId);
     changed[nid] = cc.chainStory(scripts, id, f, { scene, say, title: mv.title });
     firstScene = scene;
-    did.push(`made the story '${nid}' on a ${f} (the same people; trigger "quest": only this move starts it, never a Play button)`);
+    did.push(`made the story '${nid}' on a ${f} (the same actors; trigger "quest": only this move starts it, never a Play button)`);
   }
   delete b.next; delete b.choices; delete b.prompt;
   b.end = true;
@@ -267,7 +267,7 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
   "Pick the scene first: next_scenes {\"scene\": \"<the previous beat's scene>\"} lists OStim's smooth moves from it, find_scenes {\"fits_story\": {...}, \"text\": \"...\"} searches by what it shows.\n" +
   'Example: {"pack": "my-stories", "story": "mymod-evening-walk", "id": "talk", "after": "meet", "scene": "OStim2PStandingHoldingMF", "lines": [{"who": "player", "text": "Just thinking."}]}\n' +
   'Optional: "fallback" (a base OStim scene for an animation pack\'s scene), "next" (a beat id or ordered routes with requires), "end": true, "speed", "prompt", "sets", "hold". Leave out "scene" to keep the scene as it is (dialogue only). After a beat with choices, use set_choice instead.\n' +
-  'Another place (when the user names one): "move_to": {"furniture": "bed"} makes this beat end the story with a move to a bed, and a new story there with the same people (lines: "Take her to the bed"). Also chair, bench...\n' +
+  'Another place (when the user names one): "move_to": {"furniture": "bed"} makes this beat end the story with a move to a bed, and a new story there with the same actors (lines: "Take her to the bed"). Also chair, bench...\n' +
   BEAT_EXTRAS,
   { pack: P, story: STORY, id: { type: "string", description: 'new beat id, e.g. "talk"' }, after: { type: "string", description: "the beat it follows (it takes over that beat's next or end)" }, scene: SCENE,
     fallback: FALLBACK, lines: LINES, next: NEXT, end: { type: "boolean", description: "true: this beat ends the story" },
@@ -339,7 +339,7 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
 tool("edit_beat", "Change, rename or delete one beat.\n" +
   'Example: {"pack": "my-stories", "story": "mymod-evening-walk", "beat": "talk", "set": {"scene": "OStim2PStandingHugMF", "speed": 1}}\n' +
   'Fields for "set": scene, fallback, speed, say (all lines), next, end, then, choices, prompt, sets, test, hold, undress, dress, expression, excitement, climax, equip, unequip, mute, onClimax, sequence, noBack, leave, memory. Setting next, end or choices drops the other two.\n' +
-  'then (on an end beat): the same people go on to another story, on other furniture: {"story": "mymod-by-the-fire", "furniture": "chair", "fallback": "mymod-standing-end"} (guide {"topic": "features"}, Furniture and chains).\n' +
+  'then (on an end beat): the same actors go on to another story, on other furniture: {"story": "mymod-by-the-fire", "furniture": "chair", "fallback": "mymod-standing-end"} (guide {"topic": "features"}, Furniture and chains).\n' +
   'leave: true on a watch story\'s end beat lets the NPCs carry on after the player leaves.\n' +
   'memory (on an end beat): what SkyrimNet NPCs remember when the story ends here, instead of the story\'s memory, so each route reports its own outcome: {"memory": "{lydia} turned {player} down at the Bannered Mare."}\n' +
   '"remove": ["fallback"]. "rename": "new-id" (links follow). "delete": true (only when no beat links to it).\n' +

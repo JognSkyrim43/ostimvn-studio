@@ -878,6 +878,28 @@ console.log("example packs");
     "an outdoor meeting opens after the delay and closes at the end of the meeting day");
 }
 
+{
+  const m = {
+    npcs: { lydia: { name: "Lydia" } },
+    quests: { errands: { title: "Village errands" } },
+  };
+  const st = { npc: "lydia", when: { stage: [">=10", "<30"], hour: [20, 4], follower: true,
+    where: { places: ["inn", "Skyrim.esm|123456"], indoors: false, near: 600 },
+    quests: { errands: ">=20" }, globals: { "Example.esp|123456": 1 }, flags: { trust: ">=2" } } };
+  const story = { requires: { hour: [22, 5], follower: ["guide"], nearby: { scout: 600 }, rank: { guide: ">=1" }, furniture: "chair" } };
+  const before = JSON.stringify([m, st, story]);
+  const start = QC.startConditions(m, st, (_, kind) => kind + " Example", (p) => p === "inn" ? "An inn" : "Riverwood").join("; ");
+  for (const label of ["Quest stage at least 10 and before 30", "20:00–04:00", "Lydia follows the player", "An inn or Riverwood",
+    "outdoors", "600", "Village errands stage at least 20", "Global Example 1", "Flag trust at least 2"]) {
+    ok(start.toLowerCase().includes(label.toLowerCase()), "start summary names " + label);
+  }
+  const gates = QC.storyConditions(story, (role) => ({ guide: "Lydia", scout: "Gerdur" })[role]).join("; ");
+  for (const label of ["22:00–05:00", "Lydia follows the player", "Gerdur within 600 units of the player", "Lydia’s relationship rank", "chair nearby"]) {
+    ok(gates.includes(label), "story summary names " + label);
+  }
+  ok(JSON.stringify([m, st, story]) === before, "reading condition summaries preserves authored JSON");
+}
+
 extendTests().catch((e) => ok(false, "extending another mod: " + e.stack)).then(() => {
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

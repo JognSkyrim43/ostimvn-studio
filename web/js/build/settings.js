@@ -92,8 +92,6 @@
     if (s.public === true || hasAudience(s)) out.push(["Audience", "Public"]);
     const roles = Object.keys(s.cast || {});
     if (roles.length) out.push(["Cast", roles.map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ")]);
-    const rq = Object.keys(s.requires || {});
-    if (rq.length) out.push(["Only if", rq.join(", ")]);
     if (s.priority != null) out.push(["Priority", String(s.priority)]);
     return out;
   }
@@ -111,9 +109,54 @@
       h("span", { class: "help", text: "Choose Public if nearby witnesses should stay. Watch stories and cast roles such as onlooker keep their audience automatically." }));
   }
 
+  function conditions(s, id, ch) {
+    const row = (label, ...kids) => h("label", { class: "set-row" }, h("span", { class: "set-lbl", text: label }), ...kids);
+    const name = (role) => BuildUtil.roleName(s, role, id);
+    const touch = () => { if (s.requires && !Object.keys(s.requires).length) delete s.requires; ch(); };
+    const mk = () => (s.requires = s.requires || {});
+    const R = s.requires || {};
+    const roles = () => ["player", ...CheckCore.castRoles(s), ...(!s.watch && !CheckCore.castRoles(s).length ? ["partner"] : [])];
+    const roleKeys = () => roles().map((r) => [r, name(r)]);
+    const map = (key, label, opts) => h("div", { class: "set-map" }, h("div", { class: "set-lbl", text: label }),
+      mapEditor(Object.assign({ get: () => s.requires && s.requires[key], make: () => (mk()[key] = {}), drop: () => { delete s.requires[key]; }, onChange: touch, addLabel: "Add" }, opts)));
+    const followers = new Set([].concat(R.follower || []));
+    const followerRows = [...new Set([...roles().filter((r) => r !== "player"), ...followers])].map((role) =>
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: followers.has(role), onchange: (e) => {
+        if (e.target.checked) followers.add(role); else followers.delete(role);
+        if (followers.size) mk().follower = typeof R.follower === "string" && followers.size === 1 ? [...followers][0] : [...followers];
+        else if (s.requires) delete s.requires.follower;
+        touch();
+      } }), name(role) + " follows the player"));
+    const hours = BuildUtil.hours(R.hour, (value) => {
+      if (value) mk().hour = value; else if (s.requires) delete s.requires.hour;
+      touch();
+    });
+    const one = (key, ph) => { const i = h("input", { class: "v", value: R[key] || "", placeholder: ph, oninput: () => { if (i.value) mk()[key] = i.value; else delete mk()[key]; touch(); } }); return i; };
+    // where the player is (requires.where): one kind of place (more by hand), inside or out, not sneaking
+    const W = R.where || {}, setW = (k, v) => { const w = Object.assign({}, (s.requires && s.requires.where) || {}); if (v == null) delete w[k]; else w[k] = v; if (Object.keys(w).length) mk().where = w; else if (s.requires) delete s.requires.where; touch(); };
+    const pick = (aria, opts, value, on) => { const e = h("select", { "aria-label": aria }, ...opts.map(([v, t]) => new Option(t, v))); e.value = value; e.onchange = () => on(e.value); return e; };
+    const placeWords = { home: "the player's home", dwelling: "someone's home", store: "a shop", guild: "a guild hall", camp: "a bandit camp" };
+    const places = Array.isArray(W.places) ? W.places : [];
+    const placeSel = places.length > 1 ? h("span", { class: "help", text: places.join(" or ") + " (edit in the JSON)" })
+      : pick("Place", [["", "Anywhere"]].concat(CheckCore.WHERE_PLACES.map((p) => [p, placeWords[p] || (/^[aeiou]/.test(p) ? "an " : "a ") + p])), places[0] || "", (v) => setW("places", v ? [v] : null));
+    const tri = (k, aria, yes, no) => pick(aria, [["", aria + ": either"], ["true", yes], ["false", no]], W[k] == null ? "" : String(W[k]), (v) => setW(k, v === "" ? null : v === "true"));
+    const form = (o) => { let n = 0; const k = () => "Plugin.esp|" + String(n).padStart(6, "0"); while (k() in o) n++; return k(); };
+    return h("div", { class: "set-sec story-conditions" },
+      h("div", { class: "chks" }, followerRows), hours,
+      row("Where", placeSel, tri("indoors", "Inside or out", "Indoors", "Outdoors"), tri("sneaking", "Sneaking", "While sneaking", "Not while sneaking")),
+      map("quest", "Quest stage", { keyPh: "Plugin.esp|000D62", valPh: ">=10", fresh: (o) => [form(o), ">=10"] }),
+      map("global", "Global value", { keyPh: "Plugin.esp|000D62", valPh: ">=1", fresh: (o) => [form(o), ">=1"] }),
+      map("flags", "OStim VN flags", { keyPh: "lydia.trust", valPh: ">=3", fresh: (o) => { let n = 1; while (("flag" + n) in o) n++; return ["flag" + n, ">=1"]; } }),
+      map("rank", "Relationship rank", { keyPh: "role", valPh: ">=1", fresh: (o) => [roles().find((r) => !(r in o)) || "role", ">=1"] }),
+      map("item", "Player carries", { isNum: true, keyPh: "Plugin.esp|000D62", valPh: "1", fresh: (o) => [form(o), 1] }),
+      map("nearby", "Must be near the player", { isNum: true, keys: roleKeys, keyName: name, keyPh: "Nearby actor", valPh: "600", fresh: (o) => [roles().find((r) => !(r in o)) || "role", 600] }),
+      row("Perk condition", one("condition", "Plugin.esp|000000")),
+      row("Furniture nearby", one("furniture", "bed")));
+  }
+
   function form(s, ctx) {
     const ch = () => ctx.changed();
-    const sec = (title, help, ...kids) => h("section", { class: "set-sec" }, h("h3", { text: title }), help ? h("p", { class: "help", text: help }) : null, ...kids);
+    const sec = (title, help, ...kids) => h("details", { class: "set-sec" }, h("summary", { text: title }), help ? h("p", { class: "help", text: help }) : null, ...kids);
     const row = (label, ...kids) => h("label", { class: "set-row" }, h("span", { class: "set-lbl", text: label }), ...kids);
 
     // who
@@ -160,7 +203,7 @@
       function render() {
         clear(wrap);
         Object.entries(s.cast || {}).forEach(([role, c]) => {
-          if (!c || typeof c !== "object") c = s.cast[role] = {};
+          if (!c || typeof c !== "object") return;
           const rin = h("input", { class: "k", value: role, "aria-label": "Role name", onchange: () => {
             const nr = rin.value.trim();
             if (nr === role) { rin.value = role; return; }
@@ -184,7 +227,7 @@
       }
       render();
       const forBtn = h("button", { type: "button", text: BuildUtil.pairingName(s.pairing) + " ▾", title: "Edit pairing and actor positions", onclick: (e) => { e.preventDefault(); if (ctx.editPairing) ctx.editPairing(); } });
-      return sec("Who", "Roles speak lines and can be required. A role without a character is played by whoever is in the scene.", wrap,
+      return sec("Technical details" + (Object.keys(s.cast || {}).length ? " · " + Object.keys(s.cast).map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ") : ""), "Roles speak lines and can be required. A role without a character is played by whoever is in the scene.", wrap,
         h("div", { class: "set-row" }, h("span", { class: "set-lbl", text: "Story is for" }), forBtn, h("span", { class: "help", text: "Versions for other actors (humans or creatures): + Add a version, above the story." })));
     }
 
@@ -201,53 +244,11 @@
       } }), label));
       const pr = h("input", { type: "number", class: "num", value: s.priority == null ? "" : s.priority, placeholder: "0",
         oninput: () => { if (pr.value === "") delete s.priority; else s.priority = Number(pr.value); ch(); } });
-      return sec("When it plays", null, h("div", { class: "chks" }, boxes),
+      return sec("Starts, priority and audience" + (s.priority != null ? " ? priority " + s.priority : "") + (s.public ? " ? Public" : ""), null,
+        h("div", { class: "chks" }, boxes.slice(0, -1)),
+        h("details", {}, h("summary", { text: "Developer controls" + (cur.includes("test") ? " ? Test start" : "") }), boxes.at(-1)),
         row("Priority", pr, h("span", { class: "help", text: "the highest wins when several stories match" })),
         audience(s, () => { ch(); ctx.refreshHead(); }));
-    }
-
-    // only if
-    function requires() {
-      const touch = () => { if (s.requires && !Object.keys(s.requires).length) delete s.requires; ch(); };
-      const mk = () => (s.requires = s.requires || {});
-      const R = s.requires || {};
-      const roles = () => Object.keys(s.cast || {});
-      const map = (key, label, opts) => h("div", { class: "set-map" }, h("div", { class: "set-lbl", text: label }),
-        mapEditor(Object.assign({ get: () => s.requires && s.requires[key], make: () => (mk()[key] = {}), drop: () => { delete s.requires[key]; }, onChange: touch, addLabel: "Add" }, opts)));
-      const csv = (key, label, ph) => {
-        const i = h("input", { class: "v", value: [].concat(R[key] == null ? [] : R[key]).join(", "), placeholder: ph, oninput: () => {
-          const l = i.value.split(",").map((x) => x.trim()).filter(Boolean);
-          if (!l.length) delete mk()[key]; else mk()[key] = l.length === 1 && typeof R[key] === "string" ? l[0] : l; touch();
-        } });
-        return row(label, i);
-      };
-      const hv = R.hour;
-      const h0 = h("input", { type: "number", class: "num", min: 0, max: 24, value: Array.isArray(hv) ? hv[0] : "", placeholder: "from", "aria-label": "From hour" });
-      const h1 = h("input", { type: "number", class: "num", min: 0, max: 24, value: Array.isArray(hv) ? hv[1] : "", placeholder: "to", "aria-label": "To hour" });
-      const hset = () => { if (h0.value === "" && h1.value === "") delete mk().hour; else mk().hour = [Number(h0.value), Number(h1.value)]; touch(); };
-      h0.oninput = hset; h1.oninput = hset;
-      const one = (key, ph) => { const i = h("input", { class: "v", value: R[key] || "", placeholder: ph, oninput: () => { if (i.value) mk()[key] = i.value; else delete mk()[key]; touch(); } }); return i; };
-      // where the player is (requires.where): one kind of place (more by hand), inside or out, not sneaking
-      const W = R.where || {}, setW = (k, v) => { const w = Object.assign({}, (s.requires && s.requires.where) || {}); if (v == null) delete w[k]; else w[k] = v; if (Object.keys(w).length) mk().where = w; else if (s.requires) delete s.requires.where; touch(); };
-      const pick = (aria, opts, value, on) => { const e = h("select", { "aria-label": aria }, ...opts.map(([v, t]) => new Option(t, v))); e.value = value; e.onchange = () => on(e.value); return e; };
-      const placeWords = { home: "the player's home", dwelling: "someone's home", store: "a shop", guild: "a guild hall", camp: "a bandit camp" };
-      const places = Array.isArray(W.places) ? W.places : [];
-      const placeSel = places.length > 1 ? h("span", { class: "help", text: places.join(" or ") + " (edit in the JSON)" })
-        : pick("Place", [["", "Anywhere"]].concat(CheckCore.WHERE_PLACES.map((p) => [p, placeWords[p] || (/^[aeiou]/.test(p) ? "an " : "a ") + p])), places[0] || "", (v) => setW("places", v ? [v] : null));
-      const tri = (k, aria, yes, no) => pick(aria, [["", aria + ": either"], ["true", yes], ["false", no]], W[k] == null ? "" : String(W[k]), (v) => setW(k, v === "" ? null : v === "true"));
-      const form = (o) => { let n = 0; const k = () => "Plugin.esp|" + String(n).padStart(6, "0"); while (k() in o) n++; return k(); };
-      return sec("Only if", "The story is offered only when all of these hold. Forms are <plugin>|<6 hex>.",
-        csv("follower", "Following you", "role names, e.g. lydia"),
-        row("Hour", h0, h1, h("span", { class: "help", text: "e.g. 18 to 4" })),
-        row("Where", placeSel, tri("indoors", "Inside or out", "Indoors", "Outdoors"), tri("sneaking", "Sneaking", "While sneaking", "Not while sneaking")),
-        map("quest", "Quest stage", { keyPh: "Plugin.esp|000D62", valPh: ">=10", fresh: (o) => [form(o), ">=10"] }),
-        map("global", "Global value", { keyPh: "Plugin.esp|000D62", valPh: ">=1", fresh: (o) => [form(o), ">=1"] }),
-        map("flags", "OStim VN flags", { keyPh: "lydia.trust", valPh: ">=3", fresh: (o) => { let n = 1; while (("flag" + n) in o) n++; return ["flag" + n, ">=1"]; } }),
-        map("rank", "Relationship rank", { keyPh: "role", valPh: ">=1", fresh: (o) => [roles().find((r) => !(r in o)) || "role", ">=1"] }),
-        map("item", "Player carries", { isNum: true, keyPh: "Plugin.esp|000D62", valPh: "1", fresh: (o) => [form(o), 1] }),
-        map("nearby", "Role within (units)", { isNum: true, keyPh: "role", valPh: "600", fresh: (o) => [roles().find((r) => !(r in o)) || "role", 600] }),
-        row("Perk condition", one("condition", "Plugin.esp|000000")),
-        row("Furniture nearby", one("furniture", "bed")));
     }
 
     // scene setup
@@ -273,7 +274,7 @@
         const fq = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!f.required, onchange: (e) => { if (e.target.checked) f.required = true; else delete f.required; ch(); } }), "required");
         fx.push(ft, fr, fq);
       }
-      return sec("Scene setup", "How the OStim scene is built when this story starts it (quest and panel starts).",
+      return sec("Scene setup ? " + BuildUtil.placeName(f), "How the OStim scene is built when this story starts it (quest and panel starts).",
         h("button", { text: "Edit actor positions and Dom", onclick: () => ctx.editPairing() }),
         row("Furniture", fsel, ...fx),
         tri("undress", "Clothes at the start", [["", "OStim's setting"], ["true", "Take everything off"], ["false", "Keep them on (OStim takes nothing off, all scene)"]]), tri("auto", "OStim auto mode"), tri("postDialogue", "OStim dialogue after"));
@@ -286,7 +287,7 @@
       const m = s.mute, custom = m != null && typeof m === "object";
       const msel = h("select", { "aria-label": "Moans", disabled: custom, onchange: () => { if (msel.value === "") delete s.mute; else s.mute = true; ch(); } },
         [["", "as OStim plays them"], ["true", "muted for everyone"]].map(([v, t]) => h("option", { value: v, text: t, selected: String(m === true ? true : "") === v })));
-      const moans = row("Moans", msel, custom ? h("span", { class: "dim", text: "per person: " + Object.entries(m).map(([w, v]) => name(w) + (v ? " muted" : " on")).join(", ") }) : null);
+      const moans = row("Moans", msel, custom ? h("span", { class: "dim", text: "per actor: " + Object.entries(m).map(([w, v]) => name(w) + (v ? " muted" : " on")).join(", ") }) : null);
       const wrap = h("div", { class: "map" });
       function render() {
         clear(wrap);
@@ -297,7 +298,7 @@
           const wsel = h("select", { "aria-label": "Story climax: who", onchange: () => { e[0] = wsel.value; write(); } },
             who.concat(who.includes(e[0]) ? [] : [e[0]]).map((w) => h("option", { value: w, text: name(w), selected: w === e[0] })));
           const bsel = h("select", { "aria-label": "Story climax: scene step", onchange: () => { e[1] = bsel.value; write(); } },
-            beats.concat(beats.includes(e[1]) ? [] : [e[1]]).map((b) => h("option", { value: b, text: b, selected: b === e[1] })));
+            beats.concat(beats.includes(e[1]) ? [] : [e[1]]).map((b) => h("option", { value: b, text: BuildUtil.beatLabel(s, b), selected: b === e[1] })));
           wrap.append(h("div", { class: "row" }, wsel, h("span", { class: "dim", text: "climaxes → go to" }), bsel,
             h("button", { class: "x", text: "×", title: "Remove", "aria-label": "Remove", onclick: () => { oc.splice(i, 1); write(); render(); } })));
         });
@@ -307,17 +308,24 @@
         } }));
       }
       render();
-      return sec("During the story", "For every scene step. A scene step's own Actors row comes first.", moans, wrap);
+      return sec("Playback" + (s.mute ? " ? Moans changed" : "") + (s.onClimax ? " ? Climax destinations" : ""), "For every scene step. A scene step's own Actors row comes first.", moans, wrap);
     }
 
     function flags() {
-      return sec("Flags when it ends", "Changes OStim VN flags when the story reaches an end (completed): +1, -1 or a number.",
+      return sec("Ending flags" + (Object.keys(s.sets || {}).length ? " · " + Object.entries(s.sets).map(([k, v]) => `${k} ${v}`).join(", ") : ""), "Changes OStim VN flags when the story reaches an end (completed): +1, -1 or a number.",
         mapEditor({ get: () => s.sets, make: () => (s.sets = {}), drop: () => delete s.sets, sets: true, keyPh: "flag", valPh: "+1", addLabel: "Add flag",
           fresh: (o) => { let n = 1; while (("flag" + n) in o) n++; return ["flag" + n, "+1"]; }, onChange: ch }));
     }
 
-    return h("div", { class: "set-grid" }, when(), cast(), requires(), setup(), during(), flags());
+    const id = Store.state.scriptId;
+    const linked = window.QuestMode?.storyStarts(id) || [];
+    const gates = BuildUtil.requirementWords(CheckCore.effective(Store.scripts(), s), id);
+    const title = "Conditions" + (gates.length ? " · " + gates.join(", ") : "");
+    const gatesEntry = linked.length ? h("div", { class: "set-sec" },
+      h("button", { text: title, onclick: () => QuestMode.openConditions(linked[0].quest, linked[0].start, id) }))
+      : sec(title, "These conditions apply wherever the story starts.", conditions(s, id, ch));
+    return h("div", { class: "set-grid" }, gatesEntry, when(), cast(), setup(), during(), flags());
   }
 
-  window.BuildSettings = { summary, form, audience };
+  window.BuildSettings = { summary, form, audience, conditions };
 })();
