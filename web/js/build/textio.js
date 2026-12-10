@@ -203,11 +203,12 @@
     const name = h("input", { class: "md-name", value: guess, "aria-label": "Mod folder name", maxLength: 80 });
     const where = h("code"), out = h("div", { class: "md-report md-mod", "aria-live": "polite" });
     const modsRoot = Store.app?.modsPath || Store.app?.mods || "out/studio-mods";
+    const separator = modsRoot.includes("\\") ? "\\" : "/";
     const installRoot = Store.app?.mo2Mods;
     const nameNote = h("p", { class: "dim", "aria-live": "polite" });
     const fill = () => {
       const raw = name.value.trim(), safe = StudioNames.modFolder(raw);
-      where.textContent = `${modsRoot}/${safe || "…"}/OStimVN/scripts/${packId}/`;
+      where.textContent = [modsRoot.replace(/[\\/]$/, ""), safe || "…"].join(separator);
       nameNote.textContent = safe !== raw ? (safe ? `Adjusted for the folder name: "${safe}".` : "Use at least one letter or digit in the folder name.")
         : raw === guess && guess !== displayName ? `Adjusted the mod name "${displayName}" to use it as a folder name.` : "";
     };
@@ -276,7 +277,7 @@
         }
         out.append(h("p", { class: "okc", text: "Exported." }), h("div", { class: "md-row" }, h("code", { class: "md-path", text: r.path }), cp, extra),
           // Element.append writes a null as the text "null": no install box is an empty list
-          ...(Store.app ? [installBox(nm, installRoot)] : []),
+          ...(Store.app ? [installBox(nm, installRoot, r.plugin)] : []),
           h("p", { class: "dim", text: `${r.files.length} files: ${r.files.join(", ")}` }),
           h("p", { text: "To install it in Mod Organizer 2:" }),
           h("ol", { class: "md-steps" },
@@ -285,7 +286,7 @@
             h("li", { text: r.plugin ? `Press F5 in MO2, then tick "${nm}" in the left pane and ${r.plugin} in the right pane (Plugins). It is a light plugin: it takes no load order slot. OStim VN must be installed and enabled too.`
               : `Press F5 in MO2, then tick "${nm}" in the left pane. It has no plugin, so its place in the order doesn't matter. OStim VN must be installed and enabled too.` }),
             h("li", { text: "Start the game: OStimVN.log (Documents/My Games/Skyrim Special Edition/SKSE) lists the scripts it loaded." })));
-        const st = document.getElementById("status"); if (st) st.textContent = "Exported to " + r.rel + ".";
+        const st = document.getElementById("status"); if (st) st.textContent = "Exported to " + r.path + ".";
         Store.emit("exported", { name: nm, path: r.path, plugin: r.plugin });
       } catch (e) {
         out.append(h("p", { class: "bad", text: "Export failed: " + e.message }));
@@ -295,18 +296,19 @@
     name.focus(); name.select();
   }
 
-  // An edited destination applies to this copy. Settings still supplies the default for future exports.
-  function installBox(nm, mods) {
+  function installBox(nm, mods, plugin) {
     const box = h("div", { class: "md-col" }), msg = h("p", { "aria-live": "polite" });
-    const folder = h("input", { value: mods || "", placeholder: "Full path to an existing mods folder", "aria-label": "Install destination" });
-    const go = h("button", { class: "primary", text: mods ? "Install into MO2" : "Copy to mods folder", disabled: !mods });
+    const folder = h("input", { value: Prefs.get("installDestination") || mods || "", placeholder: "Full path to an existing mods folder", "aria-label": "Install destination" });
+    const go = h("button", { class: "primary", text: mods ? "Install into MO2" : "Copy to mods folder", disabled: !folder.value });
     folder.oninput = () => { go.disabled = !folder.value.trim(); msg.textContent = ""; };
     const run = async (body, destination, confirmMods) => {
       go.disabled = folder.disabled = true; msg.className = ""; msg.textContent = "Copying…";
       try {
         const r = await Store.api("/api/app/install-mod", { ...body, confirmMods, ...(destination === mods ? { mods } : { destination }) });
         msg.className = "okc";
-        msg.textContent = `${r.updated ? "Updated" : "Copied"} "${r.name}" to ${destination}. In MO2, press F5 (Refresh), then tick "${r.name}" in the left pane.`;
+        const tick = plugin ? ` and ${plugin} in the right pane (Plugins)` : "";
+        msg.textContent = `${r.updated ? "Updated" : "Copied"} "${r.name}" to ${destination}. In MO2, press F5 (Refresh), then tick "${r.name}" in the left pane${tick}.`;
+        await Prefs.set({ installDestination: destination === mods ? null : destination });
         Store.emit("installed", r);
       } catch (e) {
         go.disabled = false;

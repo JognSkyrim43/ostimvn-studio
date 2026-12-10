@@ -278,7 +278,7 @@ Suggestions only; skip what doesn't fit the story.
 
 const QUESTS = `## Quest starts (add_start)
 
-Set "follow": false for a Talk to start tied to a fixed place. Eligible Talk to starts offer Here / Follow me by default.
+Set "follow": true on a Talk to start to offer Here / Follow me before the story. Studio exports default to false.
 While following, activating the same speaker opens Start the scene here / Keep following / Stop following / Talk.
 Starting here checks the story and its furniture again. Talk opens the speaker's ordinary dialogue.
 A start is how the player begins a story with an actor, while a quest runs.

@@ -1104,7 +1104,7 @@
           `The player has this power while the quest runs (Magic, Powers) and casts it at ${who}. It works only when the conditions below pass.`)]
         : [field("The player says", text(st.say, (v) => { st.say = v; changed(false); }, { placeholder: "A short line for the dialogue menu", max: 200 })),
           field("They reply", text(st.reply, (v) => { st.reply = v; changed(false); }, { area: true, placeholder: "What the actor answers", max: 1000 }))];
-    const follow = h("input", { type: "checkbox", checked: st.follow !== false });
+    const follow = h("input", { type: "checkbox", checked: st.follow === true });
     follow.onchange = () => { st.follow = follow.checked; changedStart(st); };
     const moreOptions = !!st.refuse || (kind === "talk" && (st.topicPriority != null || st.follow === true));
     const w = st.when;
