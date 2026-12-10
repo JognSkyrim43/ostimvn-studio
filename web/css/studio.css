@@ -109,3 +109,6 @@ input.invalid { border-color: var(--bad) !important; }
   #top .steps button { padding: 5px 8px; gap: 5px; font-size: 13.5px; }
   #top .homebtn .ico + * { display: none; }
 }
+
+.guide-reference a { color: var(--acc); }
+.guide-reference details p { margin: 6px 0 0 1em; }

@@ -168,23 +168,23 @@
     modStep(ai) {
       return {
         id: "mod", title: "Create your mod", required: true, noMod: true, mode: "home",
-        text: (ctx) => ctx.data.pack && lib.onMod(ctx) ? `Your mod is ${q(lib.modName())}.` : document.querySelector(".md-create")
-          ? "Enter the name players will see, then choose Create mod." : (S().state.mode !== "home" ? "Go to the home page and click Create a mod." : "Click Create a mod and give it a name.") +
+        text: (ctx) => ctx.data.pack && lib.onMod(ctx) ? `Your mod is ${q(lib.modName())}.` : document.querySelector(".md-examples")
+          ? "Pick an example and choose Copy to my mods to make it yours." : document.querySelector(".md-create")
+          ? "Enter the name players will see, then choose Create mod." : (S().state.mode !== "home" ? "Go to the home page and click Create a mod." : "Choose Create a mod to begin with a blank mod, or Start from an example to edit a working mod.") +
           (lib.pack() && !ctx.data.pack ? ` Or keep working in ${q(lib.modName())}.` : "") + (ai ? " Your AI app will write into it." : ""),
         go: () => window.Home && Home.show(),
         goLabel: "Go to the home page",
-        target: () => lib.pick(".md-create input", "#homeCreate"),
+        target: () => lib.pick(".md-examples .hm-exrow button", ".md-create input", "#homeCreate"),
         get action() { return lib.pack() ? lib.useOpen : null; },
         done: (ctx) => !!ctx.data.pack && lib.onMod(ctx),
       };
     },
     exportStep() {
-      const mo2 = () => !!(S().app && S().app.mo2Mods);
       return {
         id: "export", title: "Export it as a mod", once: true,
         text: () => {
           const menu = document.getElementById("packMenu"), dlg = document.querySelector(".md-mod");
-          if (dlg) return "Click Export (it saves first)." + (mo2() ? " Open Install a copy to choose where it goes in Mod Organizer 2." : " The window then says how to copy it into Mod Organizer 2.");
+          if (dlg) return "Click Export to save and export. Open Install a copy if you want to choose a destination for a second copy.";
           return menu && menu.open ? "Click Export as mod… in the menu." : "Click the mod's name at the top to open its menu.";
         },
         go: () => { const m = document.getElementById("packMenu"); if (m) m.open = true; },
