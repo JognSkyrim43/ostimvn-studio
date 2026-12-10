@@ -506,9 +506,9 @@
     blockedStart = null;
     H.drop();
     if (frame) { frame.remove(); frame = null; }
-    await H.loadCharNames();
-    if (request !== startRequest) return;
     if (!scriptId) { fillScripts(); scriptId = $.script.value; }
+    if (scriptId) await H.loadCharNames(scriptId);
+    if (request !== startRequest) return;
     if (!scriptId || !Store.scripts()[scriptId]) {
       // nothing to play: no scene, no page, no trigger lines from an empty thread
       H.scriptId = ""; H.startBeat = "";
@@ -674,7 +674,18 @@
       $.cam.onclick = () => stageReady.then((s) => s && s.resetCamera());
       $.logbtn.onclick = () => { $.log.hidden = !$.log.hidden; $.logbtn.setAttribute("aria-pressed", String(!$.log.hidden)); if (!$.log.hidden) renderLog(); };
       $.logclear.onclick = () => { logs.length = 0; renderLog(); };
-      $.cast.addEventListener("input", (e) => { const r = e.target.dataset && e.target.dataset.role; if (r) { H.rename(r, e.target.value); check(); } });
+      let castSearch;
+      $.cast.addEventListener("input", (e) => {
+        const r = e.target.dataset.role;
+        if (!r) return;
+        const name = e.target.value;
+        H.rename(r, name); check();
+        clearTimeout(castSearch);
+        if (r !== "player") castSearch = setTimeout(async () => {
+          await H.findTypedNpc(name);
+          if (H.names[r] === name && Store.state.mode === "play") check();
+        }, 250);
+      });
       $.cursorBack.onclick = () => H.setCursor(true);
       $.noteGo.onclick = noteGo;
       $.noteEdit.onclick = noteEdit;

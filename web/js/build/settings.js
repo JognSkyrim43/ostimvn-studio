@@ -13,21 +13,76 @@
     /^(onlooker|bystander|watcher|spectator|audience)s?(?:$|[_0-9-])/i.test(role));
   const DEFAULT_TRIGGER = "manual";   // docs/versions.md section 1
 
-  // characters for the cast id field: GET /api/characters?q= (the DLL's, or the mock's), cached by id
-  const chars = {};
-  let charList = null, lastQ = null;
-  async function searchChars(q) {
-    if (q === lastQ) return; lastQ = q;
-    try {
-      const list = await Store.api("/api/characters?limit=50&q=" + encodeURIComponent(/\|/.test(q) ? "" : q));
-      list.forEach((c) => { chars[c.id] = c; });
-      charList = charList || document.getElementById("bl-chars") || document.body.appendChild(h("datalist", { id: "bl-chars" }));
-      clear(charList);
-      [{ id: "player", name: "The player" }].concat(list).forEach((c) => charList.append(h("option", { value: c.id, text: c.name + (c.race ? " (" + c.race + ")" : "") })));
-    } catch (e) { /* no character list: ids are typed by hand */ }
+  let nextCastList = 0;
+
+  function castCharacter(c, changed) {
+    const list = h("datalist", { id: "bl-chars-" + ++nextCastList });
+    const id = h("input", { class: "v", placeholder: "Name or NPC id", "aria-label": "Character", list: list.id, value: c.id || "",
+      title: 'Type a name, "player", or an NPC id such as Skyrim.esm|01347B.' });
+    const who = h("span", { class: "dim charname", "aria-live": "polite" });
+    let timer, request = 0;
+    function note(text, invalid = false) {
+      who.textContent = text;
+      who.classList.toggle("bad", invalid);
+      id.setAttribute("aria-invalid", String(invalid));
+    }
+    function save(value) {
+      if (value === (c.id || "")) return;
+      if (value) c.id = value;
+      else delete c.id;
+      changed();
+    }
+    async function lookup(commit = false) {
+      clearTimeout(timer);
+      const asked = id.value.trim(), lower = asked.toLowerCase(), token = ++request;
+      clear(list);
+      if (!asked) { note(""); return; }
+      if (lower === "player") {
+        if (commit) { id.value = "player"; save("player"); }
+        note("The player");
+        return;
+      }
+      const isId = CheckCore.CHAR_ID.test(asked);
+      if (asked.includes("|") && !isId) { note("Invalid NPC id. Use a plugin name, |, and six hexadecimal digits.", true); return; }
+      note("Searching…");
+      try {
+        const result = await Store.findNpcs(asked, isId ? 1 : 40);
+        if (token !== request || asked !== id.value.trim() || !id.isConnected) return;
+        const hits = result.list;
+        const exact = hits.filter((npc) => (isId ? npc.id : npc.name).toLowerCase() === lower);
+        const demo = result.source.startsWith("Demo data") ? " (demo data)" : "";
+        if (exact.length === 1 && (isId || commit)) {
+          if (commit) { id.value = exact[0].id; save(exact[0].id); }
+          note(exact[0].name + demo);
+        } else if (hits.length && !isId) {
+          for (const npc of hits) list.append(h("option", { value: npc.id, label: npc.name + demo }));
+          note("Choose a match" + demo, commit);
+        } else {
+          note("No match in load order" + demo + ". Check the spelling or type the NPC id.", true);
+        }
+      } catch (e) {
+        if (token === request && asked === id.value.trim()) note(e.message, !isId);
+      }
+    }
+    id.oninput = () => {
+      clearTimeout(timer); request++;
+      const value = id.value.trim();
+      // Keep the data and field in sync even if an edit needs correcting.
+      save(value);
+      if (!value || value.includes("|") || value.toLowerCase() === "player") {
+        lookup(CheckCore.CHAR_ID.test(value));
+      } else {
+        clear(list); note("Searching…");
+        timer = setTimeout(lookup, 200);
+      }
+    };
+    id.onchange = () => lookup(true);
+    id.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) lookup(true);
+    });
+    if (c.id) lookup();
+    return h("div", { class: "cast-character" }, id, list, who);
   }
-  const charName = (id) => id === "player" ? "the player" : chars[id] ? chars[id].name : CheckCore.CHAR_ID.test(id) ? (lastQ === null ? "" : "unknown id") : "pick from the list, or type <plugin>|<6 hex>";
-  const matchChar = (q) => Object.values(chars).find((c) => c.name.toLowerCase() === q.toLowerCase());
 
   function summary(s) {
     const out = [];
@@ -73,21 +128,9 @@
             const ent = Object.entries(s.cast); for (const e of ent) delete s.cast[e[0]]; for (const [a, b] of ent) s.cast[a === role ? nr : a] = b;
             role = nr; ch(); ctx.refresh();
           } });
-          const id = h("input", { class: "v", placeholder: "any partner: type a name to search", "aria-label": "Character", list: "bl-chars",
-            title: "player, or <plugin>|<6 hex> of the NPC, e.g. Skyrim.esm|0A2C8E. Type a name to search the characters (the game's, or the mock's).", value: c.id || "" });
-          const who = h("span", { class: "dim charname" });
-          const showName = () => { who.textContent = id.value ? charName(id.value) : ""; who.classList.toggle("bad", !!id.value && who.textContent === "unknown id"); };
-          id.oninput = () => {
-            const v = id.value.trim();
-            if (CheckCore.CHAR_ID.test(v)) { c.id = v; ch(); }
-            else if (!v) { delete c.id; ch(); }
-            searchChars(v).then(showName);
-            showName();
-          };
-          id.onchange = () => { if (id.value.trim() && !CheckCore.CHAR_ID.test(id.value.trim())) { const m = matchChar(id.value.trim()); if (m) { id.value = m.id; c.id = m.id; ch(); } } showName(); };
-          showName(); if (c.id) searchChars("").then(showName);
+          const character = castCharacter(c, ch);
           const opt = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.optional, onchange: (e) => { if (e.target.checked) c.optional = true; else delete c.optional; ch(); } }), "optional");
-          wrap.append(h("div", { class: "row" }, rin, id, who, opt, h("button", { class: "x", title: "Remove role", "aria-label": "Remove role", text: "×", onclick: () => {
+          wrap.append(h("div", { class: "row cast-row" }, rin, character, opt, h("button", { class: "x", title: "Remove role", "aria-label": "Remove role", text: "×", onclick: () => {
             delete s.cast[role]; if (!Object.keys(s.cast).length) delete s.cast; ch(); ctx.refresh();
           } })));
         });

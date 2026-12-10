@@ -116,6 +116,9 @@
       if (!r.ok) { const e = new Error((data && (data.detail || data.error)) || r.status + " " + r.statusText); e.status = r.status; e.data = data; throw e; }
       return data;
     },
+    findNpcs(query, limit = 40) {
+      return S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "npc", q: query, limit }));
+    },
     // asked when a file changed on disk since it was loaded: resolve true to overwrite it (an in-page window, js/build/util.js)
     confirmOverwrite: async (file, detail) => window.BuildUtil ? BuildUtil.confirmBox("File changed on disk", `${detail}. Overwrite it with the Studio's version? Keep the file on disk to reload the pack and see it.`, "Overwrite", "Keep the file on disk") : false,
     /** the OStim actor types for version slots: GET /api/actor-types (the enabled mods' "actor properties" files), plus
