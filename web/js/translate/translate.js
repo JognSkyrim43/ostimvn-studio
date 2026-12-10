@@ -18,7 +18,7 @@
   const main = () => U().mainLang();
   const meta = () => Store.translationMeta() || {};
   const name = (l) => U().langName(l);
-  const QUEST_LANGUAGE = "The exported plugin uses one language for quest titles, journal entries, objectives, dialogue topics and replies. To translate them, use a Skyrim plugin localization tool after your final export.";
+  const QUEST_LANGUAGE = "Quest titles, journal entries, objectives and dialogue come from Quests. Studio writes them as one set of strings in the exported plugin. To ship a translated quest, localize the exported .esp with a Skyrim plugin localization tool after your final export.";
 
   /** the record (pack.json "translatedFrom") changed: written with the next save */
   function metaChanged() { pending = true; }
@@ -184,7 +184,8 @@
 
     const body = h("div", { class: "tr-body" });
     root.append(body);
-    body.append(h("p", { id: "tr-quest-language", class: "tr-note", text: QUEST_LANGUAGE }));
+    body.append(h("p", { id: "tr-quest-language", class: "tr-note" }, QUEST_LANGUAGE, " ",
+      Store.quests(false) ? h("button", { class: "link", text: "Open Quests", onclick: () => Store.setMode("quest") }) : null));
     body.append(h("p", { class: "tr-intro" },
       `Your stories are written in ${name(M)}. A translation is optional: a text without one shows in ${name(M)} in game. ` +
       "Here only the words of the translation change; scene steps, lines and choices are edited in Stories. To let an AI chat translate everything at once, use Export for an AI, then Import from an AI."));

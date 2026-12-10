@@ -224,12 +224,12 @@
       id: "quest", title: "Quests: a line that starts it", mode: "quest",
       text: () => {
         if (S().state.mode !== "quest") return `Click ${lib.stepName("quest")} at the top.`;
-        if (!lib.quests().length) return "A quest gives the player a line to pick when talking to someone, and the line starts your story. Click New quest and give it a title.";
+        if (!lib.quests().length) return "A quest gives the player a line to pick when talking to someone, and the line starts your story. Click New quest for a blank quest, or Meet later at a place and time to set up a meeting.";
         const all = lib.starts();
-        if (!all.length) return "Click + Start.";
+        if (!all.length) return "Click + Start, or use Meet later at a place and time for a scheduled meeting.";
         const [, st] = all.find(([, s]) => lib.startNeeds(s)) || all[0];
         const need = lib.startNeeds(st), m = S().quests(false);
-        if (need === "npc") return "Pick who the player talks to." + (m && Object.keys(m.npcs || {}).length ? "" : " The list is empty at first: Add an actor… finds them, e.g. Lydia.");
+        if (need === "npc") return "Pick who the player talks to. For a scheduled meeting, use Meet later at a place and time in Quests." + (m && Object.keys(m.npcs || {}).length ? "" : " The list is empty at first: Add an actor… finds them, e.g. Lydia.");
         if (need === "say") return st.interact != null ? "Write the prompt's word, e.g. Pet." : st.spell != null ? "Name the spell." : `Write what the player says to ${lib.npcName(st)}. Write your own, or copy and paste this one: You look like you need a break. Walk with me?`;
         return `Write what ${lib.npcName(st)} replies. Write your own, or copy and paste: Gladly. Lead the way.`;
       },

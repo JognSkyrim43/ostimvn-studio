@@ -240,7 +240,7 @@
     // Build the quest files in memory so they can be published with the saved stories.
     const qm = window.QuestCore && window.Esp ? Store.quests(false) : null;
     const hasQuests = !!(qm && Object.keys(qm.quests).length);
-    const qchk = hasQuests ? QuestCore.check(qm, { scripts: Store.scripts(), npcOf: Store.npc }) : null;
+    const qchk = hasQuests ? QuestCore.check(qm, { scripts: Store.scripts(), npcOf: Store.npc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes }) : null;
     const body = h("div", { class: "md-col" },
       h("p", { text: "Exports the saved mod to a folder you can share. You can choose a mods folder and install a copy after export." }),
       h("p", {}, "Mod folder ", where),

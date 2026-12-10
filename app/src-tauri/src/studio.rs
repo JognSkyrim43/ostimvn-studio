@@ -725,9 +725,14 @@ pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
     };
     let mods = match j.get("destination") {
         Some(value) => {
-            let Some(dir) = value.as_str().map(Path::new).filter(|m| m.is_absolute() && m.is_dir()) else {
-                return err(400, "invalid destination", Some("Enter the full path to an existing mods folder.".into()));
+            let Some(dir) = value.as_str().map(Path::new).filter(|m| m.is_absolute()) else {
+                return err(400, "invalid destination", Some("Enter the full path to a folder.".into()));
             };
+            if !dir.is_dir() {
+                let detail = if dir.exists() { "The install destination is a file. Choose a folder." }
+                    else { "The install folder doesn't exist. Choose an existing folder or create it first." };
+                return err(400, "invalid destination", Some(detail.into()));
+            }
             dir
         }
         None => {
