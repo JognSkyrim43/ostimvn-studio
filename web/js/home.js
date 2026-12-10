@@ -285,7 +285,7 @@
         h("span", { class: "hm-meta", text: s ? [plural(s.stories, "story", "stories"), s.quests ? plural(s.quests, "quest", "quests") : ""].filter(Boolean).join(" · ") : "" }),
         h("span", { class: "hm-when", text: s ? ago(s.mtime) : "" })));
     }
-    if (!mods.length) list.append(h("p", { class: "dim", text: `No mods yet. Create one, or start from an example. They are kept in ${packsRoot()}/.` }));
+    if (!mods.length) list.append(h("p", { class: "dim", text: `No mods yet. Create one, or start from an example. They are kept in ${Store.app?.packsPath || packsRoot() + "/"}.` }));
     const w = window.OsvMcpBridge ? OsvMcpBridge.words() : { cls: "off", text: "No AI assistant connected" };
     aiWords = w.text;
     const saved = window.Tour && !Tour.active() && Tour.saved();

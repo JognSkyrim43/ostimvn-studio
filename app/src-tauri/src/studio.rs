@@ -474,19 +474,26 @@ pub fn export(l: &Layout, j: &Value, scene_assets: Option<&Path>) -> Reply {
     // The authoring model keeps the meeting editor settings. The game reads the generated
     // onEnd.globals effects and the plugin conditions, so the published JSON follows core's schema.
     let mut runtime_quests = Value::Object(quests.clone());
-    let mut has_meetings = false;
+    let mut runtime_changed = false;
     for quest in runtime_quests.get_mut("quests").and_then(Value::as_object_mut).into_iter().flat_map(|q| q.values_mut()) {
         for start in quest.get_mut("starts").and_then(Value::as_array_mut).into_iter().flatten() {
             if let Some(start) = start.as_object_mut() {
-                has_meetings |= start.remove("meeting").is_some();
+                runtime_changed |= start.remove("meeting").is_some();
+                // Older Studio packs omitted follow. Core treats a missing key as opting in.
+                if start.contains_key("say") && !start.contains_key("follow")
+                    && !["on", "interact", "spell"].iter().any(|key| start.contains_key(*key))
+                {
+                    start.insert("follow".into(), Value::Bool(false));
+                    runtime_changed = true;
+                }
                 if let Some(fids) = start.get_mut("fids").and_then(Value::as_object_mut) {
-                    has_meetings |= fids.remove("meetingFrom").is_some();
-                    has_meetings |= fids.remove("meetingUntil").is_some();
+                    runtime_changed |= fids.remove("meetingFrom").is_some();
+                    runtime_changed |= fids.remove("meetingUntil").is_some();
                 }
             }
         }
     }
-    if has_meetings {
+    if runtime_changed {
         if let Err(e) = fs::write(dst.join("quests.json"), pretty(&runtime_quests)) {
             return output_error(e);
         }
@@ -589,6 +596,7 @@ pub fn export(l: &Layout, j: &Value, scene_assets: Option<&Path>) -> Reply {
     if let Err(e) = output::publish(stage, &mod_, name, &written, old.as_deref()) {
         return output_error(e);
     }
+    written.push(output::MARKER.into());
     (200, json!({ "ok": true, "path": mod_.to_string_lossy(), "rel": format!("{}/{name}", l.mods_label), "pack": pid, "files": written, "plugin": plugin }))
 }
 
@@ -846,6 +854,32 @@ pub fn all_scripts(l: &Layout) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn export_keeps_follow_opt_in() {
+        let tmp = tempfile::tempdir().unwrap();
+        let layout = Layout::portable(tmp.path(), tmp.path(), tmp.path());
+        let pack = tmp.path().join("packs").join("test-pack");
+        fs::create_dir_all(&pack).unwrap();
+        fs::write(pack.join("pack.json"), r#"{"id":"test-pack"}"#).unwrap();
+        fs::write(pack.join("scripts.json"), r#"{"test-story":{"title":"At the inn"}}"#).unwrap();
+        let quests = json!({ "quests": { "test": { "starts": [
+            { "id": "old-talk", "say": "Hello." },
+            { "id": "escort", "say": "Come with me.", "follow": true },
+            { "id": "prompt", "interact": "Greet" }
+        ] } } });
+        fs::write(pack.join("quests.json"), pretty(&quests)).unwrap();
+
+        let (status, response) = export(&layout, &json!({ "dir": "my-packs/test-pack", "name": "Test Pack" }), None);
+        assert_eq!(status, 200, "{response}");
+        let folder = Path::new(response["path"].as_str().unwrap());
+        let published: Value = serde_json::from_slice(&fs::read(folder.join("OStimVN/scripts/test-pack/quests.json")).unwrap()).unwrap();
+        let starts = &published["quests"]["test"]["starts"];
+        assert_eq!(starts[0]["follow"], false);
+        assert_eq!(starts[1]["follow"], true);
+        assert!(starts[2].get("follow").is_none());
+        assert_eq!(fs::read_to_string(pack.join("quests.json")).unwrap(), pretty(&quests));
+    }
 
     // The app had its own API_VERSION = 2 while the DLL had 3, so it hid every "api": 3 pack (all watch stories).
     #[test]

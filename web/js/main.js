@@ -7,6 +7,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const MODES = ["home", "build", "play", "quest", "translate"];
+  const SETTINGS_RETURN = "osv.studio.settings-return";
 
   function showMode(m) {
     document.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("on", b.dataset.mode === m); if (b.getAttribute("role") === "tab") b.setAttribute("aria-selected", String(b.dataset.mode === m)); });
@@ -86,6 +87,17 @@
       $("newPack").title = `A new, empty mod in ${packsRoot()}/`;
       $("exportMod").title = `The saved mod as a Mod Organizer 2 mod folder in ${Store.app.mods}/`;
       const st = BuildUtil.h("a", { class: "button", href: "/app/setup.html?settings=1", title: "Game data, scan, folders, how you work", text: "Settings" });
+      st.addEventListener("click", async (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        const saved = await Autosave.flush();
+        const { pack, mode, scriptId, beatId } = Store.state;
+        try {
+          sessionStorage.removeItem(SETTINGS_RETURN);
+          if (saved && pack) sessionStorage.setItem(SETTINGS_RETURN, JSON.stringify({ dir: pack.dir, mode, scriptId, beatId, history: BuildHistory.snapshot() }));
+        } catch (e) { /* the browser can limit session storage */ }
+        location.href = st.href;
+      });
       $("save").before(st);
     }
     $("exportMod").onclick = () => window.BuildText && BuildText.openExportMod();
@@ -136,12 +148,22 @@
     const known = (d) => (d && packs.some((p) => p.dir === d) ? d : "");
     // the list as it is now: a mod made or copied in this session is remembered too
     const mine = (d) => (d && (Store.state.packs || packs).some((p) => p.dir === d && p.editable !== false && p.dir.startsWith(packsRoot() + "/")) ? d : "");
-    const dir = known(q.get("pack")) || mine(Prefs.get("lastMod"));
+    let returning = null;
+    if (q.has("fromSettings")) {
+      try {
+        returning = JSON.parse(sessionStorage.getItem(SETTINGS_RETURN) || "null");
+        sessionStorage.removeItem(SETTINGS_RETURN);
+      } catch (e) { /* no stored editor session */ }
+    }
+    const dir = known(q.get("pack")) || known(returning?.dir) || mine(Prefs.get("lastMod"));
     if (dir) await Store.loadPack(dir);
     Store.on("pack", (p) => { if (p && mine(p.dir) && p.dir !== Prefs.get("lastMod")) Prefs.set({ lastMod: p.dir }); });
-    if (q.get("script")) Store.select(q.get("script"), q.get("beat") || undefined);
+    if (returning?.dir === dir) {
+      Store.select(returning.scriptId, returning.beatId);
+      BuildHistory.resume(returning.history);
+    } else if (q.get("script")) Store.select(q.get("script"), q.get("beat") || undefined);
     // the home page on every launch, unless a link asks for a mode
-    Store.setMode(Store.state.pack && q.get("mode") || "home");
+    Store.setMode(Store.state.pack && (q.get("mode") || (returning?.dir === dir && returning.mode)) || "home");
     if (Store.state.mode === "home") Home.render();
     if (q.get("guide") === "ai" || q.get("guide") === "hand") {
       const guide = q.get("guide");
@@ -151,7 +173,10 @@
       Prefs.set({ guide });
       Tour.start(guide);
     }
-    else if (Tour.saved() && !q.get("mode")) Tour.resume();
+    else {
+      const tour = Tour.saved();
+      if (tour && !q.get("mode") && (!returning || !tour.data?.pack || tour.data.pack === dir)) Tour.resume();
+    }
     window.StudioReady = true;   // for tools/studio-e2e.js
   }
   addEventListener("load", () => start().catch((e) => { $("status").textContent = "Start failed: " + e.message; console.error(e); }));

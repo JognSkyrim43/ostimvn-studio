@@ -182,8 +182,9 @@ fn export_mod_file_and_install() {
     let (s, v) = call(&f.app, "POST", "/api/studio/export", Some(json!({"dir": "examples/demo/OStimVN/scripts/demo", "name": "My Demo"})));
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["rel"], json!("Documents/OStim VN Studio/mods/My Demo"));
-    assert_eq!(v["files"], json!(["OStimVN/scripts/demo/pack.json", "OStimVN/scripts/demo/scripts.json", "README.txt", "meta.ini"]));
+    assert_eq!(v["files"], json!(["OStimVN/scripts/demo/pack.json", "OStimVN/scripts/demo/scripts.json", "README.txt", "meta.ini", "ostimvn-studio.json"]));
     let mod_ = f.root.join("Documents/OStim VN Studio/mods/My Demo");
+    assert!(mod_.join("ostimvn-studio.json").is_file());
     let readme = std::fs::read_to_string(mod_.join("README.txt")).unwrap();
     assert!(readme.contains("  Hi\r\n") && !readme.contains("demo-1"));
     assert!(readme.contains("  SceneProps.esp\r\n"));

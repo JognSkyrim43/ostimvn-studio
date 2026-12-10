@@ -277,7 +277,7 @@
         fx.push(ft, fr, fq);
       }
       return sec("Scene setup ? " + BuildUtil.placeName(f), "How the OStim scene is built when this story starts it (quest and panel starts).",
-        h("button", { text: "Edit actor positions and Dom", onclick: () => ctx.editPairing() }),
+        h("button", { text: "Edit cast positions and Lead", onclick: () => ctx.editPairing() }),
         row("Furniture", fsel, ...fx),
         tri("undress", "Clothes at the start", [["", "OStim's setting"], ["true", "Take everything off"], ["false", "Keep them on (OStim takes nothing off, all scene)"]]), tri("auto", "OStim auto mode"), tri("postDialogue", "OStim dialogue after"));
     }

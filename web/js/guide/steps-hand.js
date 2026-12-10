@@ -57,7 +57,7 @@
         const to = [...new Set(named.map((c) => c.next).filter((n) => n && n !== bid && beats[n]))];
         if (to.length < 2) { best = best || "Send each choice to its own scene step: pick New scene step… in each choice's list."; continue; }
         const empty = to.find((n) => !lib.beatLines(beats[n]));
-        if (empty) { best = best || `Write a line in scene step ${q(empty)} (the highlighted one). A choice that leads to an empty step gets stuck in game.`; continue; }
+        if (empty) { best = best || `Write a line in ${BuildUtil.beatLabel(s, empty)} (the highlighted scene step). A choice that leads to an empty step gets stuck in game.`; continue; }
         const stuck = window.OsvStuck ? OsvStuck.story(s) : [];
         if (stuck.length) return `${BuildUtil.beatLabel(s, stuck[0].beat)} ${stuck[0].why}: the story would get stuck there.`;
         return "";
@@ -321,6 +321,7 @@
     },
     {
       id: "link", title: "Back to Quests: play the story", mode: "quest",
+      alreadyText: "A quest start already links to a story and has its ending set.",
       text: () => {
         if (S().state.mode !== "quest") return `Click ${lib.stepName("quest")} at the top.`;
         if (!lib.storyStarts().length) return "On your start, under Then the story, pick your story.";

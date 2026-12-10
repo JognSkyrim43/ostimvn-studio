@@ -102,8 +102,7 @@
     const prof = el("select", { "aria-label": `Profile for ${i.name}`, disabled: !i.profiles.length },
       el("option", { value: "", text: "Choose a profile…", disabled: true }),
       i.profiles.map((p) => el("option", { value: p, text: p === i.selectedProfile ? `${p} (last used in MO2)` : p })));
-    if (i.profiles.includes(currentProfile)) prof.value = currentProfile;
-    else prof.value = "";
+    prof.value = [currentProfile, i.selectedProfile].find((p) => i.profiles.includes(p)) || "";
     const radio = el("input", { type: "radio", name: "src", "aria-label": `MO2: ${i.name}`, disabled: !i.profiles.length });
     const readiness = el("div", { class: "dim", role: "status" });
     const updateReadiness = () => {
@@ -111,7 +110,7 @@
       readiness.textContent = r
         ? `${r.scenes ? "OStim scenes found" : "No OStim scenes"} · ${r.ostimVn == null ? "OStim VN status unknown" : r.ostimVn ? "OStim VN enabled" : "OStim VN off"}`
         : prof.value ? "Profile readiness unknown." : i.profiles.length
-          ? (i.selectedProfile ? `Last used in MO2: ${i.selectedProfile}. Choose the profile you want Studio to read.` : "Choose the profile you want Studio to read.")
+          ? "Choose the profile you want Studio to read."
           : "No profiles found.";
     };
     const row = el("div", { class: "choice" }, radio,
@@ -166,7 +165,8 @@
     d.instances.forEach((i) => {
       const current = i.dir === info.source?.instance;
       const row = instanceRow(i, current ? info.source.profile : null);
-      rows.push({ current, row, ready: i.profileReadiness?.[row.querySelector("select").value]?.scenes });
+      const profile = row.querySelector("select").value;
+      rows.push({ current, row, ready: i.profileReadiness?.[profile]?.scenes, recommended: !!profile });
       found.append(row);
     });
     d.gameData.forEach((g) => {
@@ -175,7 +175,7 @@
       found.append(row);
     });
     if (!rows.length) found.append(el("p", { class: "dim", text: "No MO2 instance found. Enter its folder below." }));
-    const best = rows.find((r) => r.current) || rows.find((r) => r.ready);
+    const best = rows.find((r) => r.current) || rows.find((r) => r.ready) || rows.find((r) => r.recommended);
     if (best && !choice) best.row.click();
   }
   async function usePath(p) {

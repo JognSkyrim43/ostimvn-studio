@@ -124,7 +124,7 @@
     const list = h("div", { class: "qm-extlist" });
     const target = h("p", { class: "qm-help" });
     U().clear(body);
-    body.append(h("p", { class: "qm-help", text: `${x.plugin}: ${index.quests.length} quests, ${index.npcs.length} actors, ${index.globals.length} globals, ${index.factions.length} factions, ${index.topics.length} dialogue topics. Masters: ${index.masters.join(", ") || "none"}.` }),
+    body.append(h("p", { class: "qm-help", text: `${x.plugin}: ${index.quests.length} quests, ${index.npcs.length} actor${index.npcs.length === 1 ? "" : "s"}, ${index.globals.length} globals, ${index.factions.length} factions, ${index.topics.length} dialogue topics. Masters: ${index.masters.join(", ") || "none"}.` }),
       target, h("div", { class: "qm-row" }, tabs, filter), list);
     const draw = () => {
       const ctxNow = ctx.current();

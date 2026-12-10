@@ -63,11 +63,12 @@
   };
   const roleLabels = { player: "Player", partner: "Partner", partner2: "Partner 2", partner3: "Partner 3", narrator: "Narrator" };
   U.partnerRole = (story, role) => {
-    if (!story || !/^partner[2-9]?$/.test(role)) return null;
+    if (!story || Object.hasOwn(story.cast || {}, role) || !/^partner[2-9]?$/.test(role)) return null;
     const order = U.positionRoles(story, true);
     const slots = CheckCore.sceneSlots(CheckCore.firstScene(story, Store.state.scenes)?.[1]);
-    const seat = order.length === slots.length && order.length ? U.castSeating(story, order, slots).order : null;
-    const others = (seat ? seat.map((i) => order[i]) : order).filter((r) => r !== "player" && story.cast?.[r]?.id !== "player");
+    const seating = order.length === slots.length && order.length ? U.castSeating(story, order, slots).order : null;
+    const others = (seating ? seating.map((i) => order[i]) : order)
+      .filter((r) => r !== "player" && story.cast?.[r]?.id !== "player");
     return others[(Number(role.slice(7)) || 1) - 1] || null;
   };
   U.roleName = (story, role, sid) => {

@@ -376,9 +376,14 @@
             if (!positionPanel.isConnected) return;
             rememberOrder();
             const c = placement.cast[role] = { ...draft.cast[role] };
-            if (rows[i] && !rows[i].role) {
-              rows[i].role = role;
-              rows[i].label = npc?.name || roleLabel(role, i);
+            const row = rows.find((r) => r.role === role) || rows[i];
+            if (row && !row.role) {
+              row.role = role;
+              row.label = npc?.name || roleLabel(role, i);
+            }
+            if (row) {
+              const slot = BuildUtil.characterSlot(npc);
+              if (rows.indexOf(row) >= originalCount && row.type === slot?.type && row.sex === "*") row.sex = slot.sex;
               drawRows();
             }
             if (npc) {
@@ -446,6 +451,8 @@
           } });
           positionTools.append(search, h("p", { class: "dim", text: "Slot numbers follow the animation file. Physical placement comes from the pose or 3D preview. For a different slot order, find a scene that supports it." }));
         }
+        if (dom.length && scene?.actors?.length && !scene.actors.some((slot) => slot?.dominant))
+          positionTools.append(h("p", { class: "dim", role: "status", text: "The opening scene has no dominant-slot tags. OStim treats slot 1 as dominant and fits the scene’s actor requirements first." }));
         if (predicted && slots.some((_, i) => actor(roles[i]) !== predicted[i]))
           positionTools.append(h("p", { class: "bad", role: "status", text: "OStim is expected to change this order to fit the opening scene." }));
         else if (seated.why === "sexes")

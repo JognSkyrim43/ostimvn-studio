@@ -521,7 +521,9 @@
     const actorName = (id) => names.get(id.toLowerCase()) || ctx.npcOf?.(id)?.name || "an actor missing from the character list";
     const storyName = (id) => `story '${txt(scripts[id]?.title) || id}'`;
     const cannotFollow = "The current load order doesn’t list them as a follower or someone you can recruit.";
-    const add = (level, where, msg, quest, start, todo) => items.push({ level, where, msg, quest: quest || "", start: start || "", ...(todo ? { todo: true } : {}) });
+    const add = (level, where, msg, quest, start, todo, scriptId) => items.push({
+      level, where, msg, quest: quest || "", start: start || "", ...(todo ? { todo: true } : {}), ...(scriptId ? { scriptId } : {}),
+    });
     if (!isObj(model)) { add("error", "quests.json", "is not a JSON object"); return done(items); }
     if (model.dialogueRefusals != null && typeof model.dialogueRefusals !== "boolean")
       add("error", "quests.json", "dialogueRefusals must be true or false");
@@ -756,7 +758,7 @@
           // requires.nearby the story can't say how near, and the player isn't told why it doesn't play
           const near = isObj(e.requires) && isObj(e.requires.nearby) ? e.requires.nearby : {};
           const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near) && !summoned(r, x.id.toLowerCase())).map(([, x]) => actorName(x.id));
-          if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Must be near the player” in Conditions so the player knows who needs to be there.`, qk, st.id);
+          if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Must be near the player” in Conditions so the player knows who needs to be there.`, qk, st.id, false, sid);
         }
         if (hasSummons && cc && plays.some((id) => isObj(scripts[id]))) {
           const spawned = summons.map((x) => summonActor(m, x, ctx));
@@ -1414,8 +1416,10 @@
       for (const st of q.starts) {
         if (!isObj(st)) continue;
         const qs = state.quests[qk];
-        const r = isEvent(st) && state.where?.fighting === true ? { ok: false, failed: ["the player is in combat"] }
-          : qs && qs.running ? evalConditions(conditionsOf(m, qk, st), (c) => condValue(m, state, qk, st, c), () => gameDays(state)) : { ok: false, failed: ["the quest is not running"] };
+        const blocked = isEvent(st) && state.where?.fighting === true ? "the player is in combat"
+          : qs?.running ? "" : "the quest is not running";
+        const r = blocked ? { ok: false, failed: [blocked] }
+          : evalConditions(conditionsOf(m, qk, st), (c) => condValue(m, state, qk, st, c), () => gameDays(state));
         const npc = m.npcs[st.npc] || {};
         const type = formOf(state, st.npc, m);
         const npcSex = npc.female === true ? "F" : npc.female === false ? "M" : type === "npc" ? "F" : "*";
@@ -1433,7 +1437,8 @@
         out.push({ quest: qk, start: st.id, how: kind, npc: st.npc, npcName: npcName(m, st.npc), npcType: type, npcSex,
           event: kind === "event" ? st.on : undefined, at: st.on === "hour" ? st.at : undefined,
           scriptEvent: kind === "event" && st.on === "script" ? st.event : undefined,
-          say: wordOf(st), reply: kind === "talk" ? st.reply : "", story: stories[0] || "", stories, pick: pickOf(st), choices, shown: r.ok, why: r.failed, version });
+          say: wordOf(st), reply: kind === "talk" ? st.reply : "", story: stories[0] || "", stories, pick: pickOf(st), choices, shown: r.ok, why: r.failed,
+          ...(blocked ? { blocked } : {}), version });
       }
     }
     return out;

@@ -107,7 +107,7 @@
     const startCount = beatId !== effective.start ? BuildUtil.slots(startScene).length : 0;
     const castCount = CheckCore.castRoles(effective).length;
     const listedCount = castCount ? castCount + Number(!effective.watch)
-      : !effective.watch && BuildUtil.questSpeaker(effective, Store.state.scriptId) ? 2 : 0;
+      : !effective.watch && BuildUtil.questSpeaker(effective, Store.state.scriptId)?.id ? 2 : 0;
     const actorCount = listedCount || startCount;
     const pairingCount = CheckCore.pairingSlots(pairing)?.length;
     const pairingNote = listedCount && pairingCount > listedCount
@@ -285,16 +285,12 @@
     const r = anchor.getBoundingClientRect(), W = Math.min(560, innerWidth - 24);
     el.style.width = W + "px";
     el.style.left = Math.max(12, Math.min(r.left, innerWidth - W - 12)) + "px";
-    const tourHeight = parseFloat(getComputedStyle(document.body).getPropertyValue("--tour-height")) || 0;
-    const bottom = innerHeight - tourHeight - 12;
-    const below = bottom - r.bottom - 4, above = r.top - 56;
-    if (below >= 320 || below >= above) {
-      el.style.top = Math.min(r.bottom + 4, bottom - 220) + "px";
-      el.style.maxHeight = Math.max(220, below) + "px";
-    } else {
-      el.style.bottom = Math.max(innerHeight - r.top + 4, tourHeight + 12) + "px";
-      el.style.maxHeight = above + "px";
-    }
+    const dock = parseFloat(getComputedStyle(document.body).getPropertyValue("--tour-height")) || 0;
+    const limit = innerHeight - dock - 8;
+    const aboveEdge = Math.min(r.top - 4, limit), belowEdge = r.bottom + 4;
+    const below = limit - belowEdge, above = aboveEdge - 52;
+    if (below >= 320 || below >= above) { el.style.top = belowEdge + "px"; el.style.maxHeight = Math.max(0, below) + "px"; }
+    else { el.style.bottom = innerHeight - aboveEdge + "px"; el.style.maxHeight = Math.max(0, above) + "px"; }
     st.outside = (e) => { if (!el.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) close(); };
     st.key = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     addEventListener("pointerdown", st.outside, true); addEventListener("keydown", st.key, true);
