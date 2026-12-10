@@ -1282,11 +1282,11 @@
       : null;
     const moreOptions = !!st.refuse || (kind === "talk" && (st.topicPriority != null || (!st.summon && st.follow === true)));
     const w = st.when;
-    const moreConditions = !!(w.follower || w.hour || w.form || (w.pairing && w.pairing !== "any") || w.affection != null
+    const moreConditions = !!(w.form || (w.pairing && w.pairing !== "any") || w.affection != null
       || [w.flags, w.quests, w.globals, w.factions].some((o) => Object.keys(o || {}).length));
     const groups = storyGroups(st);
     const conditions = more(st, h("summary", { "data-section": "Conditions", text: "Conditions" }),
-      moreConditions || !!w.where && Object.keys(w.where).length > 0 ||
+      !!w.follower || !!w.hour || moreConditions || !!w.where && Object.keys(w.where).length > 0 ||
       groups.some(([id, s]) => U().requirementWords(CheckCore.effective(scripts(), s), id).length));
     conditions.classList.add("qm-conditions");
     const afterwards = [e.stage != null && `Stage ${e.stage}`, (e.complete || QC.stageOf(q, e.stage)?.complete) && "completes quest",
@@ -1315,7 +1315,7 @@
       h("div", { class: "qm-col" },
           field("This quest after the start", thenStage),
           more(st, h("summary", { "data-section": "Afterwards", text: "Afterwards" + (afterwards.length ? " · " + afterwards.join(", ") : "") }),
-            !!extraEffects.length || !!QC.cooldownOf(st) || !!e.complete && !QC.stageOf(q, e.stage)?.complete,
+            !!e.summon || !!QC.cooldownOf(st) || !!e.complete && !QC.stageOf(q, e.stage)?.complete,
             !QC.stageOf(q, e.stage)?.complete ? h("label", { class: "qm-check" }, complete, " Complete the quest") : null,
             againField(st),
             summonField(m, st, e),
@@ -1333,8 +1333,9 @@
     conditions.append(h("div", { class: "qm-col qm-show-conditions" },
       h("h4", { text: kind === "event" ? "Run this start when" : kind === "spell" ? "Use this spell when" : interact ? "Show this prompt when" : "Show this line when" }),
       stageCond(m, qk, q, st), whereCond(m, st),
-      more(st, "More conditions", moreConditions, kind === "event" && st.on === "hour" ? null : hourCond(st),
-            h("label", { class: "qm-check" }, follower, ` ${who} follows the player`),
+      kind === "event" && st.on === "hour" ? null : hourCond(st),
+      h("label", { class: "qm-check" }, follower, ` ${who} follows the player`),
+      more(st, "Game and mod conditions", moreConditions,
             formCond(m, st),
             pairingCond(m, st),
             affectionCond(m, st),
