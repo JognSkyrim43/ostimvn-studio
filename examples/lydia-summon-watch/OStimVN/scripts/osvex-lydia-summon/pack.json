@@ -1,0 +1,55 @@
+{
+  "name": "By the atronach's light",
+  "author": "OStim VN examples",
+  "api": 4,
+  "id": "osvex-lydia-summon",
+  "category": "Examples",
+  "order": 14,
+  "summary": "Talk to Lydia while she follows you, then watch her summoned flame atronach. Requires OCreatures.",
+  "requires": [
+    {
+      "name": "OCreatures",
+      "link": null,
+      "detect": {
+        "scene": "OCr"
+      },
+      "for": "The flame atronach actor type and the OCrAtronachFlameIdleFX scene."
+    },
+    {
+      "name": "OCreatures - Billyy (fork)",
+      "link": null,
+      "detect": {
+        "plugin": "SLALAnimObjBillyy.esp"
+      },
+      "for": "The idle scene's animation assets."
+    }
+  ],
+  "translatedFrom": {
+    "ru": {
+      "osvex-lydia-summon-watch/title": [
+        "By the atronach's light",
+        "В свете атронаха"
+      ],
+      "osvex-lydia-summon-watch/light/line/0": [
+        "From the trail, you watch Lydia shield her eyes from the glow.",
+        "Стоя на тропе, вы видите, как Лидия прикрывает глаза от яркого света."
+      ],
+      "osvex-lydia-summon-watch/light/choice/0": [
+        "Keep watching",
+        "Продолжить наблюдать"
+      ],
+      "osvex-lydia-summon-watch/light/choice/1": [
+        "Leave",
+        "Уйти"
+      ],
+      "osvex-lydia-summon-watch/end/line/0": [
+        "Lydia takes one last look down the trail.",
+        "Лидия бросает последний взгляд вдоль тропы."
+      ],
+      "osvex-lydia-summon-watch/leave/line/0": [
+        "You leave Lydia to finish looking.",
+        "Вы уходите, оставляя Лидию осматривать тропу."
+      ]
+    }
+  }
+}

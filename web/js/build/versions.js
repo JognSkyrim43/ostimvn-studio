@@ -156,8 +156,7 @@
         const npc = r === "partner" ? speaker : Store.npc(source.cast?.[r]?.id);
         const slot = BuildUtil.characterSlot(npc) || inferred[i] || cur?.[i] || openingSlots[i];
         const type = slot?.type || "npc";
-        const matching = cur?.filter((entry) => entry.type === type) || [];
-        return { type, sex: type === "npc" ? slot?.sex || "*" : matching.length === 1 ? matching[0].sex : "*" };
+        return { type, sex: type === "npc" ? slot?.sex || "*" : "*" };
       });
       const taken = ctx.members(mainId).map((id) => key(eff(id).pairing));
       const player = displayRoles.findIndex((r) => isPlayer(source, r));
@@ -383,7 +382,7 @@
           positionTools.append(h("button", { text: "Use this order", onclick: () => { rememberOrder(); drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
         if (dom.length || (placement.dom === null && current.setup?.dominant !== undefined))
           positionTools.append(h("button", { text: "Clear Dom selections", onclick: () => { placement.dom = []; drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
-        if (count < 4) positionTools.append(h("button", { class: "add", text: "Add a person", onclick: appendActor }));
+        if (count < 4) positionTools.append(h("button", { class: "add", text: "Add an actor", onclick: appendActor }));
         if (openingBeat && roles.length) {
           const search = h("button", { text: "Find scenes for this slot order", onclick: () => {
             const beat = clone(placement.beat || current.beats[openingBeat]);
@@ -489,7 +488,7 @@
         if (editing) positionList.lastElementChild?.querySelector("select")?.focus();
         else focusRow(rows.length - 1);
       }
-      const addRow = h("button", { class: "add", text: "Add a person", onclick: appendActor });
+      const addRow = h("button", { class: "add", text: "Add an actor", onclick: appendActor });
       if (addOnOpen) { addOnOpen = false; appendActor(); }
       else drawRows();
 

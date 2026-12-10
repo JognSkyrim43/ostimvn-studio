@@ -258,7 +258,7 @@
       text: () => S().state.mode !== "build" ? `Click ${lib.stepName("build")} at the top.`
         : !Object.keys(lib.stories()).length ? "Click + New story. A story is what plays during the OStim scene: the lines, the choices, the animations."
         : BuildUtil.castLabel(CheckCore.effective(S().scripts(), S().script()) || {}, S().state.scriptId)
-          ? "Click the cast under the title to change who is in the story. Use Add a person to open another slot."
+          ? "Click the cast under the title to change who is in the story. Use Add an actor to open another slot."
           : "Click the pairing under the title to pick who is in the story, for example Man + Woman. Any pair is fine too.",
       go: () => lib.toBuild(),
       goLabel: "Open Stories",

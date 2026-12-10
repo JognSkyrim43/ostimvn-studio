@@ -286,7 +286,7 @@
       const m = s.mute, custom = m != null && typeof m === "object";
       const msel = h("select", { "aria-label": "Moans", disabled: custom, onchange: () => { if (msel.value === "") delete s.mute; else s.mute = true; ch(); } },
         [["", "as OStim plays them"], ["true", "muted for everyone"]].map(([v, t]) => h("option", { value: v, text: t, selected: String(m === true ? true : "") === v })));
-      const moans = row("Moans", msel, custom ? h("span", { class: "dim", text: "per person: " + Object.entries(m).map(([w, v]) => name(w) + (v ? " muted" : " on")).join(", ") }) : null);
+      const moans = row("Moans", msel, custom ? h("span", { class: "dim", text: "per actor: " + Object.entries(m).map(([w, v]) => name(w) + (v ? " muted" : " on")).join(", ") }) : null);
       const wrap = h("div", { class: "map" });
       function render() {
         clear(wrap);

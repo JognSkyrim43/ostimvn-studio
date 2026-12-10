@@ -322,7 +322,7 @@
       return wrap;
     }
 
-    // "Then": the story's end leads on to another story with the same people, on other furniture (beat.then)
+    // "Then": the story's end leads on to another story with the same actors, on other furniture (beat.then)
     function thenRow(s, b) {
       const all = Store.scripts(), mine = s.versionOf != null ? all[s.versionOf] : s;
       const stories = Object.keys(all).filter((k) => all[k] && typeof all[k] === "object" && all[k].versionOf == null && all[k] !== mine);
@@ -345,10 +345,10 @@
       const row = h("div", { class: "for then-row" }, h("span", { class: "dim", text: "Then:" }),
         storySel("story", t && t.story, "nothing (the scene ends)"));
       if (!t) {
-        // going somewhere: a new story on that furniture with the same people, led to from here
+        // going somewhere: a new story on that furniture with the same actors, led to from here
         const st = (CheckCore.effective(Store.scripts(), s) || {}).setup, here = st && st.furniture && typeof st.furniture === "object" ? String(st.furniture.type || "").toLowerCase() : "";
         const kinds = BuildUtil.furnitureTypes().filter((x) => !(here && CheckCore.furnitureChildOf(x, here)));
-        const move = h("select", { "aria-label": "Move them to other furniture", title: "Makes a new story on that furniture with the same people; this end leads on to it" },
+        const move = h("select", { "aria-label": "Move them to other furniture", title: "Makes a new story on that furniture with the same actors; this end leads on to it" },
           h("option", { value: "", text: "or move them to…" }), kinds.map((x) => h("option", { value: x, text: "a " + BuildUtil.furnitureName(x) + " (new story)" })));
         move.onchange = () => {
           const f = move.value; if (!f) return;
@@ -366,7 +366,7 @@
         types.map((x) => h("option", { value: x, text: "they move to a " + BuildUtil.furnitureName(x) })));
       fsel.value = cur;
       fsel.onchange = () => put("furniture", fsel.value);
-      row.append(h("span", { class: "dim", text: "with the same people," }), fsel,
+      row.append(h("span", { class: "dim", text: "with the same actors," }), fsel,
         h("span", { class: "dim", text: "If none is near:" }), storySel("fallback", t.fallback, "the scene ends"));
       return row;
     }
@@ -658,7 +658,7 @@
       const e = CheckCore.effective(Store.scripts(), s), p = e.pairing, cast = BuildUtil.castLabel(e, Store.state.scriptId);
       return h("div", { class: "for" }, h("span", { class: "dim", text: label + ":" }),
         h("button", { class: "for-btn", title: "Edit cast and actor positions", onclick: ctx.editPairing }, cast || BuildUtil.pairingName(p), h("span", { class: "caret", "aria-hidden": "true", text: " ▾" })),
-        ctx.canAddPerson() ? h("button", { class: "add-person", text: "Add a person", onclick: ctx.addPerson }) : null,
+        ctx.canAddPerson() ? h("button", { class: "add-person", text: "Add an actor", onclick: ctx.addPerson }) : null,
         p == null && !cast ? h("span", { class: "dim", text: "OStim VN plays it with anyone in the scene." }) : null, ...extra);
     }
 

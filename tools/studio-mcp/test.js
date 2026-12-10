@@ -908,6 +908,19 @@ async function questOrder() {
     appendFormIds();
     r = await call("add_start", { pack: QP, quest: "claw", id: "new-wake", how: "event", on: "wake", on_end: { stage: 30 } });
     ok(good(r), "append a wake start after assigning the old IDs", r.text);
+    const summon = { base: "Skyrim.esm|0204C0", as: "flame" };
+    const summonArgs = { pack: QP, quest: "claw", id: "summon-test", how: "event", on: "wake", summon,
+      on_end: { summon: [{ ...summon, fx: "none" }], stage: 20 } };
+    r = await call("add_start", summonArgs);
+    ok(good(r) && JSON.parse(fs.readFileSync(path.join(QA, "pack.json"), "utf8")).api === 4,
+      "add_start writes summon and raises the pack API", r.text);
+    const { summon: omitted, ...replaceSummon } = summonArgs;
+    r = await call("add_start", { ...replaceSummon, on_end: { stage: 30 }, replace: true });
+    const patch = await call("edit_quest", { pack: QP, quest: "claw", start: "summon-test", summon: { ...summon, dismiss: "never" } });
+    const afterSummon = JSON.parse(fs.readFileSync(questFile, "utf8")).quests.claw.starts.find((x) => x.id === "summon-test");
+    ok(good(r) && good(patch) && afterSummon.summon.dismiss === "never" && afterSummon.onEnd.summon[0].fx === "none" && afterSummon.onEnd.stage === 30,
+      "MCP replacement and patch keep unedited summon effects", patch.text);
+    await call("edit_quest", { pack: QP, quest: "claw", remove_start: "summon-test" });
     const beforeExport = await call("preview_quest", { pack: QP, talk: [{ event: "wake" }] });
     appendFormIds();
     const afterExport = await call("preview_quest", { pack: QP, talk: [{ event: "wake" }] });
@@ -1038,7 +1051,7 @@ async function readingHints() {
   ok(its.every((x) => x.level === "warn"), "all of them are warnings", r.text);
   await call("edit_story", { pack: PACK, story: "osvtest-read-ff", delete: true });
   await call("edit_story", { pack: PACK, story: "osvtest-read", delete: true });
-  // a fuller night: no build-up, one position; the same people on a bed with no "then" between
+  // a fuller night: no build-up, one position; the same actors on a bed with no "then" between
   const f = { "osvtest-full": { title: "Full", pairing: "MF", start: "a", beats: {
       a: { scene: "OStim2PCowgirlHoldingBodyMF", say: [{ who: "partner", text: "Now." }], climax: "now", next: "b" },
       b: { say: [{ who: "partner", text: "Again tomorrow." }], end: true } } },
@@ -1050,13 +1063,13 @@ async function readingHints() {
   const fi = ((r.json && r.json.items) || []).filter((x) => /^osvtest-full/.test(x.story || "")), fh = (re) => fi.find((x) => x.level === "warn" && re.test(x.msg));
   ok(fh(/^no build-up before the first sex step 'a'/) && /add_beat/.test(fh(/^no build-up/).fix), "a sex step with nothing before it: a hint with a fix", r.text);
   ok(fh(/^only one sex position/) && /next_scenes/.test(fh(/^only one sex position/).fix), "one sex position: a hint", r.text);
-  ok(fh(/^same people as 'osvtest-full'/) && /"then"/.test(fh(/^same people as/).fix), "same people on a bed with no then: a hint", r.text);
+  ok(fh(/^same actors as 'osvtest-full'/) && /"then"/.test(fh(/^same actors as/).fix), "same actors on a bed with no then: a hint", r.text);
   ok(/the night could have more/.test(r.json.next_step || ""), "check's next_step suggests more", r.json && r.json.next_step);
   r = await call("edit_beat", { pack: PACK, story: "osvtest-full", beat: "a", set: { end: true } });
   ok(/\(sex\) ends the story\. What can follow/.test((r.json && r.json.next_step) || ""), "edit_beat: the sex step ends the story, next_step says what can follow", r.text);
   r = await call("edit_beat", { pack: PACK, story: "osvtest-full", beat: "a", set: { end: true, then: { story: "osvtest-full-bed", furniture: "bed" } } });
   r = await call("check", { pack: PACK });
-  ok(!((r.json && r.json.items) || []).some((x) => /^same people as/.test(x.msg)), "joined with then: no hint", r.text);
+  ok(!((r.json && r.json.items) || []).some((x) => /^same actors as/.test(x.msg)), "joined with then: no hint", r.text);
   await call("edit_story", { pack: PACK, story: "osvtest-full", delete: true });
   await call("edit_story", { pack: PACK, story: "osvtest-full-bed", delete: true });
 }

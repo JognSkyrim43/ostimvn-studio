@@ -654,7 +654,7 @@ function namesFor(rec) {
     const t = String((a && a.type) || "npc").toLowerCase();
     if (t && t !== "npc") return t.replace(/[_-]+/g, " ");
     const s = String((a && a.intendedSex) || "").toLowerCase();
-    return s === "male" ? "man" : s === "female" ? "woman" : "person";
+    return s === "male" ? "man" : s === "female" ? "woman" : "actor";
   });
   return base.map((b, i) => {
     const same = base.filter((x) => x === b).length;

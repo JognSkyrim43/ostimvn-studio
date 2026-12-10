@@ -82,14 +82,14 @@
   }
   /** Find a character in the load order by name or base NPC id. */
   let pickingCharacter = false;
-  function pickCharacter(exclude = new Set(), title = "Add an actor") {
+  function pickCharacter(exclude = new Set(), title = "Add an actor", creaturesOnly = false) {
     if (pickingCharacter) return Promise.resolve(null);
     pickingCharacter = true;
-    return searchCharacters(exclude, title).finally(() => { pickingCharacter = false; });
+    return searchCharacters(exclude, title, creaturesOnly).finally(() => { pickingCharacter = false; });
   }
-  function searchCharacters(exclude, title) {
+  function searchCharacters(exclude, title, creaturesOnly) {
     return new Promise((resolve) => {
-      const q = h("input", { placeholder: "Name or NPC id", "aria-label": "Character name" });
+      const q = h("input", { placeholder: creaturesOnly ? "Creature name or NPC id" : "Name or NPC id", "aria-label": "Character name" });
       const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim", "aria-live": "polite" });
       let result = null, timer = 0, searching = null, shown = null, request = 0;
       const d = U().dialog(title, h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => resolve(result));
@@ -118,14 +118,14 @@
           return;
         }
         if (token !== request || asked !== q.value.trim()) return;
-        const found = data.list.filter((c) => QC.CHAR.test(c.id) && !exclude.has(c.id.toLowerCase()));
+        const found = data.list.filter((c) => QC.CHAR.test(c.id) && !exclude.has(c.id.toLowerCase()) && (!creaturesOnly || pickerKind(c)));
         if (!found.length && isId) q.setAttribute("aria-invalid", "true");
         note.textContent = (data.source.startsWith("Demo data") ? "Demo data. " : "") + (found.length
           ? "Pick an actor, or press Enter for the first result."
           : "No match in your load order. Check the spelling or type the NPC id.");
         const groups = new Map();
         const hits = found.map((c) => {
-          const kind = !isId && pickerKind(c);
+          const kind = (!isId || creaturesOnly) && pickerKind(c);
           if (kind) {
             if (!groups.has(kind.type)) groups.set(kind.type, []);
             groups.get(kind.type).push(c);
@@ -134,14 +134,15 @@
         });
         for (const [c, kind] of hits) {
           const group = kind && groups.get(kind.type);
-          if (!group || group.length === 1) list.append(h("div", { role: "listitem" }, pick(c)));
+          if (!group || (!creaturesOnly && group.length === 1)) list.append(h("div", { role: "listitem" }, pick(c)));
           else if (group[0] === c) {
             const { name, type } = kind;
-            const typical = group.find((n) => n.name.toLowerCase() === name.toLowerCase() && /^Skyrim\.esm\|/i.test(n.id) &&
-              n.edid?.toLowerCase() === "enc" + type) || c;
+            const vanilla = (n, prefix) => n.name.toLowerCase() === name.toLowerCase() && /^Skyrim\.esm\|/i.test(n.id) &&
+              n.edid?.toLowerCase() === prefix + type;
+            const typical = (creaturesOnly && group.find((n) => vanilla(n, "mag_summon"))) || group.find((n) => vanilla(n, "enc")) || c;
             list.append(h("div", { role: "listitem" },
               pick(typical, name, typical.id),
-              h("details", {}, h("summary", { text: `More · ${group.length} records` }),
+              creaturesOnly ? null : h("details", {}, h("summary", { text: `More · ${group.length} records` }),
                 group.map((n) => pick(n, n.name, [U().npcDetails(n), n.edid !== n.name && n.edid].filter(Boolean).join(" · "))))));
           }
         }
@@ -776,21 +777,116 @@
       extended mod's own scene, docs/extend-a-mod.md). Shown in words, each removable; Extend a mod adds them */
   function endingsField(m, st) {
     const en = isObj(st.endings) ? st.endings : {};
-    if (!Object.keys(en).length) return null;
+    const all = scripts();
+    const mains = new Set(QC.storiesOf(st).map((id) => all[id]?.versionOf || id));
+    const beats = [...new Set(Object.entries(all).filter(([id, s]) => mains.has(s?.versionOf || id))
+      .flatMap(([, s]) => Object.entries(s.beats || {}).filter(([, b]) => b?.end === true).map(([id]) => id)))];
+    const unused = beats.filter((id) => !Object.hasOwn(en, id));
+    if (!Object.keys(en).length && !unused.length) return null;
     const box = h("div", { class: "qm-flags" });
     for (const [beat, e] of Object.entries(en)) {
       const parts = [];
       if (isObj(e)) {
         for (const [k, n] of Object.entries(isObj(e.quests) ? e.quests : {})) parts.push(`${(m.quests[k] && m.quests[k].title) || (window.QuestExtend && QuestExtend.label(k)) || k} to stage ${n}`);
         if (e.stage != null) parts.push(`this quest to stage ${e.stage}`);
-        for (const k of Object.keys(e)) if (!["quests", "stage"].includes(k)) parts.push(k);
+        for (const k of Object.keys(e)) if (!["quests", "stage", "summon"].includes(k)) parts.push(k);
       }
       const rm = h("button", { class: "x", text: "×", "aria-label": "Remove the ending " + beat });
       rm.onclick = () => { delete st.endings[beat]; if (!Object.keys(st.endings).length) delete st.endings; changed(true); };
-      box.append(h("div", { class: "qm-row" }, h("span", { text: `Ends on "${beat}": ${parts.join(", ") || "nothing more"}` }), rm));
+      box.append(h("div", { class: "qm-row" }, h("span", { text: `Ends on "${beat}"${parts.length ? ": " + parts.join(", ") : ""}` }), rm));
+      if (isObj(e)) box.append(summonField(m, st, e));
     }
+    if (unused.length) box.append(select([["", "+ Choose an ending beat"], ...unused.map((id) => [id, id])], "", (id) => {
+      if (!id) return;
+      (st.endings ||= {})[id] = {};
+      changedStart(st);
+    }, "Add effects for an ending beat"));
     return h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: "If the story ends on a beat" }), box,
       h("p", { class: "qm-help", text: "Added to the effects above when the story ends on that end beat (Extend a mod adds \"original\": their own scene)." }));
+  }
+  function summonField(m, st, owner, onChange) {
+    const beforeStory = owner === st && QC.storiesOf(st).length > 0;
+    const details = h("details", { class: "qm-more qm-summon" });
+    const summary = h("summary");
+    const body = h("div", { class: "qm-flags" });
+    details.append(summary, body);
+    function draw() {
+      const entries = QC.summonList(owner.summon);
+      const labelOf = (id) => pickerKind(Store.npc(id) || {})?.name || Store.npc(id)?.name;
+      const refresh = () => {
+        summary.textContent = entries.length ? QC.summonWords(m, owner.summon, labelOf) : "Then a creature appears…";
+        for (const button of body.querySelectorAll("[data-summon-base]")) {
+          const id = button.dataset.summonBase;
+          button.textContent = labelOf(id) || id;
+        }
+      };
+      refresh();
+      if (entries.some((x) => x?.base && !Store.npc(x.base))) {
+        const loaded = owner.summon;
+        Store.loadCastNpcs([], entries.map((x) => ({ id: x?.base }))).then(() => {
+          if (loaded === owner.summon && details.isConnected) refresh();
+        });
+      }
+      U().clear(body);
+      const write = (next) => {
+        if (!next.length) delete owner.summon;
+        else owner.summon = Array.isArray(owner.summon) || next.length > 1 ? next : next[0];
+        if (!QC.isStageOnlyEvent(st)) delete st.parallelStages;
+        onChange?.();
+        changed(false);
+        draw();
+      };
+      entries.forEach((item, index) => {
+        const update = (key, value, fallback) => {
+          const next = { ...item };
+          if (value === fallback) delete next[key]; else next[key] = value;
+          write(entries.map((old, i) => i === index ? next : old));
+        };
+        const anchors = [["player", "The player"], ...Object.keys(m.npcs).filter((k) => k !== "player").map((k) => [k, QC.npcName(m, k)]),
+          ...entries.slice(0, index).filter((x) => x?.as).map((x) => [x.as, labelOf(x.base) || x.as])];
+        if (item?.at && !anchors.some(([key]) => key === item.at)) anchors.push([item.at, item.at]);
+        const role = h("input", { value: item?.as || "", "aria-label": "Summoned actor's cast role" });
+        const feedback = h("span", { class: "qm-help bad", role: "status", hidden: true });
+        role.oninput = () => {
+          role.removeAttribute("aria-invalid");
+          feedback.hidden = true;
+        };
+        role.onchange = () => {
+          const issue = QC.summonRoleIssue(role.value, entries.some((x, i) => i !== index && x?.as === role.value));
+          if (issue) {
+            role.setAttribute("aria-invalid", "true");
+            feedback.textContent = issue;
+            feedback.hidden = false;
+            return;
+          }
+          write(entries.map((x, i) => i === index ? { ...x, as: role.value } : x?.at === item?.as ? { ...x, at: role.value } : x));
+        };
+        body.append(h("div", { class: "qm-row" },
+          h("button", { class: "link", "data-summon-base": item?.base || null, text: labelOf(item?.base) || item?.base || "Choose creature…", onclick: async () => {
+            const npc = await pickCharacter(new Set(), "Choose a creature", true);
+            if (npc) update("base", npc.id);
+          } }),
+          h("button", { class: "x", text: "×", "aria-label": "Remove summon", onclick: () => write(entries.filter((_, i) => i !== index)) })),
+          field("Appears near", select(anchors, item?.at || "player", (v) => update("at", v, "player"), "Appears near")),
+          field("Cast role", role), feedback,
+          field("Summon effect", select([["conjure", "On"], ["none", "Off"]], item?.fx || "conjure", (v) => update("fx", v, "conjure"), "Summon effect")),
+          field(beforeStory ? "After this story" : "Dismiss the creature",
+            select(beforeStory ? [["end", "Leaves"], ["never", "Stays"]]
+              : [["end", "After a later story uses it or on reload"], ["never", "Never"]],
+            item?.dismiss || "end", (v) => update("dismiss", v, "end"), "Summoned creature dismissal")));
+      });
+      if (entries.length < 4) body.append(h("button", { class: "add", text: "+ Choose a creature", onclick: async () => {
+        const npc = await pickCharacter(new Set(), "Choose a creature", true);
+        if (!npc) return;
+        const roles = QC.storiesOf(st).flatMap((id) => Object.entries(CheckCore.effective(scripts(), scripts()[id])?.cast || {}));
+        const taken = (key) => key === "player" || entries.some((x) => x?.as === key);
+        const matching = roles.find(([key, actor]) => !taken(key) && actor?.id?.toLowerCase() === npc.id.toLowerCase());
+        const as = matching?.[0] || slug(pickerKind(npc)?.name || npc.name, taken, "creature");
+        write([...entries, { base: npc.id, as }]);
+      } }));
+    }
+    draw();
+    return details;
   }
   /** the form the actor must be in for the start: any, human, or a creature form ("Only as a werewolf") */
   function formCond(m, st) {
@@ -1106,7 +1202,10 @@
           field("They reply", text(st.reply, (v) => { st.reply = v; changed(false); }, { area: true, placeholder: "What the actor answers", max: 1000 }))];
     const follow = h("input", { type: "checkbox", checked: st.follow === true });
     follow.onchange = () => { st.follow = follow.checked; changedStart(st); };
-    const moreOptions = !!st.refuse || (kind === "talk" && (st.topicPriority != null || st.follow === true));
+    const followOption = kind === "talk" && QC.storiesOf(st).length
+      ? h("div", { hidden: !!st.summon }, h("label", { class: "qm-check" }, follow, " Offer Follow me before the story"))
+      : null;
+    const moreOptions = !!st.refuse || (kind === "talk" && (st.topicPriority != null || (!st.summon && st.follow === true)));
     const w = st.when;
     const moreConditions = !!(w.follower || w.hour || w.form || (w.pairing && w.pairing !== "any") || w.affection != null
       || [w.flags, w.quests, w.globals, w.factions].some((o) => Object.keys(o || {}).length));
@@ -1117,9 +1216,10 @@
       h("div", { class: "qm-grid" },
         ...words,
         storyPicker(m, st),
+        summonField(m, st, st, () => { if (followOption) followOption.hidden = !!st.summon; }),
         kind === "talk" || (QC.storiesOf(st).length && kind !== "event") ? more(st, "More start options", moreOptions,
           kind === "talk" ? topicPriorityField(st) : null,
-          kind === "talk" && QC.storiesOf(st).length ? h("label", { class: "qm-check" }, follow, " Offer Follow me before the story") : null,
+          followOption,
           QC.storiesOf(st).length ? field(interact ? "If no story can play now, a notice says" : "If no story can play now, they say", text(st.refuse, (v) => { if (v) st.refuse = v; else delete st.refuse; changed(false); }, { placeholder: "Not now." })) : null) : null),
       h("div", { class: "qm-cols" },
         h("div", { class: "qm-col" }, h("h4", { text: kind === "event" ? "It happens only when" : kind === "spell" ? "The spell works when" : interact ? "The prompt shows when" : "The line shows when" }),
@@ -1139,6 +1239,7 @@
           field("This quest", thenStage),
           h("label", { class: "qm-check" }, complete, " Complete the quest"),
           againField(st),
+          summonField(m, st, e),
           more(st, "More effects", false,
             h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: "Flags" }), flagRows(e.flags, "end", setObj(e, "flags"))),
             affectionEnd(m, st),
@@ -1349,7 +1450,7 @@
     clearTimeout(sideTimer);
     sideTimer = setTimeout(() => {
       const m = model(); if (!m || !root) return;
-      const check = QC.check(m, { scripts: scripts(), npcOf: Store.npc });
+      const check = QC.check(m, { scripts: scripts(), npcOf: Store.npc, missingNpc: Store.missingNpc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes });
       const box = root.querySelector(".qm-checks"); if (box) fillChecks(box, check);
       root.querySelectorAll("[data-words]").forEach((p) => {
         const q = m.quests[sel.quest], st = q && q.starts.find((x) => x.id === p.dataset.words);
@@ -1380,8 +1481,8 @@
     }
     if (!m.quests[sel.quest]) sel = { quest: Object.keys(m.quests)[0] || "", start: "" };
     const stories = scripts();
-    const check = QC.check(m, { scripts: stories, npcOf: Store.npc });
-    Store.loadCastNpcs(Object.values(stories), Object.values(m.npcs)).then((updated) => {
+    const check = QC.check(m, { scripts: stories, npcOf: Store.npc, missingNpc: Store.missingNpc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes });
+    Store.loadCastNpcs(Object.values(stories), [...Object.values(m.npcs), ...QC.summonBases(m).map((id) => ({ id }))]).then((updated) => {
       if (updated && Store.state.mode === "quest" && model() === m) sideSoon();
     });
     const main = h("div", { class: "qm-main" });
