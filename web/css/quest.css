@@ -34,6 +34,8 @@
 .qm .cnt.w { background: color-mix(in srgb, var(--acc) 20%, transparent); color: var(--acc); }
 .qm-person { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 12px; }
 .qm-person .ti { flex: 1; min-width: 0; font-weight: 500; }
+.qm-person:has(.qm-replace) { flex-wrap: wrap; }
+.qm-person .qm-replace { flex-basis: 100%; text-align: left; font-size: 12px; }
 .qm-checks { display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
 .qm-chk { text-align: left; background: transparent; border: 0; padding: 4px 6px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .qm-chk:hover { background: var(--panel2); }
@@ -173,6 +175,9 @@ details.qm-fopenrow[open] > .qm-fopen { margin-top: 4px; }
 
 .qm-found { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; }
 .qm-pick { text-align: left; background: transparent; border: 1px solid transparent; }
+.qm-found .qm-pick { display: block; width: 100%; }
+.qm-found details { margin: 0 0 4px 12px; }
+.qm-found summary { cursor: pointer; }
 .qm-pick:hover, .qm-pick:focus-visible { background: var(--panel2); border-color: var(--line); }
 
 /* Play mode: the quest panel */
