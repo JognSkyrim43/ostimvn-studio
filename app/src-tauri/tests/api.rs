@@ -37,7 +37,7 @@ fn fixture() -> Fx {
     let data = root.join("Game/Data");
     write(&data.join("Skyrim.esm"), "");
     write(&data.join("SKSE/Plugins/OStim.dll"), "");
-    write(&data.join("SKSE/Plugins/OStim/scenes/OStimStandingMF.json"), &scene(r#"{"intendedSex": "male", "tags": ["Dominant"]}, {"intendedSex": "female"}"#, ""));
+    write(&data.join("SKSE/Plugins/OStim/scenes/OStim2P/OStimStandingMF.json"), &scene(r#"{"intendedSex": "male", "tags": ["Dominant"]}, {"intendedSex": "female"}"#, ""));
     write(&data.join("SKSE/Plugins/OStim/scenes/OAR/OARKissFF.json"), &scene(r#"{"intendedSex": "female", "type": "Npc"}, {"intendedSex": "female"}"#, r#", "furniture": "bed""#));
     write(&data.join("SKSE/Plugins/OStim/actor properties/wolf.json"), r#"{"type": "Wolf"}"#);
     write(&data.join("SKSE/Plugins/OStim/furniture types/bed.json"), r#"{"supertype": "none"}"#);
@@ -49,7 +49,10 @@ fn fixture() -> Fx {
     write(&mo2.join("mods/Top Pack/skse/plugins/ostim/scenes/TopSceneMM.json"), &scene(r#"{"intendedSex": "male"}, {"intendedSex": "male"}"#, ""));
     write(&mo2.join("mods/Disabled/SKSE/Plugins/OStim/scenes/NotThere.json"), &scene("", ""));
     write(&mo2.join("mods/Someone Else/readme.txt"), "not ours");
-    // plugins: the top mod's copy wins a name; a disabled mod's and the base game's are not listed
+    // Only active plugins are listed, with their highest-priority file.
+    write(&mo2.join("profiles/Default/plugins.txt"), "*Their Mod.esp\nInactive.esp\n");
+    write(&mo2.join("mods/Top Pack/Inactive.esp"), "TES4 inactive");
+    write(&mo2.join("overwrite/Their Mod.esp"), "TES4 overwrite");
     write(&mo2.join("mods/Top Pack/Their Mod.esp"), "TES4 top");
     write(&mo2.join("mods/OStim Standalone/Their Mod.esp"), "TES4 lower");
     write(&mo2.join("mods/Top Pack/scripts/TheirQuestFragments.pex"), "pex top");
@@ -231,16 +234,19 @@ fn game_data_from_data_folder_and_mo2() {
     let (_, scenes) = call(&f.app, "GET", "/api/scenes", None);
     let by_id = |id: &str| scenes.as_array().unwrap().iter().find(|s| s["id"] == id).cloned().unwrap();
     let s = by_id("OStimStandingMF");
-    assert_eq!(s["pack"], json!("Data"));
+    assert_eq!(s["pack"], json!("OStim2P"));
+    assert_eq!(s["base"], true);
     assert_eq!(s["actors"], json!([{"intendedSex": "male", "dominant": true}, {"intendedSex": "female"}]));
     let s = by_id("OARKissFF");
     assert_eq!((s["pack"].as_str(), s["furniture"].as_str()), (Some("OAR"), Some("bed")));
     assert_eq!(s["actors"][0]["type"], json!("npc"));
+    assert_eq!(s["base"], false);
     // scene-ids: a base id, a typo, and an unknown one
-    let (_, ids) = call(&f.app, "GET", "/api/studio/scene-ids?ids=OStimStandingMF,OStimStandinMF,Other", None);
+    let (_, ids) = call(&f.app, "GET", "/api/studio/scene-ids?ids=OStimStandingMF,OStimStandinMF,OARKissFF,Other", None);
     assert_eq!(ids["OStimStandingMF"]["base"], json!(true));
     assert_eq!(ids["OStimStandinMF"]["near"], json!(["OStimStandingMF"]));
     assert_eq!(ids["Other"], json!({"base": false, "near": null}));
+    assert_eq!(ids["OARKissFF"]["base"], false);
 
     // an MO2 profile: enabled mods only, the top of modlist.txt wins, folder names in any case
     let mo2 = f.root.join("MO2");
@@ -256,10 +262,11 @@ fn game_data_from_data_folder_and_mo2() {
 
     // "Extend a mod": the plugins of the enabled mods, and one plugin's bytes
     let (_, plugins) = call(&f.app, "GET", "/api/studio/plugins", None);
-    assert_eq!(plugins, json!([{"name": "Their Mod.esp", "mod": "Top Pack", "size": 8}]));
+    assert_eq!(plugins, json!([{"name": "Their Mod.esp", "mod": "Overwrite", "size": 14}]));
     let r = raw(&f.app, "GET", "/api/studio/plugin?name=their%20mod.esp", Vec::new(), None, None);
-    assert_eq!((r.status, r.body.as_slice()), (200, b"TES4 top".as_slice()));
+    assert_eq!((r.status, r.body.as_slice()), (200, b"TES4 overwrite".as_slice()));
     assert_eq!(call(&f.app, "GET", "/api/studio/plugin?name=Hidden.esp", None).0, 404);
+    assert_eq!(call(&f.app, "GET", "/api/studio/plugin?name=Inactive.esp", None).0, 404);
     // a loose compiled script as the game loads it (the top mod wins, any case), never a disabled mod's or a path
     let r = raw(&f.app, "GET", "/api/studio/script?name=theirquestfragments", Vec::new(), None, None);
     assert_eq!((r.status, r.body.as_slice()), (200, b"pex top".as_slice()));
@@ -268,22 +275,39 @@ fn game_data_from_data_folder_and_mo2() {
 }
 
 #[test]
-fn scan_without_skeleton_reports_it() {
+fn scan_reports_base_count_and_hides_previous_previews() {
     let f = fixture();
     let data = f.root.join("Game/Data");
-    call(&f.app, "POST", "/api/app/source", Some(json!({"kind": "data", "data": data.to_string_lossy()})));
-    assert_eq!(call(&f.app, "POST", "/api/app/scan", Some(json!({"previews": "all"}))).0, 202);
+    // Switching away from an MO2 profile clears its implicit install destination.
+    let mo2 = f.root.join("MO2");
+    let env = Env { data: Some(data.clone()), mo2_instance: Some(mo2.clone()), ..Env::default() };
+    let app = App::new(f.app.layout.clone(), env, None, Box::new(NoHooks)).without_origin_check();
+    assert_eq!(call(&app, "POST", "/api/app/source", Some(json!({"kind": "mo2", "instance": mo2}))).0, 200);
+    let (_, info) = call(&app, "GET", "/api/app/info", None);
+    assert_eq!(info["source"]["kind"], "mo2");
+    assert!(info["mo2Mods"].is_string());
+
+    // The old export includes a scene that was removed from the source.
+    write(&f.root.join("state/anim/index.json"), r#"{"scenes":{"Removed":{"speeds":[{"clips":["old.bin"]}]}}}"#);
+    call(&app, "POST", "/api/app/source", Some(json!({"kind": "data", "data": data.to_string_lossy()})));
+    assert!(call(&app, "GET", "/api/app/info", None).1["mo2Mods"].is_null());
+    assert_eq!(call(&app, "POST", "/api/app/scan", Some(json!({"previews": "base"}))).0, 202);
     let mut st = Value::Null;
     for _ in 0..200 {
-        st = call(&f.app, "GET", "/api/app/scan", None).1;
+        st = call(&app, "GET", "/api/app/scan", None).1;
         if st["running"] == json!(false) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     assert_eq!(st["result"]["scenes"], json!(2), "{st}");
+    assert_eq!(st["result"]["baseScenes"], 1);
+    assert_eq!(call(&app, "GET", "/anim/index.json", None).0, 404);
+    let (_, scenes) = call(&app, "GET", "/api/scenes", None);
+    assert_eq!(scenes.as_array().unwrap().len(), 2);
+    assert!(scenes.as_array().unwrap().iter().all(|s| s["id"] != "Removed"));
     assert!(st["result"]["warning"].as_str().unwrap().contains("skeleton"));
-    assert_eq!(call(&f.app, "GET", "/api/app/info", None).1["lastScan"]["scenes"], json!(2));
+    assert_eq!(call(&app, "GET", "/api/app/info", None).1["lastScan"]["scenes"], json!(2));
 }
 
 #[test]

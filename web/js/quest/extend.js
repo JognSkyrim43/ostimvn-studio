@@ -13,7 +13,6 @@
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const U = () => window.BuildUtil;
   const h = (...a) => U().h(...a);
-  const cache = new Map();   // plugin name (lower case) -> Promise<index>
   let forms = new Map();     // "<plugin>|<id>" (lower case) -> { kind, label } of the loaded plugins
   const scripts = new Map(); // the .pex reads (js/pex-read.js findScene's cache), shared by every plugin
   const scenes = new Map();  // "<quest id>|<stage>" -> Promise<{ kind, via, strings } | null>
@@ -36,22 +35,16 @@
     return String(x.name || x.plugin || "the mod").replace(/\.(esp|esm|esl)$/i, "");
   }
 
-  /** a plugin's index (read once per page) */
-  function load(Store, name) {
-    const k = String(name).toLowerCase();
-    if (!cache.has(k)) {
-      const p = (async () => {
-        const r = await fetch("/api/studio/plugin?name=" + encodeURIComponent(name));
-        if (!r.ok) { let msg = r.status + " " + r.statusText; try { msg = (await r.json()).error || msg; } catch (e) { /* not json */ } throw new Error(msg); }
-        const bytes = new Uint8Array(await r.arrayBuffer());
-        const index = await window.PluginRead.read(bytes, { name, inflate: typeof DecompressionStream === "function" ? window.PluginRead.browserInflate : null });
-        for (const [id, f] of window.PluginRead.forms(index)) forms.set(id, f);
-        return index;
-      })();
-      p.catch(() => cache.delete(k));
-      cache.set(k, p);
-    }
-    return cache.get(k);
+  async function load(Store, name) {
+    const path = "/api/studio/plugin?name=" + encodeURIComponent(name);
+    const r = await fetch(path);
+    if (!r.ok) { let msg = r.status + " " + r.statusText; try { msg = (await r.json()).error || msg; } catch (e) { /* not json */ } throw new Error(msg); }
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    // TES4's localized flag is at byte 8 of the record header.
+    const strings = bytes[8] & 0x80 ? await Store.api(path + "&strings=1") : null;
+    const index = await window.PluginRead.read(bytes, { name, strings, inflate: typeof DecompressionStream === "function" ? window.PluginRead.browserInflate : null });
+    for (const [id, f] of window.PluginRead.forms(index)) forms.set(id, f);
+    return index;
   }
   /** "Hunting The Huntress (quest)" for a form id of a loaded plugin, else "" */
   function label(id) {

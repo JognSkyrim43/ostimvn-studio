@@ -12,6 +12,8 @@ pub struct Instance {
     pub dir: PathBuf,
     pub game: String,
     pub mods: PathBuf,
+    pub overwrite: PathBuf,
+    pub data: Option<PathBuf>,
     pub profiles: PathBuf,
     pub profile_list: Vec<String>,
     pub selected_profile: Option<String>,
@@ -110,6 +112,9 @@ pub fn read_instance(path: &Path) -> Option<Instance> {
     });
     let base = base.unwrap_or_else(|| dir.clone());
     let mods = resolve(&dir, &base, ini_map.get("settings/mod_directory"), "mods");
+    let overwrite = resolve(&dir, &base, ini_map.get("settings/overwrite_directory"), "overwrite");
+    let data = ini_map.get("general/gamepath").filter(|p| !p.is_empty())
+        .and_then(|p| crate::util::path_ci(&resolve(&dir, &base, Some(p), ""), &["Data"]));
     let profiles = resolve(&dir, &base, ini_map.get("settings/profiles_directory"), "profiles");
     let mut profile_list: Vec<String> = std::fs::read_dir(&profiles)
         .into_iter()
@@ -127,6 +132,8 @@ pub fn read_instance(path: &Path) -> Option<Instance> {
         portable,
         dir,
         mods,
+        overwrite,
+        data,
         profiles,
         profile_list,
     })

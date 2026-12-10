@@ -3,7 +3,7 @@
 //! from MO2, its VFS shows every enabled mod there), or an MO2 profile's enabled mods read from outside MO2.
 
 use crate::settings::Source;
-use crate::util::{levenshtein, load_json_object, path_ci, walk_files};
+use crate::util::{file_ci, levenshtein, load_json_object, path_ci, walk_files};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -12,35 +12,94 @@ pub struct GameData {
     /// (name, folder), highest priority first.
     pub layers: Vec<(String, PathBuf)>,
     /// Base OStim's scenes folder (for the typo check and the slots of base scenes packs name).
-    pub base_dir: Option<PathBuf>,
+    base_dir: Option<PathBuf>,
     base_index: Option<HashMap<String, PathBuf>>,
     installed: Option<Vec<Value>>,
     actor_types: Option<Vec<String>>,
-    /// MO2's overwrite folder (an MO2 source): OStim Navigator saves the player's own scene descriptions there.
-    overwrite: Option<PathBuf>,
+    profile: Option<PathBuf>,
+    merged_base: bool,
     ostimnet: Option<Value>,
 }
 
-/// The layers of a source, highest priority first. An MO2 profile whose modlist.txt can't be read gives every mod
-/// folder (unordered), as tools/studio-mcp/data.js does for the actor types.
-pub fn layers_of(source: &Source) -> (Vec<(String, PathBuf)>, bool) {
+/// The layers of a source, highest priority first. If the modlist is unreadable, fall back to all mod folders.
+pub fn layers_of(source: &Source) -> Vec<(String, PathBuf)> {
     match source {
-        Source::Data { data } => (vec![("Data".into(), data.clone())], true),
-        Source::Mo2 { mods, modlist, .. } => match osv_anim::mods::enabled_mods(modlist) {
-            Ok(names) => (names.into_iter().map(|n| (n.clone(), mods.join(n))).filter(|(_, d)| d.is_dir()).collect(), true),
-            Err(_) => {
-                let mut all: Vec<(String, PathBuf)> = std::fs::read_dir(mods)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .filter(|e| e.path().is_dir())
-                    .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
-                    .collect();
+        Source::Data { data } => vec![("Data".into(), data.clone())],
+        Source::Mo2 { mods, modlist, instance, .. } => {
+            let instance = instance.as_deref().or_else(|| mods.parent()).and_then(crate::mo2::read_instance);
+            let overwrite = instance.as_ref().map(|i| i.overwrite.clone())
+                .or_else(|| mods.parent().and_then(|p| path_ci(p, &["overwrite"])));
+            let names = osv_anim::mods::enabled_mods(modlist).unwrap_or_else(|_| {
+                let mut all: Vec<String> = std::fs::read_dir(mods).into_iter().flatten().flatten()
+                    .filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
                 all.sort();
-                (all, false)
+                all
+            });
+            let mut layers = Vec::new();
+            if let Some(dir) = overwrite.filter(|d| d.is_dir()) {
+                layers.push(("Overwrite".into(), dir));
             }
-        },
+            layers.extend(names.into_iter().map(|n| (n.clone(), mods.join(n))).filter(|(_, d)| d.is_dir()));
+            if let Some(data) = instance.and_then(|i| i.data) {
+                layers.push(("Data".into(), data));
+            }
+            layers
+        }
     }
+}
+
+pub fn profile_of(source: &Source) -> Option<PathBuf> {
+    match source {
+        Source::Data { .. } => dirs::data_local_dir().map(|d| d.join("Skyrim Special Edition")),
+        Source::Mo2 { modlist, .. } => modlist.parent().filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf),
+    }
+}
+
+pub const OFFICIAL: [&str; 5] = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm"];
+
+/// Plugin filename (lowercase) -> the highest layer providing it and its file.
+pub fn plugins_in(layers: &[(String, PathBuf)]) -> HashMap<String, (usize, PathBuf)> {
+    let mut plugins = HashMap::new();
+    for (i, (_, dir)) in layers.iter().enumerate() {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = e.path();
+            if path.extension().is_some_and(|ext| matches!(ext.to_ascii_lowercase().to_str(), Some("esp" | "esm" | "esl"))) && path.is_file() {
+                plugins.entry(e.file_name().to_string_lossy().to_lowercase()).or_insert((i, path));
+            }
+        }
+    }
+    plugins
+}
+
+fn lines_of(f: &Path) -> Option<Vec<String>> {
+    let t = std::fs::read(f).ok()?;
+    Some(String::from_utf8_lossy(t.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&t)).lines().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect())
+}
+/// The enabled plugins in load order (lower case): official masters, then plugins.txt in loadorder.txt's order.
+pub fn load_order(profile: Option<&Path>, present: &HashSet<String>) -> Vec<String> {
+    let mut out: Vec<String> = OFFICIAL.iter().filter(|p| present.contains(**p)).map(|p| p.to_string()).collect();
+    let mut seen: HashSet<String> = out.iter().cloned().collect();
+    let pt = profile.and_then(|p| lines_of(&p.join("plugins.txt")));
+    let Some(pt) = pt else {
+        let mut rest: Vec<String> = present.iter().filter(|p| !seen.contains(*p)).cloned().collect();
+        rest.sort_by_key(|p| (!p.ends_with(".esm"), p.clone()));
+        out.extend(rest);
+        return out;
+    };
+    let enabled: Vec<String> = pt.iter().filter_map(|l| l.strip_prefix('*')).map(str::to_lowercase).collect();
+    let en: HashSet<&String> = enabled.iter().collect();
+    let order: Vec<String> = profile
+        .and_then(|p| lines_of(&p.join("loadorder.txt")))
+        .unwrap_or_else(|| pt.iter().map(|l| l.trim_start_matches('*').to_owned()).collect())
+        .into_iter()
+        .map(|l| l.to_lowercase())
+        .collect();
+    for p in order.iter().chain(enabled.iter()) {
+        if en.contains(p) && present.contains(p) && seen.insert(p.clone()) {
+            out.push(p.clone());
+        }
+    }
+    out
 }
 
 fn scenes_dir(layer: &Path) -> Option<PathBuf> {
@@ -49,7 +108,7 @@ fn scenes_dir(layer: &Path) -> Option<PathBuf> {
 
 /// A scene actor slot as /api/scenes gives it: intendedSex, the type when the scene sets one (lower case),
 /// dominant when tagged, the requirements (lower case) when it has some. As dll/src/Scenes.cpp.
-pub fn slot_of(a: &Map<String, Value>) -> Value {
+fn slot_of(a: &Map<String, Value>) -> Value {
     let mut o = Map::new();
     o.insert("intendedSex".into(), a.get("intendedSex").cloned().unwrap_or(Value::Null));
     if let Some(t) = a.get("type").and_then(Value::as_str).filter(|t| !t.is_empty()) {
@@ -106,19 +165,16 @@ fn length(j: &Map<String, Value>) -> Value {
 
 impl GameData {
     pub fn new(source: Option<&Source>, base_dir: Option<PathBuf>) -> GameData {
-        let layers = source.map(|s| layers_of(s).0).unwrap_or_default();
-        // base OStim's scenes: the configured folder, else the scenes of the layer that has OStim's DLL
-        let base_dir = base_dir.filter(|d| d.is_dir()).or_else(|| {
-            layers
-                .iter()
-                .find(|(_, d)| path_ci(d, &["SKSE", "Plugins"]).is_some_and(|p| p.join("OStim.dll").is_file() || has_file_ci(&p, "ostim.dll")))
-                .and_then(|(_, d)| scenes_dir(d))
+        let layers = source.map(layers_of).unwrap_or_default();
+        // In a merged Data tree the DLL and the add-on scenes live together.
+        let ostim = layers.iter().find(|(_, dir)| {
+            path_ci(dir, &["SKSE", "Plugins"]).and_then(|p| file_ci(&p, "OStim.dll")).is_some()
         });
-        let overwrite = match source {
-            Some(Source::Mo2 { mods, .. }) => mods.parent().and_then(|p| path_ci(p, &["overwrite"])),
-            _ => None,
-        };
-        GameData { layers, base_dir, base_index: None, installed: None, actor_types: None, overwrite, ostimnet: None }
+        let detected = ostim.and_then(|(_, dir)| scenes_dir(dir));
+        let base_dir = base_dir.filter(|d| d.is_dir()).or_else(|| detected.clone());
+        let merged_base = ostim.is_some_and(|(name, _)| name == "Data") && base_dir == detected;
+        let profile = source.and_then(profile_of);
+        GameData { layers, profile, base_dir, base_index: None, installed: None, actor_types: None, merged_base, ostimnet: None }
     }
 
     /// Every installed scene (each layer's SKSE/Plugins/OStim/scenes; the higher layer wins an id), in the
@@ -148,6 +204,7 @@ impl GameData {
                     found.push((id, j, pack));
                 }
             }
+            let base = self.base_index();
             let out = found
                 .into_iter()
                 .map(|(id, j, pack)| {
@@ -155,6 +212,7 @@ impl GameData {
                         "id": id,
                         "name": j.get("name").filter(|v| v.as_str().is_some_and(|s| !s.is_empty())).cloned().unwrap_or(json!(id)),
                         "pack": pack,
+                        "base": base.contains_key(&id.to_lowercase()),
                         "actors": slots(&j),
                         "navigations": j.get("navigations").and_then(Value::as_array).into_iter().flatten()
                             .filter_map(|n| n.get("destination").filter(|d| d.as_str().is_some_and(|s| !s.is_empty())).cloned())
@@ -182,25 +240,17 @@ impl GameData {
     /// "Extend a mod" (docs/extend-a-mod.md): the .esp / .esm / .esl files at the top of each layer, highest priority
     /// first wins a name, not the base game's; (name, layer name, size, path), sorted by name. Read only.
     pub fn plugins(&self) -> Vec<(String, String, u64, PathBuf)> {
-        const OFFICIAL: [&str; 5] = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm"];
-        let mut out: Vec<(String, String, u64, PathBuf)> = Vec::new();
-        for (name, layer) in &self.layers {
-            let mut files: Vec<PathBuf> = std::fs::read_dir(layer).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
-            files.sort();
-            for f in files {
-                let file = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let low = file.to_lowercase();
-                if !(low.ends_with(".esp") || low.ends_with(".esm") || low.ends_with(".esl")) || OFFICIAL.contains(&low.as_str()) {
-                    continue;
-                }
-                if out.iter().any(|(n, ..)| n.to_lowercase() == low) {
-                    continue;
-                }
-                let size = std::fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
-                out.push((file, name.clone(), size, f));
-            }
-        }
-        out.sort_by_key(|(n, ..)| n.to_lowercase());
+        let present = plugins_in(&self.layers);
+        let mut out: Vec<_> = load_order(self.profile.as_deref(), &present.keys().cloned().collect()).into_iter()
+            .filter(|name| !OFFICIAL.contains(&name.as_str()))
+            .filter_map(|name| {
+                let (layer, path) = present.get(&name)?;
+                let name = path.file_name()?.to_string_lossy().into_owned();
+                let size = path.metadata().ok()?.len();
+                Some((name, self.layers[*layer].0.clone(), size, path.clone()))
+            })
+            .collect();
+        out.sort_by_key(|(name, ..)| name.to_lowercase());
         out
     }
 
@@ -212,10 +262,9 @@ impl GameData {
             return None;
         }
         let file = format!("{name}.pex");
-        self.overwrite.iter().cloned().chain(self.layers.iter().map(|(_, d)| d.clone())).find_map(|r| {
-            let dir = path_ci(&r, &["Scripts"])?;
-            std::fs::read_dir(&dir).ok()?.flatten().map(|e| e.path())
-                .find(|p| p.is_file() && p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(&file)))
+        self.layers.iter().find_map(|(_, r)| {
+            let dir = path_ci(r, &["Scripts"])?;
+            file_ci(&dir, &file)
         })
     }
 
@@ -225,10 +274,9 @@ impl GameData {
     /// null. As tools/studio-mcp/data.js installedOStimNet. Read once.
     pub fn ostimnet(&mut self) -> Value {
         if self.ostimnet.is_none() {
-            let roots: Vec<PathBuf> = self.overwrite.iter().cloned().chain(self.layers.iter().map(|(_, d)| d.clone())).collect();
             let mut files: Vec<(String, PathBuf)> = Vec::new();
             let mut meta_file: Option<PathBuf> = None;
-            for r in &roots {
+            for (_, r) in &self.layers {
                 let Some(d) = path_ci(r, &["SKSE", "Plugins", "OStimNet"]) else { continue };
                 if meta_file.is_none() {
                     meta_file = std::fs::read_dir(&d).into_iter().flatten().flatten().map(|e| e.path())
@@ -322,16 +370,19 @@ impl GameData {
     }
 
     /// { scene id: file } of base OStim's scenes, read once. Never sent whole to the client.
-    pub fn base_index(&mut self) -> &HashMap<String, PathBuf> {
+    fn base_index(&mut self) -> &HashMap<String, PathBuf> {
         if self.base_index.is_none() {
             let mut idx = HashMap::new();
             if let Some(d) = &self.base_dir {
                 let mut files = Vec::new();
                 walk_files(d, &mut files);
                 for f in files {
-                    let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    if let Some(id) = name.strip_suffix(".json") {
-                        idx.entry(id.to_owned()).or_insert(f);
+                    if self.merged_base && !base_scene_folder(d, &f) {
+                        continue;
+                    }
+                    if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+                        let id = f.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                        idx.entry(id.to_lowercase()).or_insert(f);
                     }
                 }
             }
@@ -345,10 +396,10 @@ impl GameData {
     pub fn base_scene_meta(&mut self, ids: &HashSet<String>) -> Vec<Value> {
         let idx = self.base_index();
         let mut found: Vec<(String, Map<String, Value>)> = Vec::new();
-        let mut names: Vec<&String> = ids.iter().filter(|i| idx.contains_key(*i)).collect();
+        let mut names: Vec<&String> = ids.iter().filter(|i| idx.contains_key(&i.to_lowercase())).collect();
         names.sort();
         for id in names {
-            if let Ok(j) = load_json_object(&idx[id]) {
+            if let Ok(j) = load_json_object(&idx[&id.to_lowercase()]) {
                 found.push((id.clone(), j));
             }
         }
@@ -377,8 +428,9 @@ impl GameData {
         let cap = 3.max(sid.chars().count() / 5);
         let mut hits: Vec<(usize, String)> = self
             .base_index()
-            .keys()
-            .map(|k| (levenshtein(sid, k, cap), k.clone()))
+            .values()
+            .filter_map(|path| path.file_stem().and_then(|name| name.to_str()))
+            .map(|id| (levenshtein(sid, id, cap), id.to_owned()))
             .filter(|(d, _)| *d <= cap)
             .collect();
         hits.sort();
@@ -388,7 +440,12 @@ impl GameData {
 
     /// What the Studio asks about scene ids it doesn't know: { id: { base, near, scene } }.
     pub fn scene_ids(&mut self, ids: &[String]) -> Value {
-        let base: HashSet<String> = ids.iter().filter(|i| self.base_index().contains_key(*i)).cloned().collect();
+        let mut base: HashSet<String> = ids.iter().filter(|i| self.base_index().contains_key(&i.to_lowercase())).cloned().collect();
+        if !self.layers.is_empty() && !base.is_empty() {
+            let installed: HashSet<String> = self.installed_scenes().iter()
+                .filter_map(|s| s["id"].as_str().map(str::to_lowercase)).collect();
+            base.retain(|id| installed.contains(&id.to_lowercase()));
+        }
         let meta: HashMap<String, Value> =
             self.base_scene_meta(&base).into_iter().map(|m| (m["id"].as_str().unwrap_or("").to_owned(), m)).collect();
         let any = !self.base_index().is_empty();
@@ -410,17 +467,19 @@ impl GameData {
     pub fn skeleton(&self) -> Option<PathBuf> {
         self.layers.iter().find_map(|(_, d)| {
             let dir = path_ci(d, &["meshes", "actors", "character", "character assets"])?;
-            let f = dir.join("skeleton.hkx");
-            if f.is_file() {
-                return Some(f);
-            }
-            std::fs::read_dir(&dir).ok()?.flatten().map(|e| e.path()).find(|p| {
-                p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("skeleton.hkx"))
-            })
+            file_ci(&dir, "skeleton.hkx")
         })
     }
 }
 
-fn has_file_ci(dir: &Path, name: &str) -> bool {
-    std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(name))
+/// The top-level scene packs shipped by OStim Standalone. Add-ons use separate folders in a merged Data tree.
+fn base_scene_folder(root: &Path, file: &Path) -> bool {
+    let Some(folder) = file.parent().and_then(|p| p.strip_prefix(root).ok())
+        .and_then(|p| p.components().next()) else { return false };
+    matches!(folder.as_os_str().to_ascii_lowercase().to_str(),
+        Some("ostim1p" | "ostim2p" | "ostim3p" | "ostim4p" | "ostim5p"
+            | "ostimbench2p" | "ostimchair1p" | "ostimchair2p" | "ostimchair3p"
+            | "ostimcookingpot1p" | "ostimdoublebedleft2p" | "ostimdoublebedright2p"
+            | "ostimshelf1p" | "ostimshelf2p" | "ostimsinglebedleft2p" | "ostimsinglebedright2p"
+            | "ostimtable1p" | "ostimtable2p" | "ostimwall1p" | "ostimwall2p"))
 }

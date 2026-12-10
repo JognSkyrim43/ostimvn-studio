@@ -334,28 +334,15 @@
       try {
         const idx = await S.api("/anim/index.json");
         animations = idx.scenes || {};
-        for (const [id, s] of Object.entries(snapshot ? {} : animations))
-          scenes[id] = { name: s.name || id, pack: s.pack, actors: s.actors || [], navigations: (s.navigations || []).map((n) => n.destination),
-            destination: s.destination || null, furniture: s.furniture || null, length: s.length || 0,
-            // a preview needs decoded clips (scenes whose files weren't found are listed with none)
-            preview: (s.speeds || []).some((sp) => (sp.clips || []).some(Boolean)) };
       } catch (e) {
         if (e.status !== 404) console.warn("Could not read 3D previews. Check the game source and scan in Settings.", e.message);
       }
       try {
         for (const s of await S.api("/api/scenes")) {
-          if (snapshot) {
-            const preview = (animations[s.id]?.speeds || []).some((sp) => (sp.clips || []).some(Boolean));
-            scenes[s.id] = Object.assign({}, s, { preview });
-            continue;
-          }
-          const have = scenes[s.id];
-          if (!have) { scenes[s.id] = Object.assign({ preview: false }, s, { navigations: s.navigations || [] }); continue; }
-          // the export has no slot types: take them (and the sexes) from the scene list (creature slots)
-          if (Array.isArray(s.actors) && s.actors.length === have.actors.length)
-            have.actors = have.actors.map((a, i) => Object.assign({}, a, s.actors[i]));
-          for (const k of ["actions", "tags", "actorTags"]) if (Array.isArray(s[k])) have[k] = s[k];
-          have.noRandomSelection = s.noRandomSelection === true;
+          const anim = animations[s.id];
+          const preview = (anim?.speeds || []).some((sp) => (sp.clips || []).some(Boolean));
+          const name = typeof s.name === "string" && s.name.startsWith("$") && anim?.name ? anim.name : s.name;
+          scenes[s.id] = Object.assign({}, s, { name, preview });
         }
       } catch (e) { if (e.data?.snapshot) throw e; console.warn("Could not read the scene list. Check the game source and scan in Settings.", e.message); }
       S.state.sceneAssets = await S.api("../../data/scene-assets.json").catch((e) => {

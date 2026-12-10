@@ -180,14 +180,11 @@ impl App {
         self.settings.lock().unwrap().clone()
     }
 
-    /// Where the game data comes from: the Data folder the exe sits in (run from MO2, that is MO2's VFS: exactly what
-    /// the game sees with the profile MO2 runs; outside MO2, a game folder a mod manager deploys into), else the
-    /// source chosen in the setup, else (dev mode) the repo's machine config.
+    /// Use the source chosen in setup, with the exe's Data folder or the dev config as defaults.
     pub fn source(&self) -> Option<Source> {
-        if let Some(d) = &self.env.data {
-            return Some(Source::Data { data: d.clone() });
-        }
-        self.settings().source.or_else(|| self.dev_config.as_ref().and_then(DevConfig::source))
+        self.settings().source
+            .or_else(|| self.env.data.as_ref().map(|d| Source::Data { data: d.clone() }))
+            .or_else(|| self.dev_config.as_ref().and_then(DevConfig::source))
     }
 
     /// The scene asset index (scene-assets.json, generated per machine from the installed animation packs; never
@@ -201,14 +198,8 @@ impl App {
         if let Some((mods, name)) = dev.and_then(|c| Some((c.mods.clone()?, c.install_mod.clone()?))) {
             tries.push(mods.join(name).join(&rel));
         }
-        match self.source() {
-            Some(Source::Data { data }) => tries.push(data.join(&rel)),
-            Some(Source::Mo2 { mods, modlist, .. }) => {
-                // modlist.txt lists the highest priority first; "+name" is enabled
-                let text = std::fs::read_to_string(&modlist).unwrap_or_default();
-                tries.extend(text.lines().filter_map(|l| l.strip_prefix('+')).map(|m| mods.join(m.trim()).join(&rel)));
-            }
-            None => {}
+        if let Some(source) = self.source() {
+            tries.extend(crate::gamedata::layers_of(&source).into_iter().map(|(_, dir)| dir.join(&rel)));
         }
         if let Some(core) = dev.and_then(|c| c.core_repo.clone()) {
             tries.push(core.join("data").join(&rel));
@@ -219,21 +210,34 @@ impl App {
     /// The MO2 mods folder "Install into MO2" copies to, if known.
     pub fn mo2_mods(&self) -> Option<PathBuf> {
         let s = self.settings();
-        s.mo2_mods
-            .or_else(|| self.env.mo2_instance.as_ref().and_then(|d| mo2::read_instance(d)).map(|i| i.mods))
-            .or_else(|| match s.source {
-                Some(Source::Mo2 { mods, .. }) => Some(mods),
-                _ => None,
-            })
-            .or_else(|| self.dev_config.as_ref().and_then(|c| c.mods.clone()))
-            .filter(|m| m.is_dir())
+        s.mo2_mods.or_else(|| match s.source {
+            Some(Source::Data { .. }) => None,
+            Some(Source::Mo2 { mods, .. }) => Some(mods),
+            None => self.env.mo2_instance.as_ref().and_then(|d| mo2::read_instance(d)).map(|i| i.mods)
+                .or_else(|| self.dev_config.as_ref().and_then(|c| c.mods.clone())),
+        }).filter(|m| m.is_dir())
+    }
+
+    fn game_data(&self, source: Option<&Source>) -> GameData {
+        let base = if self.env.data.is_none() && self.settings().source.is_none() {
+            self.dev_config.as_ref().and_then(|c| c.ostim_scenes.clone())
+        } else {
+            None
+        };
+        GameData::new(source, base)
+    }
+
+    fn previews_enabled(&self) -> bool {
+        let s = self.settings.lock().unwrap();
+        s.previews.as_deref() != Some("none")
+            && (s.source.is_none() || s.last_scan.is_some())
+            && !s.last_scan.as_ref().is_some_and(|scan| scan["previews"] == 0)
     }
 
     fn with_game<T>(&self, f: impl FnOnce(&mut GameData) -> T) -> T {
         let mut g = self.game.lock().unwrap();
         if g.is_none() {
-            let base = self.dev_config.as_ref().and_then(|c| c.ostim_scenes.clone());
-            *g = Some(GameData::new(self.source().as_ref(), base));
+            *g = Some(self.game_data(self.source().as_ref()));
         }
         f(g.as_mut().unwrap())
     }
@@ -249,6 +253,7 @@ impl App {
 
     fn reset_game(&self) {
         *self.game.lock().unwrap() = None;
+        *self.game_index.lock().unwrap() = Default::default();
     }
 
     fn allowed(&self, req: &Req) -> bool {
@@ -283,7 +288,7 @@ impl App {
             "setupDone": s.setup_done || l.dev && self.source().is_some(),
             "previews": s.previews,
             "lastScan": s.last_scan,
-            "anim": l.anim_dir().join("index.json").is_file(),
+            "anim": self.previews_enabled() && l.anim_dir().join("index.json").is_file(),
             "prefs": s.prefs,
             "port": self.port.load(Ordering::Relaxed),
             // for the AI apps' settings: OStimVNStudio.exe --mcp (js/guide/connect.js)
@@ -298,32 +303,7 @@ impl App {
     }
 
     fn mock_scenes(&self) -> Value {
-        let referenced = studio::referenced_scene_ids(&self.layout);
-        let idx = crate::util::read_json(&self.layout.anim_dir().join("index.json"));
-        self.with_game(|g| {
-            let mut out: Vec<Value> = g.installed_scenes().clone();
-            let have: HashSet<String> = out.iter().filter_map(|x| x["id"].as_str().map(str::to_lowercase)).collect();
-            for (sid, s) in idx.get("scenes").and_then(Value::as_object).into_iter().flatten() {
-                if have.contains(&sid.to_lowercase()) {
-                    continue;
-                }
-                let slots: Vec<Value> = s.get("actors").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_object).map(crate::gamedata::slot_of).collect();
-                out.push(json!({
-                    "id": sid, "name": s.get("name").filter(|v| v.as_str().is_some_and(|x| !x.is_empty())).cloned().unwrap_or(json!(sid)),
-                    "pack": s.get("pack").cloned().unwrap_or(Value::Null),
-                    "actors": slots,
-                    "navigations": s.get("navigations").and_then(Value::as_array).into_iter().flatten().map(|n| n.get("destination").cloned().unwrap_or(Value::Null)).collect::<Vec<_>>(),
-                    "destination": s.get("destination").cloned().unwrap_or(Value::Null),
-                    "furniture": s.get("furniture").cloned().unwrap_or(Value::Null),
-                    "length": s.get("length").filter(|v| v.as_f64().is_some_and(|x| x != 0.0)).cloned().unwrap_or(json!(0)),
-                    "speeds": s.get("speeds").and_then(Value::as_array).map_or(0, Vec::len),
-                }));
-            }
-            let have: HashSet<String> = out.iter().filter_map(|x| x["id"].as_str().map(str::to_owned)).collect();
-            let want: HashSet<String> = referenced.difference(&have).cloned().collect();
-            out.extend(g.base_scene_meta(&want));
-            Value::Array(out)
-        })
+        self.with_game(|g| Value::Array(g.installed_scenes().clone()))
     }
 }
 
@@ -401,11 +381,15 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
         }
         ("/api/studio/plugin", "GET") => {
             let want = qget("name").to_lowercase();
-            let Some((_, _, size, path)) = app.with_game(|g| g.plugins()).into_iter().find(|(n, ..)| n.to_lowercase() == want) else {
+            let Some((name, _, size, path)) = app.with_game(|g| g.plugins()).into_iter().find(|(n, ..)| n.to_lowercase() == want) else {
                 return json_resp(404, &json!({ "error": "no such plugin in the enabled mods" }));
             };
             if size > 64 * 1024 * 1024 {
                 return json_resp(413, &json!({ "error": "the plugin is larger than 64 MB" }));
+            }
+            if qget("strings") == "1" {
+                let Some(source) = app.source() else { return not_found() };
+                return json_resp(200, &crate::gameindex::plugin_strings(&source, &name));
             }
             return match std::fs::read(&path) {
                 Ok(body) => Resp { status: 200, content_type: "application/octet-stream".into(), body, location: None },
@@ -497,7 +481,7 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
     for (prefix, root) in [("/anim-fixture/", l.anim_fixture.clone()), ("/anim/", l.anim_dir())] {
         if let Some(rel) = req.path.strip_prefix(prefix) {
             let ok_ext = rel.ends_with(".json") || rel.ends_with(".bin");
-            if m != "GET" || !ok_ext {
+            if m != "GET" || !ok_ext || (prefix == "/anim/" && !app.previews_enabled()) {
                 return not_found();
             }
             return static_file(&root, &req.path, rel);
@@ -673,10 +657,15 @@ fn app_route(app: &Arc<App>, p: &str, m: &str, body: &[u8]) -> Option<Resp> {
                 }
                 _ => return Some(json_resp(400, &json!({ "error": "kind: data or mo2" }))),
             };
+            let scan = app.scan.lock().unwrap();
+            if scan.running {
+                return Some(json_resp(409, &json!({ "error": "Stop the scan before changing game sources." })));
+            }
             let res = app.update_settings(|s| {
-                s.source = Some(source.clone());
-                if mods.is_some() {
-                    s.mo2_mods = mods.clone();
+                if s.source.as_ref() != Some(&source) {
+                    s.source = Some(source.clone());
+                    s.mo2_mods = mods;
+                    s.last_scan = None;
                 }
             });
             app.reset_game();
@@ -792,12 +781,10 @@ fn start_scan(app: &Arc<App>, previews: String) -> Resp {
     std::thread::spawn(move || {
         let r = run_scan(&app2, &previews);
         let mut s = app2.scan.lock().unwrap();
-        s.running = false;
         match r {
             Ok(v) => {
                 s.step = "Done".into();
                 s.result = Some(v.clone());
-                drop(s);
                 let _ = app2.update_settings(|st| {
                     st.previews = Some(previews.clone());
                     st.last_scan = Some(v);
@@ -808,6 +795,7 @@ fn start_scan(app: &Arc<App>, previews: String) -> Resp {
                 s.error = Some(e);
             }
         }
+        s.running = false;
     });
     json_resp(202, &json!({ "ok": true }))
 }
@@ -832,35 +820,37 @@ impl osv_anim::export::Sink for ScanSink<'_> {
 
 fn run_scan(app: &App, previews: &str) -> Result<Value, String> {
     let source = app.source().ok_or("Pick where your game data is first.")?;
-    let base = app.dev_config.as_ref().and_then(|c| c.ostim_scenes.clone());
-    let mut g = GameData::new(Some(&source), base);
+    let mut g = app.game_data(Some(&source));
     let mut sink = ScanSink(app);
     use osv_anim::export::Sink;
-    let scenes: Vec<String> = g.installed_scenes().iter().filter_map(|s| s["id"].as_str().map(str::to_owned)).collect();
+    let installed = g.installed_scenes();
+    let scene_id = |s: &Value| s["id"].as_str().map(str::to_owned);
+    let scenes: Vec<String> = installed.iter().filter_map(scene_id).collect();
+    let mut base_scenes: Vec<String> = installed.iter().filter(|s| s["base"] == true).filter_map(scene_id).collect();
+    base_scenes.sort();
     let actor_types = g.actor_types().len() - 1;
     let furniture = g.furniture_types().len();
-    let base_ids: Vec<String> = g.base_index().keys().cloned().collect();
     let skeleton = app.settings().skeleton.or_else(|| app.dev_config.as_ref().and_then(|c| c.skeleton.clone())).filter(|p| p.is_file()).or_else(|| g.skeleton());
     sink.log(&format!("{} layers, {} scenes, {} creature types, {} furniture types", g.layers.len(), scenes.len(), actor_types, furniture));
+    let osource = osv_anim::export::Source::Layers(g.layers.iter().rev().cloned().collect());
     *app.game.lock().unwrap() = Some(g);
-    let mut result = json!({ "scenes": scenes.len(), "actorTypes": actor_types, "furnitureTypes": furniture, "previews": 0, "previewMode": previews });
+    *app.game_index.lock().unwrap() = Default::default();
+    let mut result = json!({ "scenes": scenes.len(), "baseScenes": base_scenes.len(), "actorTypes": actor_types, "furnitureTypes": furniture, "previews": 0, "previewMode": previews });
     if scenes.is_empty() {
         result["warning"] = json!("No OStim scenes were found. Is OStim Standalone installed and enabled in this profile?");
     }
     if previews == "none" || scenes.is_empty() {
         return Ok(result);
     }
+    if previews == "base" && base_scenes.is_empty() {
+        result["warning"] = json!("No base OStim Standalone scenes were found, so the 3D previews were not made.");
+        return Ok(result);
+    }
     let Some(skeleton) = skeleton else {
         result["warning"] = json!("No character skeleton (meshes/actors/character/character assets/skeleton.hkx, from XP32 Maximum Skeleton) was found, so the 3D previews were not made.");
         return Ok(result);
     };
-    let list = if previews == "base" && !base_ids.is_empty() {
-        let mut b = base_ids;
-        b.sort();
-        b
-    } else {
-        scenes
-    };
+    let list = if previews == "base" { base_scenes } else { scenes };
     {
         let mut s = app.scan.lock().unwrap();
         s.step = format!("Making 3D previews of {} scenes", list.len());
@@ -870,10 +860,6 @@ fn run_scan(app: &App, previews: &str) -> Result<Value, String> {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let vanilla = app.layout.dev.then(|| app.layout.root.join("out").join("skeletons")).filter(|d| d.is_dir());
-    let osource = match &source {
-        Source::Data { data } => osv_anim::export::Source::Layers(vec![("Data".into(), data.clone())]),
-        Source::Mo2 { mods, modlist, .. } => osv_anim::export::Source::Mo2 { mods: mods.clone(), modlist: modlist.clone() },
-    };
     let opts = osv_anim::export::ExportOptions { source: osource, skeleton, scenes: list, out: tmp.clone(), vanilla };
     let summary = osv_anim::export::export(&opts, &mut sink).map_err(|e| {
         let _ = std::fs::remove_dir_all(&tmp);
