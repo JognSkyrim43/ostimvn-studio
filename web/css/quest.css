@@ -246,5 +246,6 @@ details.qm-fopenrow[open] > .qm-fopen { margin-top: 4px; }
 .qm-row[hidden] { display: none; }
 .qm-show-conditions { max-width: 760px; }
 
-.qm-condition-line { display: block; margin-inline-start: 1em; }
+.qm-start-actions { display: flex; flex-direction: column; gap: 8px; align-items: start; }
+.qm-condition-line + .qm-condition-line { display: block; margin-inline-start: 1em; }
 .qm-field .qm-row[hidden] { display: none; }

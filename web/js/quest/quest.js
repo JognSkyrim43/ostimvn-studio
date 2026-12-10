@@ -677,8 +677,7 @@
     const keys = h("input", { type: "checkbox", checked: showKeys, onchange: (e) => { showKeys = e.target.checked; render(); } });
     return h("section", { class: "qm-card qm-head" },
       field("Title in the journal", title),
-      more(q, h("summary", { "data-section": "Quest options", text: "Quest options · " + m.plugin
-        + (after ? " · Starts after another quest" : !swg.checked ? " · Starts on request" : "")
+      more(q, h("summary", { "data-section": "Quest options", text: "Quest options" + (after ? " · Starts after another quest" : !swg.checked ? " · Starts on request" : " · Starts with the game")
         + (q.type === "misc" ? " · Miscellaneous" : "") }), false, pluginRow, field("Kind", type),
       h("label", { class: "qm-check" }, swg, " Enable dialogue and first objectives when the game loads"),
       !swg.checked ? h("p", { class: "qm-help", text: "This quest needs a stage set by another quest or script before its dialogue can appear." }) : null,
@@ -1122,7 +1121,8 @@
       }
     }
     const help = list.length > 1 ? (QC.pickOf(st) === "menu" ? "A menu lists the stories that can play now (their titles); the player picks one." : "Tried in order: the first that can play now plays, so the last one is the fallback.")
-      : list.length ? "The version for the player and the actor plays (Stories, Who under the title)." : null;
+      : scripts()[list[0]]?.watch ? "The player watches the other actors in this story."
+        : list.length && storyGroups(st).length > 1 ? "The story version that fits the actors plays." : null;
     return field("Then the story", h("div", { class: "md-col" }, ...rows, more, pick), help);
   }
 
@@ -1316,9 +1316,10 @@
       ...(creature && kind !== "event" ? [h("p", { class: "qm-help qm-why", text: `${QC.isCreature(m.npcs[st.npc]) ? QC.actorLabel(m, st.npc) + " is a creature" : who + " is in a creature form here"}. Creatures can't talk in Skyrim (and someone in beast form can't either), so this start is a spell the player casts at them, or a prompt on them.` })] : []),
       h("div", { class: "qm-grid" },
         ...words,
-        storyPicker(m, st),
-        st.npc ? h("label", { class: "qm-check" }, follower, ` ${who} follows the player`) : null,
-        summonField(m, st, st, () => { if (followOption) followOption.hidden = !!st.summon; }),
+        h("div", { class: "qm-start-actions" },
+          storyPicker(m, st),
+          st.npc ? h("label", { class: "qm-check" }, follower, ` ${who} follows the player`) : null,
+          summonField(m, st, st, () => { if (followOption) followOption.hidden = !!st.summon; })),
         kind === "talk" || (QC.storiesOf(st).length && kind !== "event") ? more(st,
           h("summary", { "data-section": "Start options", text: "Start options" + [
             st.topicPriority != null && "priority " + st.topicPriority, !st.summon && st.follow === true && "offers Follow me", st.refuse && "refusal reply"
