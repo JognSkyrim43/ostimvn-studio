@@ -354,7 +354,7 @@
       // Escape shrinks the card; a window or a menu that is open takes Escape first
       document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || !cur || cur.hidden || (card && card.hidden)) return;
-        if (document.querySelector(".md-back, details[open]") || e.defaultPrevented) return;
+        if (document.querySelector(".md-back, .sp, .tmenu[open], .bmenu[open], .pl-more[open]") || e.defaultPrevented) return;
         collapse();
       }, true);
       setInterval(check, 700);

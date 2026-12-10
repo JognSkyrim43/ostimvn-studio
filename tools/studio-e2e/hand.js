@@ -30,7 +30,7 @@ async function clothesRow(B) {
   await B.eval(`(() => { const m = ${sec}.querySelector('select[aria-label="Take off: what"]'); m.value = "some"; m.dispatchEvent(new Event("change")); return true; })()`);
   const u = await B.eval(`JSON.stringify(Store.script().beats[Store.script().start].undress)`);
   ok(u === JSON.stringify(["top"]), "Take off > some of it writes undress: [\"top\"] for everyone", u);
-  ok(await B.eval(`/take off: everyone: top/.test(${sec}.querySelector(".clothes-title").textContent)`), "the row's summary says it in words", await B.eval(`${sec}.querySelector(".clothes-title").textContent`));
+  ok(await B.eval(`/everyone takes off top/i.test(${sec}.querySelector(".clothes-title").textContent)`), "the row's summary says it in words", await B.eval(`${sec}.querySelector(".clothes-title").textContent`));
   await B.eval(`(() => { ${sec}.scrollIntoView({ block: "start" }); return true; })()`);
   log("  shot " + path.relative(ROOT, await B.shot("06c-clothes")));
   ok(!(await B.eval(`/null/.test(${sec}.textContent)`)), "no stray text in the row");
@@ -253,9 +253,15 @@ async function handPath(B, stamp) {
     s.value = "day"; s.dispatchEvent(new Event("change")); return true; })()`);
   await B.eval(`(() => { const b = [...document.querySelector(".qm-start").querySelectorAll("button.add")].find((x) => x.textContent === "+ Affection"); b.click(); return true; })()`);
   await B.eval(`(() => { const cb = [...document.querySelector(".qm-start").querySelectorAll("label.qm-check")].find((l) => /affection is/.test(l.textContent)).querySelector("input");
-    cb.checked = true; cb.dispatchEvent(new Event("change")); return true; })()`);
+    cb.checked = true; cb.dispatchEvent(new Event("change"));
+    const n = document.querySelector('.qm-start input[aria-label="Affection"]');
+    n.value = "3"; n.dispatchEvent(new Event("change")); return true; })()`);
   const st0 = await B.eval(`JSON.stringify(Object.values(Store.quests(false).quests)[0].starts[0])`);
   ok(/"cooldown":24/.test(st0) && /"affection":\{"lydia":"\+1"\}/.test(st0) && /"affection":">=3"/.test(st0), "Again: Once a day, + Affection (Lydia goes up by 1) and \"Only if Lydia's affection is at least 3\" write the start", st0);
+  await B.eval(`(() => { const n = document.querySelector('.qm-start input[aria-label="Affection"]');
+    n.value = ""; n.dispatchEvent(new Event("change")); return true; })()`);
+  ok(await B.eval(`Object.values(Store.quests(false).quests)[0].starts[0].when.affection === undefined`),
+    "clearing the affection threshold clears the condition");
   ok(await B.eval(`/once a day/.test(document.querySelector("#quest .qm-flowbox").textContent)`), "the flow says once a day");
   await B.click(".qm-aff", "Affection");
   await waitFor(() => B.eval(`!!document.querySelector(".md")`), 3000, "the affection dialog");

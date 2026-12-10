@@ -709,7 +709,7 @@
           text(o.text, (v) => { o.text = v; changed(false); }, { placeholder: "What the player should do, e.g. Talk to Lydia", aria: "Objective" }),
           h("span", { class: "dim", text: "marker on" }), actorSelect(o.target || "", (v) => { if (v) o.target = v; else delete o.target; changed(true); }), rm));
       });
-      const addO = h("button", { class: "add", text: "+ Objective", onclick: () => { s.objectives.push({ text: "" }); changed(true); } });
+      const addO = h("button", { class: "add", text: "+ Objective", onclick: () => { moreOpen.get(s).set("Stage", true); s.objectives.push({ text: "" }); changed(true); } });
       const rm = h("button", { class: "x", text: "Remove stage", title: "Remove this stage" });
       rm.onclick = () => { q.stages.splice(q.stages.indexOf(s), 1); changed(true); };
       const first = QC.firstStage(q) === s.stage;
@@ -1168,7 +1168,10 @@
       changed(false);
     }
     cb.onchange = () => { threshold.hidden = !cb.checked; if (cb.checked) num.focus(); else { num.value = ""; save(); } };
-    num.onchange = save;
+    num.onchange = () => {
+      if (num.value === "") { cb.checked = false; threshold.hidden = true; }
+      save();
+    };
     return h("div", { class: "qm-field" }, h("label", { class: "qm-check" }, cb, ` Only if ${QC.npcName(m, st.npc)}'s affection is`), threshold);
   }
   /** after the story: an actor's affection goes up, down, or is set (onEnd.affection) */
