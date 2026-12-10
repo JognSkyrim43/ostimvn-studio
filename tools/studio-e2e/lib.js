@@ -62,7 +62,7 @@ function chromePath() {
 /** opts.gl: software WebGL (SwiftShader), so the scene preview draws in a headless browser too. It keeps a few cores
     busy for as long as a preview is on screen, so only the group that needs it (Play) has it; the others run without
     WebGL, as on a machine without a GPU (the Studio shows no preview there).
-    opts.cache: a name for an HTTP cache kept between runs (three.js comes from a CDN; a fresh browser fetches it again) */
+    opts.cache: a name for an HTTP cache kept between runs */
 async function launchChrome(opts) {
   const bin = chromePath();
   if (!bin) throw new Error("no Chrome found (pass --chrome <path>)");

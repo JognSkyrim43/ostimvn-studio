@@ -23,7 +23,7 @@ export it as a mod for Mod Organizer 2.
 
 Every click, with pictures: [Get started with OStim VN Studio](docs/studio-getting-started.md).
 
-1. Download `OStimVN-Studio-<version>.7z` from the [releases page](https://github.com/JognSkyrim43/ostimvn-studio/releases)
+1. Download `OStimVN-Studio-<version>.zip` from the [releases page](https://github.com/JognSkyrim43/ostimvn-studio/releases)
    and install it in MO2 like any mod (it has no plugin).
 2. In MO2, add `mods\<the Studio mod>\Tools\OStim VN Studio\OStimVNStudio.exe` as an executable and run it.
 3. The first start scans your scenes and makes the previews. Then follow the guide in the app.

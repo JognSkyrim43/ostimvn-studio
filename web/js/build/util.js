@@ -224,16 +224,45 @@
   // the screen's words for the files' terms: a beat is a "scene step" (checks, reports)
   U.words = (t) => String(t == null ? "" : t).replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
   // an in-page window (the .md styles of studio.css): U.dialog(title, body, foot) -> { box, close }; Esc closes
+  const dialogs = [];
   U.dialog = function (title, body, foot, onClose) {
     const last = document.activeElement;
-    const close = () => { back.remove(); removeEventListener("keydown", key, true); if (onClose) onClose(); if (last && last.isConnected) last.focus(); };
-    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
-    const box = h("div", { class: "md md-small", role: "dialog", "aria-modal": "true", "aria-label": title },
+    const close = () => {
+      const i = dialogs.indexOf(box);
+      if (i === -1) return;
+      const top = i === dialogs.length - 1;
+      dialogs.splice(i, 1);
+      back.remove();
+      removeEventListener("keydown", key, true);
+      if (top) {
+        const parent = dialogs.at(-1);
+        if (last?.isConnected && (!parent || parent.contains(last))) last.focus();
+        else parent?.focus();
+      }
+      if (onClose) onClose();
+    };
+    const key = (e) => {
+      if (dialogs.at(-1) !== box) return;
+      if (e.key === "Escape" && !askEl) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      if (e.key !== "Tab") return;
+      const scope = askEl || box;
+      const tabbable = [...scope.querySelectorAll("a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]")]
+        .filter((node) => node.tabIndex >= 0 && !node.matches(":disabled") && node.getClientRects().length && getComputedStyle(node).visibility === "visible");
+      const target = e.shiftKey ? tabbable.at(-1) : tabbable[0];
+      const edge = e.shiftKey ? tabbable[0] : tabbable.at(-1);
+      if (document.activeElement === edge || !tabbable.includes(document.activeElement)) {
+        e.preventDefault();
+        (target || box).focus();
+      }
+    };
+    const box = h("div", { class: "md md-small", role: "dialog", "aria-modal": "true", "aria-label": title, tabindex: "-1" },
       h("div", { class: "md-head" }, h("h2", { text: title }), h("button", { class: "x", text: "×", title: "Close (Esc)", "aria-label": "Close", onclick: () => close() })),
       h("div", { class: "md-body" }, body), h("div", { class: "md-foot" }, foot));
     const back = h("div", { class: "md-back" }, box);
     document.body.append(back);
+    dialogs.push(box);
     addEventListener("keydown", key, true);
+    box.querySelector("[autofocus], .x").focus();
     return { box, close };
   };
   // yes / no in an in-page window (for the top bar: switching packs with unsaved changes) -> Promise<boolean>

@@ -30,6 +30,7 @@
 .stage3d-ph[hidden] { display: none; }
 .stage3d-ph .nm { font-size: 20px; color: var(--text); }
 .stage3d-ph .sub { margin-top: 4px; color: var(--dim); font-size: 12px; }
+.stage3d-ph a { position: relative; z-index: 1; pointer-events: auto; }
 /* creature slots (stage.setSlots): the 3D label is a sprite over the mannequin; with no preview, a line on the card */
 .stage3d-ph .slots { margin-top: 6px; color: #cfe3c8; font-size: 12px; }
 .stage3d-ph .slots[hidden] { display: none; }

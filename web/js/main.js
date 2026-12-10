@@ -145,7 +145,6 @@
     Store.setMode(Store.state.pack && q.get("mode") || "home");
     if (Store.state.mode === "home") Home.render();
     if (q.get("guide") === "ai" || q.get("guide") === "hand") { Prefs.set({ guide: q.get("guide") }); Tour.start(q.get("guide")); }
-    else if (Prefs.get("guide") == null && !q.get("mode")) Home.chooseGuide();
     else if (Tour.saved() && !q.get("mode")) Tour.resume();
     window.StudioReady = true;   // for tools/studio-e2e.js
   }
