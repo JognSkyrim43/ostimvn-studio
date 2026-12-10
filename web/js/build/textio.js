@@ -193,19 +193,22 @@
   }
 
   // ---------------------------------------------------------------- export as an MO2 mod
-  function openExportMod() {
+  async function openExportMod() {
     const p = Store.state.pack; if (!p) return;
+    await Store.loadApp();
+    if (p !== Store.state.pack) return;
     const meta = p.meta || {}, packId = meta.id || String(p.dir).split("/").pop();
     const guess = StudioNames.modFolder(meta.name || packId) || StudioNames.modFolder(packId) || "My story";
     const name = h("input", { class: "md-name", value: guess, "aria-label": "Mod folder name", maxLength: 80 });
     const where = h("code"), out = h("div", { class: "md-report md-mod", "aria-live": "polite" });
-    const modsRoot = (Store.app && Store.app.mods) || "out/studio-mods";
+    const modsRoot = Store.app?.modsPath || Store.app?.mods || "out/studio-mods";
+    const installRoot = Store.app?.mo2Mods;
     const fill = () => { where.textContent = `${modsRoot}/${name.value.trim() || "…"}/OStimVN/scripts/${packId}/`; };
     name.oninput = fill; fill();
     const broken = Object.keys(Store.broken());
     const chk = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang });
     const go = h("button", { class: "primary", text: Store.state.dirty ? "Save and export" : "Export", disabled: !!broken.length });
-    // the quests (Quest mode) go out as a plugin next to the scripts: js/esp.js, written by POST /api/studio/mod-file
+    // Build the quest files in memory so they can be published with the saved stories.
     const qm = window.QuestCore && window.Esp ? Store.quests(false) : null;
     const hasQuests = !!(qm && Object.keys(qm.quests).length);
     const qchk = hasQuests ? QuestCore.check(qm, { scripts: Store.scripts() }) : null;
@@ -229,8 +232,12 @@
         // the plugin's form ids are given once and kept in quests.json (saves keep pointing at the same records)
         let built = null;
         if (hasQuests && !qchk.errors) {
-          built = Esp.build(Store.quests(false), Esp.packOptions(p.meta));
-          if (JSON.stringify(built.model) !== JSON.stringify(Store.quests(false))) {
+          try {
+            built = Esp.build(Store.quests(false), Esp.packOptions(p.meta));
+          } catch (e) {
+            out.append(h("p", { class: "wn", text: "The quest plugin could not be built. Exporting stories only. " + e.message }));
+          }
+          if (built && JSON.stringify(built.model) !== JSON.stringify(Store.quests(false))) {
             // the exported quests.json must carry the plugin's ids (OStimVN.dll finds the lines by them), so they are saved first
             if (p.editable === false) { out.append(h("p", { class: "bad", text: "The quests need new plugin ids, and this mod is read-only. Mod menu > Copy to my mods, then export the copy." })); return; }
             p.quests = built.model; Store.questsChanged({});
@@ -242,17 +249,17 @@
           go.textContent = "Export";
           const u = body.querySelector(".unsaved"); if (u) u.remove();
         }
-        const r = await Store.api("/api/studio/export", { dir: p.dir, name: nm });
+        const questFiles = [];
         if (built) {
           const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
-          await Store.api("/api/studio/mod-file", { name: nm, path: built.plugin, base64: b64(built.bytes) });
-          r.files.push(built.plugin);
+          questFiles.push({ path: built.plugin, base64: b64(built.bytes) });
           if (built.seq.length) {
             const seq = "SEQ/" + built.plugin.replace(/\.[^.]+$/, ".seq");
-            await Store.api("/api/studio/mod-file", { name: nm, path: seq, base64: b64(built.seq) });
-            r.files.push(seq);
+            questFiles.push({ path: seq, base64: b64(built.seq) });
           }
         }
+        const questStamp = built ? p.stamps?.["quests.json"]?.hash : undefined;
+        const r = await Store.api("/api/studio/export", { dir: p.dir, name: nm, questFiles, questStamp });
         const cp = h("button", { text: "Copy path" }); cp.onclick = () => copy(r.path, cp);
         const extra = [];
         if (Store.app) {
@@ -262,17 +269,17 @@
         }
         out.append(h("p", { class: "okc", text: "Exported." }), h("div", { class: "md-row" }, h("code", { class: "md-path", text: r.path }), cp, extra),
           // Element.append writes a null as the text "null": no install box is an empty list
-          ...(Store.app && Store.app.mo2Mods ? [installBox(nm)] : []),
+          ...(installRoot ? [installBox(nm, installRoot)] : []),
           h("p", { class: "dim", text: `${r.files.length} files: ${r.files.join(", ")}` }),
           h("p", { text: "To install it in Mod Organizer 2:" }),
           h("ol", { class: "md-steps" },
             h("li", { text: "In MO2, open the mods folder (the folder button over the mod list, then Open Mods folder)." }),
             h("li", { text: `Copy the folder "${nm}" from the path above into it.` }),
-            h("li", { text: built ? `Press F5 in MO2, then tick "${nm}" in the left pane and ${built.plugin} in the right pane (Plugins). It is a light plugin: it takes no load order slot. OStim VN must be installed and enabled too.`
+            h("li", { text: r.plugin ? `Press F5 in MO2, then tick "${nm}" in the left pane and ${r.plugin} in the right pane (Plugins). It is a light plugin: it takes no load order slot. OStim VN must be installed and enabled too.`
               : `Press F5 in MO2, then tick "${nm}" in the left pane. It has no plugin, so its place in the order doesn't matter. OStim VN must be installed and enabled too.` }),
             h("li", { text: "Start the game: OStimVN.log (Documents/My Games/Skyrim Special Edition/SKSE) lists the scripts it loaded." })));
         const st = document.getElementById("status"); if (st) st.textContent = "Exported to " + r.rel + ".";
-        Store.emit("exported", { name: nm, path: r.path, plugin: built ? built.plugin : "" });
+        Store.emit("exported", { name: nm, path: r.path, plugin: r.plugin });
       } catch (e) {
         out.append(h("p", { class: "bad", text: "Export failed: " + e.message }));
       } finally { go.disabled = !!broken.length; }
@@ -283,13 +290,13 @@
 
   // Install into MO2 (the desktop app, when it knows the MO2 mods folder): POST /api/app/install-mod copies the
   // exported folder in as a new mod; it never overwrites another mod, and asks before updating one it installed itself
-  function installBox(nm) {
+  function installBox(nm, mods) {
     const box = h("div", { class: "md-col" }), msg = h("p", { "aria-live": "polite" });
     const go = h("button", { class: "primary", text: "Install into MO2" });
     const run = async (body) => {
       go.disabled = true; msg.className = ""; msg.textContent = "Copying…";
       try {
-        const r = await Store.api("/api/app/install-mod", body);
+        const r = await Store.api("/api/app/install-mod", { ...body, mods });
         msg.className = "okc";
         msg.textContent = `${r.updated ? "Updated" : "Installed"} "${r.name}" in MO2's mods folder. In MO2, press F5 (Refresh), then tick "${r.name}" in the left pane.`;
         Store.emit("installed", r);
@@ -307,7 +314,7 @@
       }
     };
     go.onclick = () => run({ name: nm });
-    box.append(h("div", { class: "md-row" }, go, h("span", { class: "dim", text: "Copies it into " + Store.app.mo2Mods + " as a new mod." })), msg);
+    box.append(h("div", { class: "md-row" }, go, h("span", { class: "dim", text: "Copies it into " + mods + " as a new mod." })), msg);
     return box;
   }
 

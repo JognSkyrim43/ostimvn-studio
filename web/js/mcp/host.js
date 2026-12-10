@@ -154,7 +154,9 @@
         for (const [id, v] of Object.entries(changed)) {
           const f = pack.owner[id] || newFile;
           if (!f) throw new UserError(`no file for the new script '${id}'`, "give a file name (\"file\": \"my-story.json\")");
-          if (!/^[A-Za-z0-9][A-Za-z0-9._ -]*\.json$/.test(f) || f === "pack.json" || f === "quests.json") throw new UserError(`'${f}' is not a pack file name`, 'use a name like "my-story.json" (letters, digits, . _ -; not pack.json)');
+          if (!/^.+\.json$/u.test(f) || /[\\/:<>"|?*\p{Cc}]/u.test(f) ||
+              /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\./i.test(f) || /^(?:pack|quests)\.json$/i.test(f))
+            throw new UserError(`'${f}' is not a pack file name`, 'use a file name like "my-story.json"');
           if (pack.broken[f]) throw new UserError(`${f} does not load (${pack.broken[f]}), so it is never written`, "fix the file by hand, or write the story into another file (\"file\": \"new.json\")");
           (byFile[f] = byFile[f] || {})[id] = v;
         }
@@ -226,13 +228,22 @@
         touched.disk = dir;
       },
       modRoot: (dir, pack) => modsRoot() + "/" + pack.id,
-      async writeModFiles(dir, pack, files) {
-        const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
-        for (const f of files) {
-          const bytes = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
-          try { await Store.api("/api/studio/mod-file", { name: pack.id, path: f.path, base64: b64(bytes) }); }
-          catch (e) { throw new UserError(`could not write ${f.path}: ${e.message}`, "try again"); }
+      async publishQuestExport(dir, pack, files, model) {
+        await D.saveQuests(dir, model);
+        if (isOpen(dir)) {
+          Store.questsChanged({ structural: true, label: "Quest export assigned plugin IDs" });
+          if (touched) touched.quests = false;
+          const results = await Store.save({ auto: true });
+          if (results.some((r) => r.skipped)) throw new UserError("a pack file changed on disk during export", "reload the mod and export again");
         }
+        const saved = await fetchPack(dir);
+        if (JSON.stringify(saved.quests) !== JSON.stringify(model)) {
+          throw new UserError("the saved quests changed during export", "reload the mod and export again");
+        }
+        const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+        const questFiles = files.map((f) => ({ path: f.path, base64: b64(f.bytes) }));
+        try { await Store.api("/api/studio/export", { dir, name: pack.id, questFiles, questStamp: saved.stamps["quests.json"].hash }); }
+        catch (e) { throw new UserError(`could not export ${pack.rel}: ${e.message}`, "try again"); }
       },
       /** what the last call changed: { scripts: Set, quests, files: Set, disk? } or null; reading it clears it */
       touched() { const t = touched; touched = null; return t; },

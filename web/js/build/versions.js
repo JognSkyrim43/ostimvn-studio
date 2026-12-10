@@ -325,7 +325,8 @@
           ctx.changed(sid);
           // a version whose id was made from its old name follows the new name
           const slugOf = (p) => name(p).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-          if (changedPairing && !isMain && slugOf(was) !== slugOf(v) && sid === mainId + "-" + slugOf(was)) {
+          const oldId = mainId + "-" + slugOf(was);
+          if (changedPairing && !isMain && slugOf(was) !== slugOf(v) && (sid === oldId || sid === ctx.scopedId(oldId))) {
             const to = ctx.freeId(mainId + "-" + slugOf(v));
             if (!ctx.renameScript(sid, to)) Store.select(to);
           }

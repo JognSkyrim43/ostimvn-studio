@@ -124,6 +124,13 @@ impl Layout {
         }
     }
 
+    /// An explicit --state also keeps the exports in that directory.
+    pub fn use_state(&mut self, state: &Path) {
+        self.state = state.to_path_buf();
+        self.mods_out = state.join("mods");
+        self.mods_label = self.mods_out.to_string_lossy().into_owned();
+    }
+
     /// Where a path of the pages' tree (`dev/studio/js/x.js`, no leading slash) is: under its mount, else under `view`.
     /// `rel` is already checked (no `..`).
     pub fn view_path(&self, rel: &str) -> PathBuf {

@@ -5,7 +5,12 @@
 use crate::layout::{Layout, PackRoot};
 use crate::util::*;
 use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+
+mod output;
 
 pub type Reply = (u16, Value);
 
@@ -75,6 +80,7 @@ pub fn packs(l: &Layout) -> Value {
                 "id": meta.get("id").cloned().unwrap_or(json!(pack)),
                 "name": meta.get("name").cloned().unwrap_or(json!(pack)),
                 "editable": editable,
+                "storiesOnly": meta.get("storiesOnly").and_then(Value::as_bool).unwrap_or(false),
             });
             // the home page groups and orders the examples by these (docs/reference.md section 2)
             for k in ["category", "summary", "order", "description"] {
@@ -99,7 +105,7 @@ fn pack_files(d: &Path) -> Vec<String> {
         .flatten()
         .filter(|e| e.path().is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|f| f.ends_with(".json") && !NOT_SCRIPTS.contains(&f.as_str()))
+        .filter(|f| valid_pack_file(f) && !NOT_SCRIPTS.contains(&f.as_str()))
         .collect();
     v.sort();
     v
@@ -155,8 +161,7 @@ pub fn pack(l: &Layout, rel: &str) -> Option<Value> {
 fn valid_pack_file(f: &str) -> bool {
     f.len() > 5
         && f.ends_with(".json")
-        && f.chars().all(|c| c.is_ascii_alphanumeric() || "._ -".contains(c))
-        && !f.starts_with('.')
+        && safe_rel_path(f).is_some_and(|parts| parts.len() == 1)
 }
 
 /// POST /api/studio/save { dir, file, content, base, force }
@@ -211,12 +216,13 @@ fn write_new_pack(d: &Path, id: &str, name: &str, author: &str) -> std::io::Resu
 /// POST /api/studio/new { dir, name, author }: a new pack in the new-pack root.
 pub fn new_pack(l: &Layout, j: &Value) -> Reply {
     let name = j.get("dir").and_then(Value::as_str).unwrap_or("");
-    if !safe_pack_dir(name) {
+    if !safe_pack_dir(name) || safe_rel_path(name).is_none() {
         return err(400, "dir: lower-case letters, digits, . _ -", None);
     }
     let root = &l.roots[l.new_root];
     let d = root.abs.join(name);
-    if d.exists() {
+    let _guard = output::LOCK.lock().unwrap();
+    if d.exists() || pack_id_taken(l, name) {
         return err(409, "exists", None);
     }
     let display = j.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(name);
@@ -227,51 +233,160 @@ pub fn new_pack(l: &Layout, j: &Value) -> Reply {
     (200, json!({ "ok": true, "dir": format!("{}/{name}", root.prefix) }))
 }
 
+fn pack_id_taken(l: &Layout, id: &str) -> bool {
+    packs(l).as_array().into_iter().flatten()
+        .any(|p| p["id"].as_str().is_some_and(|other| other.eq_ignore_ascii_case(id)))
+}
+
 /// POST /api/studio/copy { dir, to, name }: an editable copy of a pack (a bundled example) in the new-pack root.
 /// `name` (optional) is the copy's display name in its pack.json, so it can't be mistaken for the original.
 pub fn copy_pack(l: &Layout, j: &Value) -> Reply {
     let dir = j.get("dir").and_then(Value::as_str).unwrap_or("");
     let Some((src, _)) = studio_dir(l, dir).filter(|(d, _)| d.is_dir()) else { return err(404, "no such pack", None) };
     let to = j.get("to").and_then(Value::as_str).unwrap_or("");
-    if !safe_pack_dir(to) {
+    if !safe_pack_dir(to) || safe_rel_path(to).is_none() {
         return err(400, "to: lower-case letters, digits, . _ -", None);
     }
     let root = &l.roots[l.new_root];
     let d = root.abs.join(to);
-    if d.exists() {
+    let _guard = output::LOCK.lock().unwrap();
+    if d.exists() || pack_id_taken(l, to) {
         return err(409, "exists", None);
     }
-    std::fs::create_dir_all(&d).ok();
+    let mut documents = Vec::new();
     for f in std::iter::once("pack.json".to_owned()).chain(pack_files(&src)).chain(std::iter::once("quests.json".to_owned())) {
-        if src.join(&f).is_file() {
-            if let Err(e) = std::fs::copy(src.join(&f), d.join(&f)) {
-                return err(500, "write failed", Some(e.to_string()));
-            }
+        let path = src.join(&f);
+        if NOT_SCRIPTS.contains(&f.as_str()) && !path.exists() {
+            continue;
+        }
+        match load_json_object(&path) {
+            Ok(m) => documents.push((f, m)),
+            Err(e) => return err(422, "broken", Some(format!("{f}: {e}"))),
         }
     }
+    let mut meta = Map::new();
+    if documents.first().is_some_and(|(f, _)| f == "pack.json") {
+        meta = documents.remove(0).1;
+    }
+    meta.insert("id".into(), json!(to));
+    meta.remove("storiesOnly");
     if let Some(name) = j.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
-        let mut meta = load_json_object(&d.join("pack.json")).unwrap_or_default();
-        meta.entry("id").or_insert_with(|| json!(to));
         meta.insert("name".into(), json!(name.chars().take(120).collect::<String>()));
-        if let Err(e) = std::fs::write(d.join("pack.json"), pretty(&Value::Object(meta))) {
-            return err(500, "write failed", Some(e.to_string()));
+    }
+    // Match StudioNames.storyPrefix so the editor and copies share the same namespace.
+    let prefix = if to.contains(['.', '_']) || to.starts_with("pack--") {
+        format!("pack--{}", to.bytes().map(|b| format!("{b:02x}")).collect::<String>())
+    } else {
+        to.to_owned()
+    };
+    let ids: HashMap<_, _> = documents.iter().filter(|(f, _)| f != "quests.json")
+        .flat_map(|(_, m)| m.keys()).map(|id| (id.clone(), format!("{prefix}-{id}"))).collect();
+    let plugin = documents.iter().find(|(f, _)| f == "quests.json").map(|(_, m)| {
+        let old = m.get("plugin").and_then(Value::as_str).unwrap_or("").to_owned();
+        // QuestCore allows 59 characters before the extension and the writer uses the first 40 for editor ids.
+        use sha1::{Digest, Sha1};
+        let hash = format!("{:x}", Sha1::digest(to.as_bytes()));
+        let suffix = format!("{}_{}.esp", &hash[..16], &to[..to.len().min(37)]);
+        let candidate = format!("OSVQ_{suffix}");
+        let new = if old.eq_ignore_ascii_case(&candidate) { format!("OSVC_{suffix}") } else { candidate };
+        (old, new)
+    });
+    let rewrite = |value: Option<&mut Value>| {
+        if let Some(v) = value {
+            if let Some(new) = v.as_str().and_then(|old| ids.get(old)) {
+                *v = json!(new);
+            }
         }
+    };
+    for (f, data) in &mut documents {
+        if f == "quests.json" {
+            data.insert("plugin".into(), json!(plugin.as_ref().unwrap().1));
+            for quest in data.get_mut("quests").and_then(Value::as_object_mut).into_iter().flatten().map(|(_, v)| v) {
+                for start in quest.get_mut("starts").and_then(Value::as_array_mut).into_iter().flatten() {
+                    rewrite(start.get_mut("story"));
+                    for story in start.get_mut("stories").and_then(Value::as_array_mut).into_iter().flatten() {
+                        rewrite(Some(story));
+                    }
+                }
+            }
+        } else {
+            *data = std::mem::take(data).into_iter().map(|(id, mut story)| {
+                rewrite(story.get_mut("versionOf"));
+                rewrite(story.get_mut("soloFallback"));
+                // setup.positions and setup.dominant refer to cast roles, whose keys travel with the story.
+                for beat in story.get_mut("beats").and_then(Value::as_object_mut).into_iter().flatten().map(|(_, v)| v) {
+                    if let Some(then) = beat.get_mut("then") {
+                        rewrite(then.get_mut("story"));
+                        rewrite(then.get_mut("fallback"));
+                    }
+                }
+                (ids[&id].clone(), story)
+            }).collect();
+        }
+    }
+    documents.push(("pack.json".into(), meta));
+    let result = (|| {
+        let stage = output::stage(&root.abs)?;
+        for (f, doc) in documents {
+            let mut v = Value::Object(doc);
+            if let Some((old, new)) = &plugin {
+                remap_form_refs(&mut v, old, new);
+            }
+            fs::write(stage.path().join(f), pretty(&v))?;
+        }
+        fs::rename(stage.path(), &d)
+    })();
+    if let Err(e) = result {
+        return err(500, "write failed", Some(e.to_string()));
     }
     (200, json!({ "ok": true, "dir": format!("{}/{to}", root.prefix) }))
 }
 
+// Form references may be values (an actor id) or map keys (quest/global conditions).
+fn remap_form_refs(value: &mut Value, old: &str, new: &str) {
+    let remap = |s: &str| {
+        let (plugin, id) = s.split_once('|')?;
+        (!old.is_empty() && plugin.eq_ignore_ascii_case(old) && (1..=8).contains(&id.len())
+            && id.bytes().all(|c| c.is_ascii_hexdigit())).then(|| format!("{new}|{id}"))
+    };
+    match value {
+        Value::String(s) => {
+            if let Some(replacement) = remap(s) {
+                *s = replacement;
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| remap_form_refs(v, old, new)),
+        Value::Object(m) => {
+            *m = std::mem::take(m).into_iter().map(|(k, mut v)| {
+                remap_form_refs(&mut v, old, new);
+                (remap(&k).unwrap_or(k), v)
+            }).collect();
+        }
+        _ => {}
+    }
+}
+
 fn mod_dir(l: &Layout, name: &str) -> Option<PathBuf> {
-    safe_mod_name(name).then(|| l.mods_out.join(name))
+    (safe_mod_name(name) && safe_rel_path(name).is_some()).then(|| l.mods_out.join(name))
 }
 
 const NAME_RULE: &str = "name: letters, digits, spaces and . _ ( ) & ' + - (no slashes), up to 80";
 
-/// POST /api/studio/export { dir, name }: the pack's saved files as an MO2 mod in <mods out>/<name>/.
+fn output_error(e: io::Error) -> Reply {
+    if e.kind() == io::ErrorKind::AlreadyExists {
+        err(409, "output conflict", Some(e.to_string()))
+    } else {
+        err(500, "write failed", Some(e.to_string()))
+    }
+}
+
+/// POST /api/studio/export { dir, name, questFiles? }: publish the saved pack and its built plugin together.
 pub fn export(l: &Layout, j: &Value) -> Reply {
     let rel = j.get("dir").and_then(Value::as_str).unwrap_or("");
     let name = j.get("name").and_then(Value::as_str).unwrap_or("");
     let Some((d, _)) = studio_dir(l, rel).filter(|(d, _)| d.is_dir()) else { return err(404, "no such pack", None) };
     let Some(mod_) = mod_dir(l, name) else { return err(400, NAME_RULE, None) };
+    let _guard = output::LOCK.lock().unwrap();
     let mut broken = Map::new();
     let mut meta = Map::new();
     if d.join("pack.json").exists() {
@@ -316,16 +431,23 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
     if !pid_ok {
         pid = base_name;
     }
-    let dst = mod_.join("OStimVN").join("scripts").join(&pid);
-    if dst.is_dir() {
-        // our own output: the pack folder is replaced whole
-        let _ = std::fs::remove_dir_all(&dst);
+    if !safe_rel_path(&pid).is_some_and(|p| p.len() == 1) {
+        return err(400, "invalid pack id", Some(pid));
     }
-    if let Err(e) = std::fs::create_dir_all(&dst) {
+    let (expected_plugin, extension) = extension_of(&quests);
+    let quest_files = match quest_output(j, &expected_plugin) {
+        Ok(files) => files,
+        Err(reply) => return reply,
+    };
+    let stage = match output::stage(&l.mods_out) {
+        Ok(stage) => stage,
+        Err(e) => return output_error(e),
+    };
+    let dst = stage.path().join("OStimVN").join("scripts").join(&pid);
+    if let Err(e) = fs::create_dir_all(&dst) {
         return err(500, "write failed", Some(e.to_string()));
     }
     let mut written = Vec::new();
-    // quests.json goes too; the Studio's quest export (POST /api/studio/mod-file) then adds the plugin and the SEQ file
     for f in std::iter::once("pack.json".to_owned()).chain(files.iter().map(|(f, _)| f.clone())).chain(std::iter::once("quests.json".to_owned())) {
         if d.join(&f).exists() {
             if let Err(e) = std::fs::copy(d.join(&f), dst.join(&f)) {
@@ -333,6 +455,18 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
             }
             written.push(format!("OStimVN/scripts/{pid}/{f}"));
         }
+    }
+    if let Some(stamp) = j["questStamp"].as_str() {
+        if file_stamp(&dst.join("quests.json"))["hash"].as_str() != Some(stamp) {
+            return err(409, "quests changed", Some("The saved quests changed during export. Reload the mod and export again.".into()));
+        }
+    }
+    for (f, bytes) in quest_files {
+        let to = stage.path().join(&f);
+        if let Err(e) = fs::create_dir_all(to.parent().unwrap()).and_then(|_| fs::write(&to, bytes)) {
+            return output_error(e);
+        }
+        written.push(f);
     }
     let mut scripts = Vec::new();
     for (_, data) in &files {
@@ -364,7 +498,7 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
         String::new(),
         "A story pack for OStim VN (Skyrim SE). Needs OStim Standalone and OStim VN.".into(),
     ];
-    let (plugin, ext) = extension_of(&quests);
+    let (plugin, ext) = if written.contains(&expected_plugin) { (expected_plugin, extension) } else { (String::new(), None) };
     lines.extend(extension_lines(&plugin, &ext));
     lines.extend([
         String::new(),
@@ -385,12 +519,47 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
     ]);
     let comments = format!("{pname}: an OStim VN story pack ({pid}). Made with the OStim VN Studio.").replace('\n', " ");
     let meta_ini = format!("[General]\r\ngameName=SkyrimSE\r\nmodid=0\r\nversion={version}\r\ninstalled=true\r\ncomments={comments}\r\n");
-    if let Err(e) = std::fs::write(mod_.join("README.txt"), lines.join("\r\n")).and_then(|_| std::fs::write(mod_.join("meta.ini"), meta_ini)) {
+    if let Err(e) = fs::write(stage.path().join("README.txt"), lines.join("\r\n")).and_then(|_| fs::write(stage.path().join("meta.ini"), meta_ini)) {
         return err(500, "write failed", Some(e.to_string()));
     }
     written.push("README.txt".into());
     written.push("meta.ini".into());
-    (200, json!({ "ok": true, "path": mod_.to_string_lossy(), "rel": format!("{}/{name}", l.mods_label), "pack": pid, "files": written }))
+    let old = match output::manifest(&mod_) {
+        Ok(old) => old,
+        Err(e) => return output_error(e),
+    };
+    if let Err(e) = output::publish(stage, &mod_, name, &written, old.as_deref()) {
+        return output_error(e);
+    }
+    (200, json!({ "ok": true, "path": mod_.to_string_lossy(), "rel": format!("{}/{name}", l.mods_label), "pack": pid, "files": written, "plugin": plugin }))
+}
+
+fn quest_output(j: &Value, plugin: &str) -> Result<Vec<(String, Vec<u8>)>, Reply> {
+    let Some(files) = j.get("questFiles") else { return Ok(Vec::new()) };
+    let invalid = || err(400, "questFiles: expected the pack's plugin and optional SEQ file", None);
+    let files = files.as_array().filter(|a| a.len() <= 2).ok_or_else(invalid)?;
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (stem, ext) = plugin.rsplit_once('.').ok_or_else(invalid)?;
+    if !safe_rel_path(plugin).is_some_and(|p| p.len() == 1)
+        || !["esp", "esl"].iter().any(|e| ext.eq_ignore_ascii_case(e)) {
+        return Err(invalid());
+    }
+    let seq = format!("SEQ/{stem}.seq");
+    let mut paths = HashSet::new();
+    let mut output = Vec::new();
+    for f in files {
+        let path = f["path"].as_str().filter(|p| *p == plugin || *p == seq).ok_or_else(invalid)?;
+        if !paths.insert(path) {
+            return Err(invalid());
+        }
+        output.push((path.to_owned(), binary_bytes(f)?));
+    }
+    if !paths.contains(plugin) {
+        return Err(invalid());
+    }
+    Ok(output)
 }
 
 /// The pack's plugin ("" without one) and the mod it extends, (its plugin, its name), from quests.json
@@ -426,97 +595,106 @@ fn install_step(plugin: &str, ext: &Option<(String, String)>) -> Vec<String> {
     ]
 }
 
-/// Biggest file POST /api/studio/mod-file takes (decoded).
+/// Biggest binary file the Studio API takes (decoded).
 pub const MOD_FILE_MAX: usize = 64 * 1024 * 1024;
 
-/// POST /api/studio/mod-file { name, path, base64 }: one binary file into the exported mod folder
-/// <mods out>/<name>/<path> (folders made as needed; an existing file there is replaced).
-pub fn mod_file(l: &Layout, j: &Value) -> Reply {
+fn binary_bytes(j: &Value) -> Result<Vec<u8>, Reply> {
     use base64::Engine;
+    let b64 = j.get("base64").and_then(Value::as_str).ok_or_else(|| err(400, "base64: the file's bytes as base64", None))?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| err(400, "base64 does not decode", None))?;
+    if bytes.len() > MOD_FILE_MAX {
+        return Err(err(413, "too large", Some(format!("at most {} MB", MOD_FILE_MAX / 1024 / 1024))));
+    }
+    Ok(bytes)
+}
+
+/// POST /api/studio/mod-file { name, path, base64 }: publish a single extra file and record its ownership.
+pub fn mod_file(l: &Layout, j: &Value) -> Reply {
     let name = j.get("name").and_then(Value::as_str).unwrap_or("");
     let Some(mod_) = mod_dir(l, name) else { return err(400, NAME_RULE, None) };
     let rel = j.get("path").and_then(Value::as_str).unwrap_or("");
     let Some(parts) = safe_rel_path(rel) else {
-        return err(400, "path: relative, / separated, no '..', '.', drive letters, ':' or <>\"|?*", None);
+        return err(400, "invalid relative path", None);
     };
-    let Some(b64) = j.get("base64").and_then(Value::as_str) else { return err(400, "base64: the file's bytes as base64", None) };
-    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64.trim()) else { return err(400, "base64 does not decode", None) };
-    if bytes.len() > MOD_FILE_MAX {
-        return err(413, "too large", Some(format!("at most {} MB", MOD_FILE_MAX / 1024 / 1024)));
-    }
-    let mut path = mod_.clone();
-    for p in &parts {
-        path.push(p);
-    }
-    if path.is_dir() {
-        return err(409, "is a folder", None);
-    }
-    if let Some(parent) = path.parent() {
-        if let Err(e) = std::fs::create_dir_all(parent) {
-            return err(500, "write failed", Some(e.to_string()));
-        }
-    }
-    if let Err(e) = std::fs::write(&path, &bytes) {
-        return err(500, "write failed", Some(e.to_string()));
-    }
     let joined = parts.join("/");
+    if joined.eq_ignore_ascii_case(output::MARKER) {
+        return err(400, "reserved file name", None);
+    }
+    let bytes = match binary_bytes(j) {
+        Ok(bytes) => bytes,
+        Err(reply) => return reply,
+    };
+    let _guard = output::LOCK.lock().unwrap();
+    let path = mod_.join(&joined);
+    let result = (|| {
+        let old = output::manifest(&mod_)?;
+        let mut files: Vec<_> = old.as_deref().unwrap_or_default().iter()
+            .filter(|f| if cfg!(windows) { f.to_lowercase() != joined.to_lowercase() } else { **f != joined })
+            .cloned().collect();
+        let stage = output::stage(&l.mods_out)?;
+        output::copy_files(&mod_, stage.path(), &files)?;
+        let to = stage.path().join(&joined);
+        fs::create_dir_all(to.parent().unwrap())?;
+        fs::write(to, &bytes)?;
+        files.push(joined.clone());
+        output::publish(stage, &mod_, name, &files, old.as_deref())
+    })();
+    if let Err(e) = result {
+        return output_error(e);
+    }
     (200, json!({ "ok": true, "path": path.to_string_lossy(), "rel": format!("{}/{name}/{joined}", l.mods_label), "bytes": bytes.len() }))
 }
 
-/// The marker a mod installed by the Studio carries (what it wrote), so a later install may update that mod and
-/// never touches any other.
-pub const MARKER: &str = "ostimvn-studio.json";
-
-/// POST /api/app/install-mod { name, as?, update? }: copies the exported <mods out>/<name>/ into the MO2 mods folder
-/// as a new mod folder `as` (default name). An existing folder is never overwritten, except one the Studio
-/// installed itself (its marker file) with `update: true`, where only the files it wrote before are replaced.
+/// POST /api/app/install-mod { name, as?, update?, mods? }: mirror the export manifest into the selected mods folder.
+/// With `update: true` the existing Studio install's manifest authorizes replacement of its managed files.
 pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
     let name = j.get("name").and_then(Value::as_str).unwrap_or("");
     let Some(src) = mod_dir(l, name) else { return err(400, NAME_RULE, None) };
-    if !src.join("meta.ini").is_file() {
-        return err(404, "not exported", Some(format!("Export the pack as \"{name}\" first.")));
-    }
-    let Some(mods) = mo2_mods.filter(|m| m.is_dir()) else {
-        return err(409, "no-mo2", Some("The MO2 mods folder is not known: pick your MO2 instance in Settings, or copy the folder by hand.".into()));
+    let _guard = output::LOCK.lock().unwrap();
+    let files = match output::manifest(&src) {
+        Ok(Some(files)) if files.iter().any(|f| f == "meta.ini") => files,
+        Ok(_) => return err(404, "not exported", Some(format!("Export the pack as \"{name}\" first. For exports from an older Studio, choose a new folder name."))),
+        Err(e) => return output_error(e),
     };
+    let Some(mods) = mo2_mods.filter(|m| m.is_dir()) else {
+        return err(409, "no-mo2", Some("Choose your MO2 mods folder in Settings.".into()));
+    };
+    if let Some(shown) = j.get("mods") {
+        if shown.as_str().map(Path::new) != Some(mods) {
+            return err(409, "destination changed", Some("The MO2 mods folder changed. Reopen Export to see the current destination.".into()));
+        }
+    }
     let target = j.get("as").and_then(Value::as_str).unwrap_or(name);
-    if !safe_mod_name(target) {
+    if !safe_mod_name(target) || safe_rel_path(target).is_none() {
         return err(400, NAME_RULE, None);
     }
     let dst = mods.join(target);
     let update = j.get("update").and_then(Value::as_bool).unwrap_or(false);
-    let mut old: Vec<String> = Vec::new();
+    let old = match output::manifest(&dst) {
+        Ok(old) => old,
+        Err(e) => return output_error(e),
+    };
     if dst.exists() {
-        let marker = read_json(&dst.join(MARKER));
-        let ours = marker.get("studio").and_then(Value::as_bool) == Some(true);
+        if fs::canonicalize(&dst).ok() == fs::canonicalize(&src).ok() {
+            return err(409, "same folder", Some("Choose a mods folder outside the export folder.".into()));
+        }
         let suggest = (2..100).map(|n| format!("{target} ({n})")).find(|c| !mods.join(c).exists()).unwrap_or_default();
-        if !ours {
-            return (409, json!({ "error": "exists", "detail": format!("MO2 already has a mod folder \"{target}\". The Studio never changes another mod: pick another name."), "suggest": suggest }));
+        if old.is_none() {
+            return (409, json!({ "error": "exists", "detail": format!("MO2 already has a mod folder \"{target}\". Pick another name."), "suggest": suggest }));
         }
         if !update {
             return (409, json!({ "error": "installed", "detail": format!("\"{target}\" was installed by the Studio before. Update it?"), "canUpdate": true, "suggest": suggest }));
         }
-        old = marker.get("files").and_then(Value::as_array).into_iter().flatten().filter_map(|f| f.as_str().map(str::to_owned)).collect();
     }
-    for f in &old {
-        if let Some(parts) = safe_rel_path(f) {
-            let mut p = dst.clone();
-            for x in &parts {
-                p.push(x);
-            }
-            let _ = std::fs::remove_file(&p);
-        }
+    let result = (|| {
+        let stage = output::stage(mods)?;
+        output::copy_files(&src, stage.path(), &files)?;
+        output::publish(stage, &dst, name, &files, old.as_deref())
+    })();
+    if let Err(e) = result {
+        return output_error(e);
     }
-    let written = match copy_tree(&src, &dst) {
-        Ok(w) => w,
-        Err(e) => return err(500, "copy failed", Some(e.to_string())),
-    };
-    let files: Vec<String> = written.iter().map(|p| slash(p)).filter(|f| f != MARKER).collect();
-    let marker = json!({ "studio": true, "name": name, "files": files });
-    if let Err(e) = std::fs::write(dst.join(MARKER), pretty(&marker)) {
-        return err(500, "write failed", Some(e.to_string()));
-    }
-    (200, json!({ "ok": true, "path": dst.to_string_lossy(), "name": target, "files": files.len(), "updated": !old.is_empty() }))
+    (200, json!({ "ok": true, "path": dst.to_string_lossy(), "name": target, "files": files.len(), "updated": old.is_some() }))
 }
 
 /// A pack's main language: pack.json "language" when it is a two-letter lower-case code, else "en".

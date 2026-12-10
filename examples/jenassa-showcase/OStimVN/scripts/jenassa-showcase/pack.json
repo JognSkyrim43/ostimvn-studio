@@ -1,5 +1,6 @@
 {
   "name": "Jenassa: a showcase",
+  "storiesOnly": true,
   "author": "OStim VN examples",
   "version": "1.0.0",
   "description": "A story in two chapters with Jenassa (the Drunken Huntsman, Whiterun): choices, emotions, flags that pick chapter 2, a bench with a standing fallback, pairing versions.",

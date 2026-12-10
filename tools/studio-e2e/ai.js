@@ -149,6 +149,7 @@ async function aiPath(B, stamp) {
   await B.click(".md .md-foot .primary");   // "Export", or "Save and export" while an autosave is still on its way
   await atStep(B, "Done! Your mod is exported.", 15000);
   log("  shot " + path.relative(ROOT, await B.shot("17-ai-done")));
+  await B.click(".md .md-foot button", "Close");
   await B.click(".tour-foot .primary", "Finish");
 
   // a file changed on disk while the Studio is open is taken over (nothing unsaved in it)

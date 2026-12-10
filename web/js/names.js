@@ -24,6 +24,12 @@
   function slug(s, max) {
     return plain(s).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max || 48).replace(/-+$/, "");
   }
+  /** A story id prefix for a pack id, including ids with dots or underscores. */
+  function storyPrefix(id) {
+    const name = String(id).toLowerCase();
+    if (/^[a-z0-9][a-z0-9-]*$/.test(name) && !name.startsWith("pack--")) return name;
+    return "pack--" + Array.from(new TextEncoder().encode(name), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
   /** a Mod Organizer 2 folder name the export accepts: letters, digits, spaces and . _ ( ) & ' + -, up to 80 */
   function modFolder(s) {
     return plain(s).replace(/[^A-Za-z0-9 ._()&'+-]+/g, " ").replace(/\s+/g, " ").trim()
@@ -48,5 +54,5 @@
     const base = String(name || "My mod").replace(/ \(copy(?: \d+)?\)$/, "");
     return unique(`${base} (copy)`, taken);
   }
-  return { plain, slug, modFolder, pluginBase, unique, copyName };
+  return { plain, slug, storyPrefix, modFolder, pluginBase, unique, copyName };
 });

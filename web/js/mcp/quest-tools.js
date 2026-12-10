@@ -632,8 +632,12 @@ return function installQuestTools(tool, h, D) {
       const files = out.map((f) => root + "/" + f.path);
       if (!a.dry_run) {
         await mustWrite(dir);
-        await D.writeModFiles(dir, pack, out, ex);
-        await saveQuests(dir, b.model);
+        if (D.publishQuestExport) {
+          await D.publishQuestExport(dir, pack, out, b.model);
+        } else {
+          await D.writeModFiles(dir, pack, out, ex);
+          await saveQuests(dir, b.model);
+        }
       }
       return { text: j({ ok: true, dry_run: !!a.dry_run || undefined, plugin: b.plugin, files, masters: b.masters, records: b.records.length, light: true,
         lint: lint.length ? lint : "clean", contents: b.records.map((r) => `${r.type} ${r.formId} ${r.edid}: ${r.what}`),

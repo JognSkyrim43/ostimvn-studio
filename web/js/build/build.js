@@ -30,7 +30,7 @@
         mainOf, members,
         editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
       };
-      const versions = BuildVersions({ mainOf, members, freeId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
+      const versions = BuildVersions({ mainOf, members, freeId, scopedId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
         refreshStory: ctx.refreshStory,
         probs: (id) => probsOf((i) => i.scriptId === id),
         insertAfterMembers(mainId, id, sc) {
@@ -181,7 +181,22 @@
 
       // ---------------------------------------------------------------- scripts
       const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
-      function freeId(base) { const all = Store.scripts(); if (!all[base]) return base; let n = 2; while (all[base + "-" + n]) n++; return base + "-" + n; }
+      function storyPrefix() {
+        const p = Store.state.pack;
+        return StudioNames.storyPrefix(p.meta?.id || p.dir.split("/").pop()) + "-";
+      }
+      function scopedId(base) {
+        const prefix = storyPrefix();
+        return base.startsWith(prefix) ? base : prefix + base;
+      }
+      function freeId(base) {
+        base = scopedId(base);
+        const all = Store.scripts();
+        if (!all[base]) return base;
+        let n = 2;
+        while (all[base + "-" + n]) n++;
+        return base + "-" + n;
+      }
       function putScript(id, sc) {
         const p = Store.state.pack; if (!p) return;
         const f = Store.writableFile(Store.fileOf(Store.state.scriptId));
@@ -192,7 +207,7 @@
       function newScript() {
         if (!Store.state.pack) return;
         versions.close();
-        putScript(freeId("new-story"), { title: "New story", trigger: "manual", start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
+        putScript(freeId(storyPrefix() + "new-story"), { title: "New story", trigger: "manual", start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
       }
       /** "Move them to a bed": a new story on that furniture with the same people (CheckCore.chainStory), in this story's
           file, that the end beat leads on to; this story stays open. -> the new id, or "" */

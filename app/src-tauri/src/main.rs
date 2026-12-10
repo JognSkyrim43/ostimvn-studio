@@ -61,7 +61,7 @@ fn layout(a: &Args) -> (Layout, Option<DevConfig>) {
     if let Some(repo) = a.repo.clone().or_else(|| exe_dir.as_deref().and_then(find_repo)) {
         let mut l = Layout::dev(&repo);
         if let Some(s) = &a.state {
-            l.state = s.clone();
+            l.use_state(s);
         }
         let cfg = DevConfig::read(&repo);
         return (l, Some(cfg));
@@ -70,7 +70,11 @@ fn layout(a: &Args) -> (Layout, Option<DevConfig>) {
     let state = a.state.clone().or_else(|| dirs::data_local_dir().map(|d| d.join("OStimVN Studio"))).unwrap_or_else(|| fail("No folder for the app's files (%LOCALAPPDATA%)."));
     let bundle = assets::unpack(&state).unwrap_or_else(|e| fail(&format!("Could not unpack the Studio's files into {}: {e}", state.display())));
     let docs = dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(|| state.clone());
-    (Layout::portable(&bundle, &state, &docs), None)
+    let mut l = Layout::portable(&bundle, &state, &docs);
+    if a.state.is_some() {
+        l.use_state(&state);
+    }
+    (l, None)
 }
 
 /// Run from MO2 (its VFS is hooked into this process and into every process it starts), WebView2's processes crash

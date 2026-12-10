@@ -100,13 +100,15 @@ try {
 	$info = Wait-Server "http://127.0.0.1:8778/api/app/info"
 	Check ($info.data -like "*\osv-studio-smoke\Game\Data") "in Data\Tools it reads that Data folder ($($info.data))"
 	Check ($info.setupDone -eq $false -and $info.source.kind -eq "data") "the source is that Data folder without any setup"
+	Check ($info.modsPath -eq (Join-Path $state2 "mods")) "--state keeps exports with app state"
 	$scenes = Get-Json "http://127.0.0.1:8778/api/scenes"
 	Check (@($scenes | Where-Object { $_.id -eq "SmokeSceneMF" }).Count -eq 1) "/api/scenes lists the Data folder's scene"
 	$types = Get-Json "http://127.0.0.1:8778/api/actor-types"
 	Check (@($types) -contains "Wolf") "/api/actor-types lists the Data folder's actor type"
 	$det = Get-Json "http://127.0.0.1:8778/api/app/detect"
 	$found = @($det.instances | Where-Object { $_.name -eq "OSV Smoke Instance" })
-	Check ($found.Count -eq 1 -and $found[0].ostim -eq $true -and $found[0].selectedProfile -eq "Default") "the fake global MO2 instance is found, with OStim and its profile"
+	Check ($found.Count -eq 1 -and $found[0].selectedProfile -eq "Default" -and
+		$found[0].profileReadiness.Default.scenes -eq $true -and $found[0].profileReadiness.Default.ostimVn -eq $false) "the fake global MO2 instance reports readiness for its Default profile"
 	try {
 		Invoke-WebRequest -UseBasicParsing -Method Post -ContentType "application/json" -Headers @{ Origin = "https://evil.example" } -Body '{"dir":"x"}' "http://127.0.0.1:8778/api/studio/new" | Out-Null
 		Check $false "a write from another origin is refused"
@@ -116,8 +118,6 @@ try {
 } finally {
 	if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
 	Remove-Item -Recurse -Force $inst -ErrorAction SilentlyContinue
-	$mods = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "OStim VN Studio\mods\Smoke Mod"
-	Remove-Item -Recurse -Force $mods -ErrorAction SilentlyContinue
 }
 $left = @(Get-ChildItem -Force $tools | Where-Object { $_.Name -ne (Split-Path $Exe -Leaf) })
 Check ($left.Count -eq 0) "nothing was written into Data\Tools next to the exe"
