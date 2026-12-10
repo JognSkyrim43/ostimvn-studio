@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.1
+
+- Find NPCs from your entire active load order in the character picker. Same-name creatures are grouped, and NPC results show their source plugins. Use **Replace character** to swap someone across a quest and its stories.
+- Open **Actor positions and Dom** in Stories to assign each actor a slot and choose who leads (Dom). Add a third actor and choose who takes the middle slot.
+- Browse scenes by activity, with counts for each group. Filter descriptions explain which scenes those filters hide.
+- Use **Meet later at a place and time** to start a meeting quest. You can set it for tomorrow or later, limit it to tomorrow, or require an outdoor meeting.
+- Checks explain in plain words what could stop a story from starting, including follower-only conditions on characters who may not be able to follow you.
+- Translations go back to **To do** when the English text changes, and you can see the previous English text while updating them.
+- Studio asks before installing an export into Mod Organizer 2. The exported README lists the story titles and the plugins its scenes need.
+- Revisit completed tutorial steps or look up Studio controls in the in-app guide.
+
 ## 0.13.0
 
 - Split into two repos: the Studio is here, the mod is
