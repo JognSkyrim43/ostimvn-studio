@@ -10,6 +10,7 @@
   // the pack's files as the server last gave them ({ file: hash }), so the disk watcher (watch) sees outside changes
   let saving = 0, queue = Promise.resolve(), lastConflicts = [];
   const normalized = new WeakSet();
+  const placeNames = new Map(), placeLookups = new Map();
   const S = window.Store = {
     state: { packs: [], pack: null, scriptId: "", beatId: "", lang: "en", mode: "home", dirty: false, scenes: {}, actorTypes: [], typeSpelling: {} },
     on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
@@ -118,6 +119,24 @@
     },
     findNpcs(query, limit = 40) {
       return S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "npc", q: query, limit }));
+    },
+    async findPlaces(query, limit = 30) {
+      const data = await S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "place", q: query, limit }));
+      for (const p of data.list) placeNames.set(p.id.toLowerCase(), p.name || p.edid || p.id);
+      return data.list;
+    },
+    placeName(id) { return placeNames.get(String(id).toLowerCase()) || QuestCore.placeWords(id); },
+    async resolvePlaceName(id) {
+      id = String(id);
+      if (!QuestCore.CHAR.test(id)) return S.placeName(id);
+      const key = id.toLowerCase();
+      if (!placeNames.has(key)) {
+        if (!placeLookups.has(key)) {
+          placeLookups.set(key, S.findPlaces(id, 1).catch(() => {}).finally(() => placeLookups.delete(key)));
+        }
+        await placeLookups.get(key);
+      }
+      return S.placeName(id);
     },
     // asked when a file changed on disk since it was loaded: resolve true to overwrite it (an in-page window, js/build/util.js)
     confirmOverwrite: async (file, detail) => window.BuildUtil ? BuildUtil.confirmBox("File changed on disk", `${detail}. Overwrite it with the Studio's version? Keep the file on disk to reload the pack and see it.`, "Overwrite", "Keep the file on disk") : false,

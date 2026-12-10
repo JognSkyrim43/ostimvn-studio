@@ -213,7 +213,7 @@
     const hasQuests = !!(qm && Object.keys(qm.quests).length);
     const qchk = hasQuests ? QuestCore.check(qm, { scripts: Store.scripts() }) : null;
     const body = h("div", { class: "md-col" },
-      h("p", { text: "Writes the saved mod as a folder for Mod Organizer 2: the scripts where OStim VN reads them, a README.txt and a meta.ini. Nothing is written into the game or MO2" + (Store.app && Store.app.mo2Mods ? " until you press Install into MO2." : ".") }),
+      h("p", { text: "Exports the saved mod to a folder you can share. You can choose a mods folder and install a copy after export." }),
       h("label", { class: "md-row" }, h("span", { text: "Mod folder name" }), name),
       h("p", { class: "dim" }, "Goes to ", where),
       broken.length ? h("p", { class: "bad", text: `${broken.join(", ")} ${broken.length > 1 ? "don't" : "doesn't"} load. Fix ${broken.length > 1 ? "them" : "it"} in a text editor, reload the mod, then export.` }) : null,
@@ -269,7 +269,7 @@
         }
         out.append(h("p", { class: "okc", text: "Exported." }), h("div", { class: "md-row" }, h("code", { class: "md-path", text: r.path }), cp, extra),
           // Element.append writes a null as the text "null": no install box is an empty list
-          ...(installRoot ? [installBox(nm, installRoot)] : []),
+          ...(Store.app ? [installBox(nm, installRoot)] : []),
           h("p", { class: "dim", text: `${r.files.length} files: ${r.files.join(", ")}` }),
           h("p", { text: "To install it in Mod Organizer 2:" }),
           h("ol", { class: "md-steps" },
@@ -288,33 +288,34 @@
     name.focus(); name.select();
   }
 
-  // Install into MO2 (the desktop app, when it knows the MO2 mods folder): POST /api/app/install-mod copies the
-  // exported folder in as a new mod; it never overwrites another mod, and asks before updating one it installed itself
+  // An edited destination applies to this copy. Settings still supplies the default for future exports.
   function installBox(nm, mods) {
     const box = h("div", { class: "md-col" }), msg = h("p", { "aria-live": "polite" });
-    const go = h("button", { class: "primary", text: "Install into MO2" });
-    const run = async (body) => {
-      go.disabled = true; msg.className = ""; msg.textContent = "Copying…";
+    const folder = h("input", { value: mods || "", placeholder: "Full path to an existing mods folder", "aria-label": "Install destination" });
+    const go = h("button", { class: "primary", text: mods ? "Install into MO2" : "Copy to mods folder", disabled: !mods });
+    folder.oninput = () => { go.disabled = !folder.value.trim(); msg.textContent = ""; };
+    const run = async (body, destination) => {
+      go.disabled = folder.disabled = true; msg.className = ""; msg.textContent = "Copying…";
       try {
-        const r = await Store.api("/api/app/install-mod", { ...body, mods });
+        const r = await Store.api("/api/app/install-mod", { ...body, ...(destination === mods ? { mods } : { destination }) });
         msg.className = "okc";
-        msg.textContent = `${r.updated ? "Updated" : "Installed"} "${r.name}" in MO2's mods folder. In MO2, press F5 (Refresh), then tick "${r.name}" in the left pane.`;
+        msg.textContent = `${r.updated ? "Updated" : "Copied"} "${r.name}" to ${destination}. In MO2, press F5 (Refresh), then tick "${r.name}" in the left pane.`;
         Store.emit("installed", r);
       } catch (e) {
         go.disabled = false; msg.className = "bad"; msg.textContent = e.message;
         const d = e.data || {};
         if (d.error === "installed") {
-          const up = h("button", { text: "Update it" }); up.onclick = () => { up.remove(); run({ name: nm, update: true }); };
+          const up = h("button", { text: "Update it" }); up.onclick = () => run({ name: nm, update: true }, destination);
           msg.append(" ", up);
         }
         if ((d.error === "exists" || d.error === "installed") && d.suggest) {
-          const as = h("button", { text: `Install as "${d.suggest}"` }); as.onclick = () => run({ name: nm, as: d.suggest });
+          const as = h("button", { text: `Install as "${d.suggest}"` }); as.onclick = () => run({ name: nm, as: d.suggest }, destination);
           msg.append(" ", as);
         }
-      }
+      } finally { folder.disabled = false; }
     };
-    go.onclick = () => run({ name: nm });
-    box.append(h("div", { class: "md-row" }, go, h("span", { class: "dim", text: "Copies it into " + mods + " as a new mod." })), msg);
+    go.onclick = () => run({ name: nm }, folder.value.trim());
+    box.append(h("label", { class: "md-field" }, h("span", { text: "Mods folder for this copy" }), folder), go, msg);
     return box;
   }
 

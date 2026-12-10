@@ -218,7 +218,7 @@
       box.append(act(`New line for ${name}`, "A new start in your quest: a line to pick when talking to them, with this topic's stage conditions (their topic is left as it is)", () => {
         const k = addActor(m, (index.npcs.find((n) => n.id.toLowerCase() === sp.toLowerCase())) || { id: sp, name: name });
         let sid = "talk", n = 2; while (q.starts.some((x) => x.id === sid)) sid = "talk-" + n++;
-        const nst = { id: sid, npc: k, say: "", reply: "", when: {}, onEnd: {} };
+        const nst = { id: sid, npc: k, say: "", reply: "", follow: false, when: {}, onEnd: {} };
         const first = QC.firstStage(q); if (first != null) nst.when.stage = first;
         for (const c of it.stages) if (c.op && Number.isFinite(c.value)) nst.when.quests = Object.assign({}, nst.when.quests || {}, { [c.quest]: (c.op === "==" ? "" : c.op) + c.value });
         q.starts.push(nst); ctx.select(nst.id); changed(true); redraw();

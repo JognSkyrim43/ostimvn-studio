@@ -280,7 +280,10 @@
               b.choices.splice(i, 1); if (!b.choices.length) { delete b.choices; b.end = true; } ctx.structural();
             } })));
         });
-        function addChoice(at) { b.choices.splice(at, 0, { text: "", next: others[0] || bid }); ctx.structural(null, bid + ":choice:" + at); }
+        function addChoice(at) {
+          b.choices.splice(at, 0, { text: "", next: ctx.newBeat() });
+          ctx.structural(null, bid + ":choice:" + at);
+        }
         wrap.append(list, h("button", { class: "addbtn", text: "Add choice", onclick: () => addChoice(b.choices.length) }));
       }
       return wrap;

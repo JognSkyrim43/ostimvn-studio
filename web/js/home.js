@@ -74,6 +74,7 @@
       h("label", { class: "md-field" }, h("span", { text: "Name players see" }), name),
       h("label", { class: "md-field" }, h("span", { text: "Main language: the language you write the stories in" }), lang,
         h("span", { text: "Every text is written in it, and it shows when a player's language has no translation. Translations are optional and come later (Mod menu > Translate)." })),
+      h("p", { class: "dim", text: "Translate adds languages to stories. Write quest dialogue and journal text in Quests. The exported plugin uses Western European text encoding. For Russian quest text, translate the exported plugin in a Skyrim plugin localization tool." }),
       h("div", { class: "md-field" }, h("span", { text: "Start with" }), seg),
       h("p", { class: "dim", text: "You can change the name, the author and the main language later in Mod menu > Mod settings." }), err),
       [h("span", { class: "grow" }), make, h("button", { text: "Cancel", onclick: () => d.close() })]);
@@ -106,12 +107,12 @@
   function begin(what) {
     if (what === "empty") { Store.setMode("quest"); return; }
     Store.setMode("build");
-    if (window.BuildMode && BuildMode.newStory) BuildMode.newStory();
+    if (window.BuildMode && BuildMode.newStory) BuildMode.newStory(what === "quest" ? "quest" : "manual");
     if (what !== "quest") return;
     const story = Store.state.scriptId, m = Store.quests(true);
     m.quests.main = { title: (Store.state.pack.meta && Store.state.pack.meta.name) || "My quest", type: "side", startsWithGame: true,
       stages: [{ stage: 10, journal: "", objectives: [] }, { stage: 20, journal: "", objectives: [], complete: true }],
-      starts: [{ id: "talk", npc: "", say: "", reply: "", story, when: { stage: 10 }, onEnd: { stage: 20 } }] };
+      starts: [{ id: "talk", npc: "", say: "", reply: "", follow: false, story, when: { stage: 10 }, onEnd: { stage: 20 } }] };
     Store.questsChanged({ structural: true, label: "New quest" });
     Store.setMode("quest");
     if (window.QuestMode) QuestMode.select("main", "talk");

@@ -211,10 +211,12 @@
         Store.changed(id); Store.select(id);
         all(); setTimeout(() => { const t = docEl.querySelector('[data-key="title"]'); if (t) { t.focus(); t.select(); } }, 0);
       }
-      function newScript() {
+      function newScript(trigger = "manual") {
         if (!Store.state.pack) return;
         versions.close();
-        putScript(freeId(storyPrefix() + "new-story"), { title: "New story", trigger: "manual", start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
+        const id = freeId(storyPrefix() + "new-story");
+        putScript(id, { title: "New story", trigger, start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
+        return id;
       }
       /** "Move them to a bed": a new story on that furniture with the same people (CheckCore.chainStory), in this story's
           file, that the end beat leads on to; this story stays open. -> the new id, or "" */
