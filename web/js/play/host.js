@@ -302,7 +302,11 @@
       }, 400);
       return {};
     }
-    throw new Error("The player couldn’t join: " + failure + ".");
+    return failJoin("The player couldn’t join: " + failure + ".");
+  }
+  function failJoin(message) {
+    stop("join failed", message);
+    throw new Error(message);
   }
   /** a cast name typed in the toolbar: the page shows it at once */
   H.rename = function (role, name) {
@@ -381,7 +385,7 @@
     join(a) {
       const all = scripts(), watch = all[a.script], target = watch?.beats?.[a.beat]?.then;
       if (watch?.watch !== true || target?.join !== true || !target.story)
-        throw new Error("This ending needs a story for the player to join.");
+        return failJoin("This ending needs a story for the player to join.");
       return joinWatch(target, all);
     },
     // a story's end with `then` (the DLL's Scene::Chain): the same scene moves to the furniture and plays the next story.
@@ -687,16 +691,24 @@
     const triggers = frame?.contentWindow?.OSV_LINES?.triggers;
     if (!triggers) return;
     if (!builtinEnd.has(triggers)) builtinEnd.set(triggers, triggers.end);
-    triggers.end = show ? builtinEnd.get(triggers) : [];
+    const partners = H.st?.actors.filter((actor) => !actor.player) || [];
+    const canSpeak = (line) => {
+      const who = line?.who || "narrator";
+      if (who === "narrator" || who === "player") return true;
+      const alias = /^partner(\d*)$/.exec(who);
+      const actor = alias ? partners[(Number(alias[1]) || 1) - 1] : partners.find((actor) => actor.role === who);
+      return !!actor && (!actor.type || actor.type === "npc");
+    };
+    triggers.end = show ? (builtinEnd.get(triggers) || []).filter((beat) => [].concat(beat).every(canSpeak)) : [];
   };
-  function stop(why) {
+  function stop(why, detail = "") {
     if (!H.st || !H.st.active) return;
     H.setClosingLines(H.closingLines);
     H.st.active = false;
     H.stopTimers();
     log("stop (" + why + ")");
     const my = session;
-    setTimeout(() => { if (my === session) { push("end"); if (ui && ui.ended) ui.ended(); } }, 200);
+    setTimeout(() => { if (my === session) { push("end"); if (ui && ui.ended) ui.ended(detail); } }, 200);
   }
   H.stop = stop;
   /** a new pack or a restart: the old page is dropped without events */

@@ -639,11 +639,13 @@
       renderStatus();
       if (window.PlayQuest) PlayQuest.onEvent(a);
     },
-    ended() {
+    ended(detail) {
       hideNote();
       if (window.PlayQuest) PlayQuest.onEnded();
       $.ended.hidden = false;
       $.endedText.textContent = lastBeat ? `The scene ended at ${lastStep()}.` : "The scene ended.";
+      $.endedWhy.textContent = detail;
+      $.endedWhy.hidden = !detail;
       if (frame) frame.hidden = true;   // in game the view hides when the thread ends
       renderStatus();
     },

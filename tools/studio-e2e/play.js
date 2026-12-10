@@ -400,6 +400,37 @@ async function playAndLayout(B, stamp) {
     PlayMode.host.st.roles.guest === ${guest} && PlayMode.host.st.sceneId === "e2e_pair_chair"`),
     "Join in keeps the guest and adds the player to a compatible scene");
 
+  const closing = await B.eval(`(() => {
+    const host = PlayMode.host, actor = host.st.actors.find((a) => !a.player);
+    const lines = PlayMode.frame().contentWindow.OSV_LINES.triggers;
+    const hasPartner = () => lines.end.flat().some((line) => line.who === "partner");
+    host.setClosingLines(true);
+    const human = hasPartner();
+    actor.type = "werewolf";
+    host.setClosingLines(true);
+    const creature = hasPartner(), narrator = lines.end.flat().some((line) => line.who === "narrator");
+    delete actor.type;
+    host.setClosingLines(true);
+    return { human, creature, narrator };
+  })()`);
+  ok(closing.human && !closing.creature && closing.narrator, "generic closing beats skip creature speakers and keep narration", closing);
+
+  await B.eval(`(() => {
+    Store.state.scenes.e2e_pair_chair.furniture = "bench";
+    PlayMode.restart("e2e-watch", "", true);
+    return true;
+  })()`);
+  await waitFor(() => B.eval(`!!PlayMode.frame()?.contentWindow.Director && ${D}.name === "e2e-watch" && ${D}.choices().length === 2`),
+    10000, "the watch story to restart");
+  await B.eval(`(${D}.choose(0), true)`);
+  await waitFor(() => B.eval(`${D}.beatId === "join" && !${D}.moving`), 8000, "the join ending with mismatched furniture");
+  await B.eval(`(PlayMode.frame().contentDocument.getElementById("vnFinish").click(), true)`);
+  await waitFor(() => B.eval(`!document.querySelector(".pl-ended").hidden`), 10000, "the failed join to end the preview");
+  ok(await B.eval(`(() => {
+    const why = document.querySelector('[data-k="endedWhy"]');
+    return !why.hidden && /opening scene for this place/.test(why.textContent);
+  })()`), "the end screen reports why the player could not join");
+
   return [empty, full, events];
 }
 
