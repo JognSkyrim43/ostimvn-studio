@@ -602,8 +602,15 @@
     tickT = setInterval(() => {
       const st = H.st;
       if (my !== session || !st || !st.active) return;
+      const level = CheckCore.sceneLevel(info(st.sceneId));
+      if (!level) return;
+      // OStim caps stimulation from actions such as kissing below full excitement.
+      const cap = level <= 2 ? 50 : 100;
       let climaxed = false;
-      st.actors.forEach((a) => { a.excitement = Math.min(100, a.excitement + 1 + st.speed); if (a.excitement >= 100 && !a.stalled) { H.climax(a.formId); climaxed = true; } });
+      for (const a of st.actors) {
+        if (a.excitement < cap) a.excitement = Math.min(cap, a.excitement + 1 + st.speed);
+        if (cap === 100 && a.excitement >= 100 && !a.stalled) { H.climax(a.formId); climaxed = true; }
+      }
       if (!climaxed) push("state");
     }, 1000);
     log(`start: ${H.scriptId || "(no script)"}${H.startBeat ? " from " + H.startBeat : ""} in ${scene}`);

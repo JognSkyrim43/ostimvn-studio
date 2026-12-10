@@ -172,13 +172,35 @@ export async function createStage(el, opts = {}) {
     phSlots.textContent = cl.join("  /  ");
     phSlots.hidden = !cl.length;
   }
-  const lv = new THREE.Vector3();
+  const labelPoint = new THREE.Vector3(), labelUp = new THREE.Vector3();
   function placeLabels() {
+    cam.updateMatrixWorld();
+    labelUp.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    const projection = cam.projectionMatrix.elements;
+    const labels = [];
     for (const a of P.rig) {
       if (!a.label) continue;
+      const { position, scale } = a.label;
       const head = a.meshes.find((m) => m.userData.head);
-      if (head) a.label.position.copy(head.position).add(lv.set(0, 22 * a.root.scale.x, 0));
-      else { a.root.getWorldPosition(a.label.position); a.label.position.y += 150; }
+      if (head) { position.copy(head.position); position.y += 22 * a.root.scale.x; }
+      else { a.root.getWorldPosition(position); position.y += 150; }
+      const view = labelPoint.copy(position).applyMatrix4(cam.matrixWorldInverse);
+      if (view.z >= -cam.near) continue;
+      const xScale = projection[0] / -view.z, yScale = projection[5] / -view.z;
+      const half = scale.y * yScale / 2;
+      labels.push({ position, left: (view.x - scale.x / 2) * xScale, right: (view.x + scale.x / 2) * xScale,
+        bottom: view.y * yScale - half, height: 2 * half, yScale });
+    }
+    // Stack labels that overlap horizontally, in order of their projected height above the actor.
+    labels.sort((a, b) => a.bottom - b.bottom);
+    for (const [i, a] of labels.entries()) {
+      let bottom = a.bottom;
+      for (let j = 0; j < i; j++) {
+        const b = labels[j];
+        if (a.left < b.right && a.right > b.left) bottom = Math.max(bottom, b.bottom + b.height + 0.006);
+      }
+      a.position.addScaledVector(labelUp, (bottom - a.bottom) / a.yScale);
+      a.bottom = bottom;
     }
   }
 
@@ -342,13 +364,14 @@ export async function createStage(el, opts = {}) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!visible) return;
     try {
+      ctl.update();
       if (P.sc) {
         if (P.fade) { P.fade.t += dt; if (P.fade.t >= FADE) P.fade = null; }
         P.t += dt * (P.sc.speeds[P.si]?.playbackSpeed || 1);
         if (!P.loop && P.t > P.dur) P.t = P.dur;   // a transition holds its last frame until the host moves on
         computePose();
       }
-      ctl.update(); renderer.render(scene, cam);
+      renderer.render(scene, cam);
     } catch (e) { if (String(e) !== lastErr) { lastErr = String(e); onError("frame: " + (e.message || e)); } }
   }
   requestAnimationFrame(loop);

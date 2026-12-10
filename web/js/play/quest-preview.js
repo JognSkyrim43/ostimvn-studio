@@ -138,9 +138,10 @@
       const plays = !a.stories.length ? (prompt ? "no story: only the end applies" : "no story: the reply is all")
         : !a.choices.length ? `no story has a version for them now: ${prompt ? "a notice says no" : "they refuse"}`
         : menu ? `a menu lists ${a.choices.map((c) => titleOf(c.id || c.story)).join(", ")}` : `plays ${titleOf(a.choices[0].id)}`;
+      const hiddenBecause = a.blocked ? `Doesn't show because ${a.blocked}.` : "Doesn't show. Unmet requirements: " + a.why.join(" · ");
       const box = h("div", { class: "pl-qline " + (a.shown ? "on" : "off") + (ui.focus && ui.focus.quest === a.quest && ui.focus.start === a.start ? " sel" : "") },
-        h("div", {}, a.how === "event" && !a.npc ? null : h("b", { text: a.npcName + (a.how === "event" ? " near, " : ": ") }), h("span", { class: "say", text: say })),
-        h("div", { class: "why", text: a.shown ? why || plays : "doesn't show: " + a.why.join("; ") }));
+        h("div", {}, a.how === "event" && !a.npc ? null : h("b", { text: (a.how === "talk" ? "Player to " : "") + a.npcName + (a.how === "event" ? " near, " : ": ") }), h("span", { class: "say", text: say })),
+        h("div", { class: "why", text: a.shown ? why || plays : hiddenBecause }));
       const canFire = !why && (!next || (next.quest === a.quest && next.start === a.start));
       if (a.shown && canFire) {
         const label = a.scriptEvent ? "Fire event" : a.how === "talk" ? "Talk" : a.how === "event" ? "It happens" : a.say || "Interact";

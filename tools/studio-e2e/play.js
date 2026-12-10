@@ -124,6 +124,8 @@ async function playAndLayout(B, stamp) {
   await B.click(".pl-qline button", "Fire event");
   ok(await B.eval(`PlayMode.host.flags["e2e.retry"] === 1 && ![...document.querySelectorAll(".pl-qline button")].some((b) => b.textContent === "Fire event")`),
     "Play fires the named event, and its updated condition hides the start");
+  ok(await B.eval(`[...document.querySelectorAll('.pl-qline')].some((line) => line.textContent.includes('Player to Serana: "Sit with me?"'))`),
+    "Talk attributes the line the player picks to the player");
   await B.click(".pl-qline button", "Talk");
   await waitFor(() => B.eval(`(() => { const D = PlayMode.frame() && PlayMode.frame().contentWindow.Director; return !!D && D.active && D.name === "e2e-fire"; })()`), 15000, "the start's story to play");
   await waitFor(() => B.eval(`/Serana/.test(PlayMode.frame().contentDocument.querySelector("#vnDlg").textContent)`), 5000).catch(() => {});
@@ -140,6 +142,11 @@ async function playAndLayout(B, stamp) {
   ok(!lay.grade, "Play doesn't ask whether the story reached its end");
   log("  shot " + path.relative(ROOT, await B.shot("23-play-talk")));
 
+  await B.eval(`(() => { const st = PlayMode.host.st; st.speed = 1; st.actors[0].excitement = 49; return true; })()`);
+  await waitFor(() => B.eval(`PlayMode.host.st.actors[0].excitement !== 49`), 2500, "the excitement tick in a kissing scene");
+  ok(await B.eval(`PlayMode.host.st.actors[0].excitement === 50 && PlayMode.host.st.actors[0].climaxes === 0`),
+    "kissing caps the preview actor's excitement below a climax");
+
   // a choice to a scene step with no lines: a note says so and goes on; the quest moves on by itself
   await B.eval(`(() => { const D = PlayMode.frame().contentWindow.Director; D.choose(1); return true; })()`);
   await waitFor(() => B.eval(`!document.querySelector(".pl-note").hidden`), 10000, "the no-lines note");
@@ -147,6 +154,8 @@ async function playAndLayout(B, stamp) {
   log("  shot " + path.relative(ROOT, await B.shot("24-play-no-lines")));
   await B.click('.pl-note [data-k="noteGo"]');
   await waitFor(() => B.eval(`/stage 20, completed/.test(document.querySelector(".pl-quest-body").textContent)`), 8000, "the quest to move on").then(() => ok(true, "Go on applies the reached beat's ending"), () => ok(false, "Go on applies the reached beat's ending"));
+  ok(await B.eval(`[...document.querySelectorAll('.pl-qline .why')].some((line) => /Unmet requirements: this quest's stage is 10/.test(line.textContent))`),
+    "Talk describes the earlier stage as a requirement after the quest advances");
   ok(await B.eval(`document.querySelector(".pl-note").hidden`), "the note goes when the story ends");
   ok(await B.eval(`document.querySelector(".pl-qlog").textContent.includes('OSV_ScriptResult {"e2e.command":300}') &&
     !("e2e.command" in PlayMode.host.flags)`), "the completed quest ending logs its run result without modifying the Play flags");
