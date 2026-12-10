@@ -43,7 +43,8 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
 }
 {
   const r = run((s) => { s.setup.positions = ["a", "b", "player"]; });
-  ok("setup.positions naming the player is an error", has(flat(r), /names the player/));
+  ok("placing the player in a watch scene reports an Actor positions error",
+    r.all.some((i) => i.level === "error" && i.where.endsWith("Actor positions") && i.msg.includes("the player watches")));
 }
 {
   const r = run((s) => { s.beats.s.undress = { player: "all" }; });

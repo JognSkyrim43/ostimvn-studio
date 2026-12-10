@@ -337,7 +337,8 @@ fn dev_mode_reads_the_repo() {
     let t = tempfile::tempdir().unwrap();
     let mut layout = Layout::dev(&repo);
     layout.state = t.path().to_path_buf();
-    let app = App::new(layout, Env::default(), None, Box::new(NoHooks)).without_origin_check();
+    let demo = osv_studio::settings::DevConfig { fixture_index: true, mock_characters: true, ..Default::default() };
+    let app = App::new(layout, Env::default(), Some(demo), Box::new(NoHooks)).without_origin_check();
     let (_, packs) = call(&app, "GET", "/api/studio/packs", None);
     let dirs: Vec<&str> = packs.as_array().unwrap().iter().map(|p| p["dir"].as_str().unwrap()).collect();
     assert!(dirs.contains(&"tests/packs/ostimvn"), "{dirs:?}");
@@ -349,6 +350,22 @@ fn dev_mode_reads_the_repo() {
     assert_eq!(scripts["osvdev-basic"]["pack"], json!("ostimvn"));
     let (_, chars) = call(&app, "GET", "/api/characters?q=ly", None);
     assert_eq!(chars[0]["name"], json!("Lydia"));
+    let (_, npc) = call(&app, "GET", "/api/studio/gamedata?kind=npc&q=skyrim.esm%7C01347b", None);
+    assert_eq!(npc["source"], json!("Demo data (the Studio mock)"));
+    assert_eq!(npc["list"][0]["id"], json!("Skyrim.esm|01347B"));
+}
+
+#[test]
+fn portable_does_not_fall_back_to_demo_characters() {
+    let f = fixture();
+    let layout = Layout::portable(&f.root.join("bundle"), &f.root.join("fresh-state"), &f.root.join("Documents"));
+    let app = App::new(layout, Env::default(), None, Box::new(NoHooks)).without_origin_check();
+    for path in ["/api/characters?q=ly", "/api/studio/gamedata?kind=npc&q=camilla"] {
+        let (status, data) = call(&app, "GET", path, None);
+        assert_eq!(status, 409);
+        assert!(data["error"].as_str().unwrap().contains("Studio Settings"));
+    }
+    assert_eq!(call(&app, "GET", "/api/nearby", None).1, json!([]));
 }
 
 /// A portable game snapshot (dev mode, `snapshot` in the machine config, no load order): the server answers from its

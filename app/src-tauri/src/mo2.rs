@@ -22,13 +22,34 @@ pub struct Instance {
 
 impl Instance {
     pub fn to_json(&self) -> Value {
+        let readiness: HashMap<&str, Value> = self.profile_list.iter()
+            .map(|p| (p.as_str(), self.profile_readiness(p)))
+            .collect();
         json!({
             "name": self.name, "dir": self.dir.to_string_lossy(), "game": self.game,
             "mods": self.mods.to_string_lossy(), "profiles": self.profile_list,
             "selectedProfile": self.selected_profile, "portable": self.portable,
-            "ostim": has_ostim(&self.mods),
+            "profileReadiness": readiness,
         })
     }
+
+    fn profile_readiness(&self, profile: &str) -> Value {
+        let profile = self.profiles.join(profile);
+        let Ok(mods) = osv_anim::mods::enabled_mods(&profile.join("modlist.txt")) else {
+            return Value::Null;
+        };
+        let layers: Vec<_> = mods.iter().map(|name| self.mods.join(name)).collect();
+        let scenes = layers.iter().any(|p| has_scenes(p));
+        let vn_installed = layers.iter().any(|p| p.join("OStimVN.esp").is_file());
+        let vn_enabled = std::fs::read_to_string(profile.join("plugins.txt")).ok().map(|list| {
+            list.trim_start_matches('\u{feff}').lines().any(|line| line.trim().eq_ignore_ascii_case("*OStimVN.esp"))
+        });
+        json!({ "scenes": scenes, "ostimVn": if vn_installed { vn_enabled } else { Some(false) } })
+    }
+}
+
+fn has_scenes(layer: &Path) -> bool {
+    crate::util::path_ci(layer, &["SKSE", "Plugins", "OStim", "scenes"]).is_some_and(|p| p.is_dir())
 }
 
 /// Is there a mod with OStim's scenes in this mods folder (a quick look, one level deep)?
@@ -37,7 +58,7 @@ fn has_ostim(mods: &Path) -> bool {
         .into_iter()
         .flatten()
         .flatten()
-        .any(|e| crate::util::path_ci(&e.path(), &["SKSE", "Plugins", "OStim", "scenes"]).is_some())
+        .any(|e| has_scenes(&e.path()))
 }
 
 /// A Qt settings value as MO2 writes it: `@ByteArray(...)` unwrapped, quotes dropped, `\\` as `\`.
@@ -192,9 +213,13 @@ mod tests {
     fn fake_instance(dir: &Path, ini: &str) {
         std::fs::create_dir_all(dir.join("profiles/Default")).unwrap();
         std::fs::create_dir_all(dir.join("profiles/Second")).unwrap();
-        std::fs::write(dir.join("profiles/Default/modlist.txt"), "+OStim Standalone\n").unwrap();
-        std::fs::write(dir.join("profiles/Second/modlist.txt"), "").unwrap();
+        std::fs::write(dir.join("profiles/Default/modlist.txt"), "+OStim Standalone\n+OStim VN\n").unwrap();
+        std::fs::write(dir.join("profiles/Default/plugins.txt"), "*ostimvn.esp\n").unwrap();
+        std::fs::write(dir.join("profiles/Second/modlist.txt"), "-OStim Standalone\n+OStim VN\n").unwrap();
+        std::fs::write(dir.join("profiles/Second/plugins.txt"), "OStimVN.esp\n").unwrap();
         std::fs::create_dir_all(dir.join("mods/OStim Standalone/SKSE/Plugins/OStim/scenes")).unwrap();
+        std::fs::create_dir_all(dir.join("mods/OStim VN")).unwrap();
+        std::fs::write(dir.join("mods/OStim VN/OStimVN.esp"), "").unwrap();
         std::fs::write(dir.join("ModOrganizer.ini"), ini).unwrap();
     }
 
@@ -224,7 +249,9 @@ mod tests {
         assert_eq!(g.mods, PathBuf::from(format!("{}/mods", base.to_string_lossy())));
         assert_eq!(g.profiles, base.join("profiles"));
         assert_eq!(g.selected_profile.as_deref(), Some("Default"));
-        assert!(g.to_json()["ostim"].as_bool().unwrap());
+        let readiness = &g.to_json()["profileReadiness"];
+        assert_eq!(readiness["Default"], json!({ "scenes": true, "ostimVn": true }));
+        assert_eq!(readiness["Second"], json!({ "scenes": false, "ostimVn": false }));
     }
 
     #[test]

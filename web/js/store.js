@@ -116,6 +116,9 @@
       if (!r.ok) { const e = new Error((data && (data.detail || data.error)) || r.status + " " + r.statusText); e.status = r.status; e.data = data; throw e; }
       return data;
     },
+    findNpcs(query, limit = 40) {
+      return S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "npc", q: query, limit }));
+    },
     // asked when a file changed on disk since it was loaded: resolve true to overwrite it (an in-page window, js/build/util.js)
     confirmOverwrite: async (file, detail) => window.BuildUtil ? BuildUtil.confirmBox("File changed on disk", `${detail}. Overwrite it with the Studio's version? Keep the file on disk to reload the pack and see it.`, "Overwrite", "Keep the file on disk") : false,
     /** the OStim actor types for version slots: GET /api/actor-types (the enabled mods' "actor properties" files), plus
@@ -331,7 +334,9 @@
       try {
         const idx = await S.api("/anim/index.json");
         animations = idx.scenes || {};
-      } catch (e) { /* previews are optional */ }
+      } catch (e) {
+        if (e.status !== 404) console.warn("Could not read 3D previews. Check the game source and scan in Settings.", e.message);
+      }
       try {
         for (const s of await S.api("/api/scenes")) {
           const anim = animations[s.id];
@@ -339,7 +344,7 @@
           const name = typeof s.name === "string" && s.name.startsWith("$") && anim?.name ? anim.name : s.name;
           scenes[s.id] = Object.assign({}, s, { name, preview });
         }
-      } catch (e) { if (e.data?.snapshot) throw e; console.warn("no scene list:", e.message); }
+      } catch (e) { if (e.data?.snapshot) throw e; console.warn("Could not read the scene list. Check the game source and scan in Settings.", e.message); }
       S.state.sceneAssets = await S.api("../../data/scene-assets.json").catch((e) => {
         // generated per machine, never shipped: without it the checker skips the prop and furniture warnings
         console.warn("no scene asset index (scene-assets.json in the installed OStim VN mod or the core checkout): prop and furniture warnings are off.", e.message);

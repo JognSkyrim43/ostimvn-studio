@@ -21,6 +21,9 @@ use std::sync::{Arc, Mutex};
 
 /// What only the window can do: native folder pickers and opening a folder in Explorer.
 pub trait Hooks: Send + Sync {
+    fn has_folder_picker(&self) -> bool {
+        false
+    }
     fn pick_folder(&self) -> Option<PathBuf> {
         None
     }
@@ -280,6 +283,7 @@ impl App {
             "underMo2": self.env.under_mo2,
             "data": self.env.data.as_ref().map(|d| d.to_string_lossy().into_owned()),
             "source": self.source(),
+            "folderPicker": self.hooks.has_folder_picker(),
             "mo2Mods": self.mo2_mods().map(|m| m.to_string_lossy().into_owned()),
             "setupDone": s.setup_done || l.dev && self.source().is_some(),
             "previews": s.previews,
@@ -340,23 +344,33 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
             };
         }
     }
+    let dev = app.dev_config.as_ref().filter(|_| l.dev);
+    let mock_characters = dev.is_some_and(|c| c.mock_characters);
     match (p.as_str(), m) {
         ("/api/scenes", "GET") => return json_resp(200, &app.mock_scenes()),
         ("/api/ostimnet", "GET") => return json_resp(200, &app.with_game(|g| g.ostimnet())),
         ("/api/actor-types", "GET") => return json_resp(200, &json!(app.with_game(|g| g.actor_types().clone()))),
-        ("/api/studio/gamedata", "GET") => {
-            // the Studio MCP's list_characters, find_places, find_quests, find_dialogue (as tools/lib/game-index.js query)
+        ("/api/nearby", "GET") if !mock_characters => return json_resp(200, &json!([])),
+        ("/api/characters" | "/api/studio/gamedata", "GET") if p != "/api/characters" || !mock_characters => {
+            let characters_api = p == "/api/characters";
             let a = crate::gameindex::Query {
-                kind: qget("kind"),
-                query: qget("q").chars().take(120).collect(),
+                kind: if characters_api { "npc".into() } else { qget("kind") },
+                query: qget("q").chars().take(270).collect(),
                 npc: qget("npc"),
                 quest: qget("quest"),
                 first: qget("first"),
                 limit: qget("limit").parse::<usize>().unwrap_or(30).clamp(1, 200),
             };
-            let src = app.source().map(|s| crate::gameindex::source_of(&s, &l.state));
+            let src = if dev.is_some_and(|c| c.fixture_index) {
+                None
+            } else if let Some(s) = app.source() {
+                Some(crate::gameindex::source_of(&s, &l.state))
+            } else {
+                return json_resp(409, &json!({ "error": "Choose an MO2 profile or the game's Data folder in Studio Settings." }));
+            };
             let r = crate::gameindex::query(&mut app.game_index.lock().unwrap(), src.as_ref(), &a);
             return match r {
+                Ok(v) if characters_api => json_resp(200, &v["list"]),
                 Ok(v) => json_resp(200, &v),
                 Err(e) => json_resp(400, &json!({ "error": e })),
             };
@@ -451,7 +465,7 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
     if let Some(r) = app_route(app, &p, m, &req.body) {
         return r;
     }
-    {
+    if mock_characters || !matches!(p.as_str(), "/api/characters" | "/api/nearby") {
         let mut ms = app.mock_settings.lock().unwrap();
         if let Some(r) = crate::mock::route(l, &mut ms, m, &p, &qget, &req.body, app.port.load(Ordering::Relaxed)) {
             return match r {
@@ -557,7 +571,7 @@ fn snapshot_route(s: &crate::snapshot::Snapshot, p: &str, m: &str, qget: &dyn Fn
             "/api/studio/gamedata" => {
                 let a = crate::gameindex::Query {
                     kind: qget("kind"),
-                    query: qget("q").chars().take(120).collect(),
+                    query: qget("q").chars().take(270).collect(),
                     npc: qget("npc"),
                     quest: qget("quest"),
                     first: qget("first"),
@@ -613,6 +627,7 @@ fn app_route(app: &Arc<App>, p: &str, m: &str, body: &[u8]) -> Option<Resp> {
         }
         ("/api/app/browse", "POST") => match app.hooks.pick_folder() {
             Some(p) => json_resp(200, &json!({ "path": p.to_string_lossy() })),
+            None if !app.hooks.has_folder_picker() => json_resp(501, &json!({ "error": "Paste the folder path instead." })),
             None => json_resp(200, &json!({ "path": null })),
         },
         ("/api/app/source", "POST") => {
@@ -858,7 +873,7 @@ fn run_scan(app: &App, previews: &str) -> Result<Value, String> {
     }
     std::fs::rename(&tmp, &cur).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_dir_all(&old);
-    result["previews"] = json!(summary.scenes);
+    result["previews"] = json!(summary.preview_scenes);
     result["clips"] = json!(summary.clips);
     result["failedClips"] = json!(summary.failed_clips);
     Ok(result)

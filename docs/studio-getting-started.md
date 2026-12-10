@@ -21,29 +21,23 @@ To write and try stories in the Studio:
 - Windows 10 or 11.
 - Mod Organizer 2 (MO2) with Skyrim SE or AE and **OStim Standalone** installed. The Studio reads your OStim scenes
   from there.
-- For the 3D preview of the scenes: an XP32 Maximum Skeleton (or another mod with the character skeleton) and an
-  internet connection (the 3D view loads one part from the internet).
+- For 3D previews, XP32 Maximum Skeleton or another mod with the character skeleton.
 
 To play your story in the game, you need OStim VN itself and its requirements. See
-[Requirements](../../README.md#requirements) in the README.
+[Requirements](../README.md#requirements) in the README.
 
 ## 1. Download
 
 1. Open the [latest release](https://github.com/JognSkyrim43/ostimvn-studio/releases/latest).
 2. Scroll down to **Assets**.
-3. Click **OStimVN-Studio-&lt;version&gt;.7z** (for example `OStimVN-Studio-0.10.1.7z`). This is the Studio.
+3. Download **OStimVN-Studio-&lt;version&gt;.zip**. Use `SHA256SUMS.txt` if you want to verify the download.
 
-The other files on that page:
-
-| File | What it is |
-|---|---|
-| `OStimVN-<version>.7z` | The OStim VN mod. You need it to play stories in the game. |
-| `OStimVN-Jenassa-<version>.7z` | A short example story. Optional. |
+The [OStim VN mod](https://github.com/JognSkyrim43/ostimvn-core/releases) has its own release page.
 
 ## 2. Install it in Mod Organizer 2
 
 1. In MO2, click **Install a new mod from archive** (the button with the disc, top left).
-2. Pick the file `OStimVN-Studio-<version>.7z` you downloaded.
+2. Pick the file `OStimVN-Studio-<version>.zip` you downloaded.
 3. MO2 asks for a name. Keep the name, or type `OStim VN Studio`. Click **OK**.
 4. In the left pane, tick the new mod. It has no plugin, so its place in the list does not matter.
 
@@ -64,8 +58,8 @@ when you click **Install into MO2** (part 5).
 
 The first start has three short screens.
 
-**1 Where is your game?** Started from MO2, the Studio already knows your MO2 and profile. Check that the profile is
-the one you play, then click **Next**.
+**1 Where is your game?** Check your MO2 instance and profile. The Studio shows whether that profile has OStim
+scenes and whether OStim VN is enabled. Click **Next**.
 
 ![The first screen: the MO2 instance and profile](images/studio/setup-where.webp)
 
@@ -85,7 +79,7 @@ PC: don't share them.
 
 ![The Ready screen asks how you want to make your mod](images/studio/setup-ready.webp)
 
-You can change all of this later with **Settings** at the top right of the Studio. **Rescan** there scans again,
+You can change all of this later with **Settings** at the top right of the Studio. **Scan** there scans again,
 for example after you install new animations.
 
 ## 4. Start the guide
@@ -93,7 +87,7 @@ for example after you install new animations.
 The guide is a small card inside the Studio. It shows you what to click, one step at a time, and goes on by itself
 when the step is done. It builds a real, small mod with you.
 
-On the **Ready** screen, pick one:
+On the **Ready** screen or from the Studio's **Guide** button, pick one:
 
 - **By hand**: you write everything yourself in the Studio. Pick this if you are not sure.
 - **With an AI assistant**: an AI app (for example OpenCode or Claude) writes the quest and the story, and you
@@ -147,18 +141,16 @@ the message: the download page opens. Get the **Evergreen Bootstrapper**, run it
 `OStimVNStudio.exe` by double-clicking it in its folder. It then finds your MO2 by itself. Or, in MO2's settings,
 **Workarounds** tab, **Executables Blacklist**, add `msedgewebview2.exe`.
 
-**"No scenes found yet" on the home page.** The scan found no OStim scenes. Click **Settings**, check **Game data**
-(the right MO2 and profile, with OStim enabled), then click **Rescan**. In the first screen, an MO2 marked
-"no OStim found" is the wrong one.
+**"No scenes found yet" on the home page.** Open **Settings** > **Change game source**. Choose your MO2 profile
+with OStim scenes, then click **Next** and start the scan.
 
 **No 3D previews (the scenes show as stand-ins or "no preview").**
 
 - The scan says "No character skeleton ... was found": install XP32 Maximum Skeleton (or a mod that has the
-  character skeleton), then **Settings** > **Rescan**.
-- You picked **Base OStim scenes only** or **No 3D previews**: **Settings** > **Rescan** and pick
+  character skeleton), then **Settings** > **Scan**.
+- You picked **Base OStim scenes only** or **No 3D previews**: open **Settings** > **Scan** and pick
   **Every installed scene**.
 - Some creatures have no preview. That is normal.
-- The 3D view needs the internet. Without it, scenes show as placeholders.
 
 **There is no Install into MO2 button.** The Studio does not know your MO2 mods folder (this happens when you skipped
 the first screen). Click **Settings** > **Pick MO2 instance...**, or copy the exported folder into MO2's mods folder

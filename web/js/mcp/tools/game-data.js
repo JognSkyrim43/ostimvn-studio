@@ -8,12 +8,12 @@
 "use strict";
 const { D, UserError, short, j, need, line, lines, tool, indexed, character } = ctx;
 
-tool("list_characters", "Find characters and their ids for a story's cast or a quest actor (\"<plugin>|<6 hex>\"): the running game's list when it is up (else the preview's mock), and every character of the load order's plugins, read offline (vanilla and mods). Names match loosely (\"camilla\" finds Camilla Valerius).\n" +
+tool("list_characters", "Find characters and their ids for a story's cast or a quest actor (\"<plugin>|<6 hex>\") from the load order's plugins, read offline (vanilla and mods). Names match loosely (\"camilla\" finds Camilla Valerius).\n" +
   'Example: {"query": "camilla"}. The player is "player". find_places and find_quests find locations and quests the same way; find_dialogue shows what a character already says.',
-  { query: { type: "string", description: 'part of a name or editor id, e.g. "camilla"' }, limit: { type: "integer", description: "default 30" } }, [],
+  { query: { type: "string", description: 'part of a name or editor id, or an exact NPC id' }, limit: { type: "integer", description: "default 30" } }, [],
   async (a) => {
     const limit = Math.min(200, a.limit || 30);
-    const r = await D.characters(a.query || "", limit);
+    const r = D.characters ? await D.characters(a.query || "", limit) : { list: [] };
     const basic = (c) => ({ id: c.id, name: c.name, female: c.female, race: c.race });
     const indexedRow = (c) => ({ ...basic(c), editor_id: c.edid || undefined, unique: c.unique,
       from: c.by && c.by !== c.plugin ? `${c.plugin}, changed by ${c.by}` : c.plugin });

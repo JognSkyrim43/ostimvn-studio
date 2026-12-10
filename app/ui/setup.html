@@ -17,16 +17,22 @@
   <section id="overview" hidden>
     <h2>Settings</h2>
     <dl class="facts">
-      <dt>Game data</dt><dd id="ovSource">…</dd>
+      <dt>Game source</dt><dd id="ovSource">…</dd>
       <dt>Last scan</dt><dd id="ovScan">…</dd>
       <dt>How you work</dt><dd><select id="ovGuide" aria-label="How you work"><option value="ai">With an AI assistant</option><option value="hand">By hand</option><option value="skip">No guide</option></select> <span class="dim">Guide in the Studio's top bar starts the tutorial again.</span></dd>
       <dt>Your mods</dt><dd><code id="ovPacks"></code> <button data-open="packs">Open folder</button></dd>
       <dt>Exported mods</dt><dd><code id="ovMods"></code> <button data-open="mods">Open folder</button></dd>
-      <dt>MO2 mods folder</dt><dd><span id="ovMo2"></span> <button id="pickMo2">Pick MO2 instance…</button></dd>
+      <dt>MO2 mods folder</dt><dd><span id="ovMo2"></span> <button id="pickMo2">Pick MO2 instance…</button>
+        <form id="mo2PathForm" class="row" hidden>
+          <input id="mo2Path" aria-label="MO2 folder" placeholder="MO2 instance or mods folder" required>
+          <button>Use this folder</button>
+        </form>
+        <p class="bad" id="mo2Err" role="alert"></p>
+      </dd>
     </dl>
     <div class="row">
-      <button id="toSource">Change game data…</button>
-      <button id="toScan" class="primary">Rescan</button>
+      <button id="toSource">Change game source…</button>
+      <button id="toScan" class="primary">Scan</button>
       <span class="grow"></span>
       <a class="button" href="/dev/studio/">Back to the Studio</a>
     </div>
@@ -43,7 +49,7 @@
     </div>
     <div id="found"></div>
     <div class="row">
-      <input id="path" placeholder="Or paste a folder: your MO2 instance (where ModOrganizer.ini is) or the game's Data folder" aria-label="Folder">
+      <input id="path" placeholder="MO2 instance or Skyrim Data folder" aria-label="MO2 instance or Skyrim Data folder">
       <button id="browse">Browse…</button>
       <button id="usePath">Use this folder</button>
     </div>
@@ -66,7 +72,7 @@
       <label><input type="radio" name="pv" value="none"> <span><strong>No 3D previews</strong> (just the scene list)</span></label>
     </fieldset>
     <p class="dim">The previews are made from your own game files and stay on this PC: never share them.</p>
-    <div class="progress" hidden><div class="bar"><span id="bar"></span></div><span id="step"></span></div>
+    <div class="progress" hidden><div class="bar"><span id="bar"></span></div><span id="step" role="status"></span></div>
     <pre id="log" hidden></pre>
     <p class="bad" id="scanErr" role="alert"></p>
     <div class="row">

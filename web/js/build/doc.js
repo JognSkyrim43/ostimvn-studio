@@ -6,7 +6,6 @@
 (function () {
   "use strict";
   const { h, clear, textIn, putText } = BuildUtil;
-  const BASE_WHO = ["player", "partner", "partner2", "narrator"];
   const WHO_LABEL = { player: "Player", partner: "Partner", partner2: "Partner 2", partner3: "Partner 3", narrator: "Narrator" };
   const EMOTIONS = ["default", "happy", "sad", "shy", "surprised", "angry", "aroused", "pleasure", "flustered", "pout", "tired", "thinking", "laugh"];
 
@@ -102,6 +101,19 @@
       return btn;
     }
 
+    function actorPositions(s, bid, b) {
+      const previous = BuildUtil.prevScene(s, bid);
+      if (!b.scene && !previous) return null;
+      const story = CheckCore.effective(Store.scripts(), s);
+      const roles = BuildUtil.positionRoles(story);
+      const dom = Array.isArray(story.setup?.dominant) ? story.setup.dominant.filter((r) => typeof r === "string") : [];
+      return h("div", { class: "beat-positions" },
+        h("button", { class: "link", text: "Actor positions and Dom", onclick: ctx.editPairing }),
+        h("span", { class: "dim", text: roles.length ? "Preferred order" : "Automatic order" }),
+        roles.map((r, i) => h("span", { class: "tag", text: `${r} → slot ${i + 1}` })),
+        dom.length ? h("span", { class: "tag", text: "Dom · " + dom.join(", ") }) : null);
+    }
+
     function conditionNote(owner) {
       return Object.hasOwn(owner, "requires")
         ? h("code", { class: "beat-condition", text: "Requires " + JSON.stringify(owner.requires) })
@@ -159,8 +171,8 @@
       b.say.forEach((line, i) => {
         if (!line || typeof line !== "object") { box.append(h("div", { class: "ln bad", text: "Line " + (i + 1) + " is not { who, text }: fix it in Import text." })); return; }
         const who = h("select", { class: "who " + whoClass(s, line.who), "aria-label": "Speaker of line " + (i + 1) },
-          speakers(s, b, line.who).map((w) => h("option", { value: w, text: whoLabel(w), selected: w === line.who })));
-        who.onchange = () => { line.who = who.value; ReviewKey.assignId(line); who.className = "who " + whoClass(s, line.who); ctx.changed(); };
+          speakers(effective, b, line.who).map((w) => h("option", { value: w, text: whoLabel(w), selected: w === line.who })));
+        who.onchange = () => { line.who = who.value; ReviewKey.assignId(line); who.className = "who " + whoClass(effective, line.who); ctx.changed(); };
         const tf = textField(line, "text", { dialogue: true, key: bid + ":line:" + i, label: "Line " + (i + 1), ph: i === 0 && b.say.length === 1 ? "What is said" : "", cls: line.who === "narrator" ? "narr" : "" });
         const condition = conditionNote(line);
         if (condition) tf.append(condition);
@@ -530,7 +542,7 @@
         h("div", { class: "bh" }, h("label", { class: "bid-wrap", title: "The scene step's name: other scene steps and choices go to it by this name" }, h("span", { class: "bid-k", text: "Scene step" }), idIn), s.start === bid ? h("span", { class: "start", title: "The story starts with this scene step", text: "Start" }) : null, sceneChip(s, bid, b),
           h("span", { class: "grow" }),
           h("button", { class: "play", text: "Play from here", title: "Play mode, from this scene step (unsaved edits included)", onclick: () => Store.play(Store.state.scriptId, bid) }), menu),
-        h("div", { class: "bprobs" }),
+        actorPositions(s, bid, b), h("div", { class: "bprobs" }),
         linesBlock(s, bid, b), endingBlock(s, bid, b), clothesBlock(s, bid, b), actorsBlock(s, bid, b), optionsBlock(b));
       sec.addEventListener("focusin", () => ctx.selectBeat(bid));
       sec.addEventListener("pointerdown", () => ctx.selectBeat(bid));
@@ -554,7 +566,7 @@
         h("div", { class: "sums" }, chips, toggle),
         h("div", { class: "sprobs" }),
         settingsOpen ? idRow(id, idIn) : null,
-        settingsOpen ? BuildSettings.form(s, { changed: () => ctx.changed(), refresh: () => ctx.refreshHead(), refreshHead: () => ctx.refreshHead(), editPairing: () => ctx.editPairing() }) : null);
+        settingsOpen ? BuildSettings.form(s, { changed: () => ctx.changed(), refresh: ctx.refreshStory, refreshHead: ctx.refreshHead, editPairing: ctx.editPairing, renameRole: ctx.renameRole }) : null);
       return card;
     }
 
@@ -598,7 +610,7 @@
     function forRow(s, label, ...extra) {
       const p = CheckCore.effective(Store.scripts(), s).pairing;
       return h("div", { class: "for" }, h("span", { class: "dim", text: label + ":" }),
-        h("button", { class: "for-btn", title: "Change who this is for", onclick: () => ctx.editPairing() }, BuildUtil.pairingName(p), h("span", { class: "caret", "aria-hidden": "true", text: " ▾" })),
+        h("button", { class: "for-btn", title: "Edit pairing and actor positions", onclick: ctx.editPairing }, BuildUtil.pairingName(p), h("span", { class: "caret", "aria-hidden": "true", text: " ▾" })),
         p == null ? h("span", { class: "dim", text: "OStim VN plays it with anyone in the scene." }) : null, ...extra);
     }
 

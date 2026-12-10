@@ -123,6 +123,9 @@ fn from_mo2(state: &Path) -> Option<(mo2::Instance, Option<String>)> {
 struct WindowHooks(Arc<OnceLock<tauri::AppHandle>>);
 
 impl Hooks for WindowHooks {
+    fn has_folder_picker(&self) -> bool {
+        true
+    }
     fn pick_folder(&self) -> Option<PathBuf> {
         use tauri_plugin_dialog::DialogExt;
         let h = self.0.get()?;
@@ -187,7 +190,8 @@ fn main() {
         env.under_mo2 = true;
         env.mo2_instance = Some(inst.dir);
     }
-    let app = App::new(layout, env, dev, Box::new(WindowHooks(handle.clone())));
+    let hooks: Box<dyn Hooks> = if a.serve { Box::new(server::NoHooks) } else { Box::new(WindowHooks(handle.clone())) };
+    let app = App::new(layout, env, dev, hooks);
     let listener = server::bind(a.port).unwrap_or_else(|e| fail(&format!("Could not open a local port: {e}")));
     let port = listener.local_addr().map(|x| x.port()).unwrap_or(a.port);
     app.port.store(port, std::sync::atomic::Ordering::Relaxed);

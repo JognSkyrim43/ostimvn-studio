@@ -3,7 +3,7 @@
    over the DevTools protocol: no npm packages) against the Studio's server (the desktop app's, run with --serve) on
    the fake game of tools/studio-mock.js.
      1. /mcp with no page open: initialize and tools/list answer from the manifest, a tool call says to open the Studio
-     2. home page and the first-launch choice; the "By hand" guide, step by step, to its end
+     2. home page and the "By hand" guide, step by step, to its end
      3. the "With an AI assistant" guide: this script plays the AI app, calling the tools over POST /mcp, and checks
         that each change shows in the page (the activity list, one undo step named "AI: ...", the open mod)
      2b. Extend a mod (docs/extend-a-mod.md), at the end of the By hand group: the made-up "Mock Romance.esp" of the

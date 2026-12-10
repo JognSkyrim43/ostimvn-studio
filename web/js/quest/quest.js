@@ -53,26 +53,40 @@
   /** the creature type a found character likely has (QuestCore.guessType); "" when it looks human or nothing matches
       (the author picks the kind in Actors) */
   const guessType = (c) => QC.guessType(c && c.race, Store.state.actorTypes || []);
-  /** a window to find a character by name (the game's list when it runs, else the preview server's mock) -> key or "" */
+  /** Find a character in the load order by name or base NPC id. Returns the actor key or "". */
   function pickActor() {
     return new Promise((resolve) => {
       const m = Store.quests(true);
-      const q = h("input", { placeholder: "Type a name, e.g. Lydia or Ember", "aria-label": "Character name" });
-      const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim" });
-      let result = "", timer = 0, searching = null, shown = null;
+      const q = h("input", { placeholder: "Name or NPC id", "aria-label": "Character name" });
+      const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim", "aria-live": "polite" });
+      let result = "", timer = 0, searching = null, shown = null, request = 0;
       const d = U().dialog("Add an actor", h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => resolve(result));
       const search = () => (searching = (async () => {
         const asked = q.value.trim();
+        const token = ++request;
         U().clear(list); note.textContent = "Searching…";
-        let found = [];
-        try { found = await Store.api("/api/characters?q=" + encodeURIComponent(asked) + "&limit=40"); } catch (e) { note.textContent = "No character list: " + e.message; return; }
-        if (asked !== q.value.trim()) return;   // typed on while this one ran: the newer search fills the list
+        q.setAttribute("aria-invalid", "false");
         shown = asked;
-        found = (Array.isArray(found) ? found : []).filter((c) => c && typeof c.id === "string" && QC.CHAR.test(c.id));
-        note.textContent = found.length ? "Pick one, or press Enter for the first. Named characters (unique) work best: the map marker finds them." : "Nobody with that name. Start the game for every character, or try another spelling.";
+        const isId = asked.includes("|");
+        if (isId && !QC.CHAR.test(asked)) {
+          q.setAttribute("aria-invalid", "true");
+          note.textContent = "Use an NPC id such as Skyrim.esm|01347B.";
+          return;
+        }
+        let data;
+        try { data = await Store.findNpcs(asked, isId ? 1 : 40); }
+        catch (e) {
+          if (token === request) note.textContent = e.message;
+          return;
+        }
+        if (token !== request || asked !== q.value.trim()) return;
+        const found = data.list.filter((c) => QC.CHAR.test(c.id));
+        if (!found.length && isId) q.setAttribute("aria-invalid", "true");
+        note.textContent = (data.source.startsWith("Demo data") ? "Demo data. " : "") + (found.length
+          ? "Pick an actor, or press Enter for the first result."
+          : "No match in your load order. Check the spelling or type the NPC id.");
         for (const c of found) {
-          const kind = c.creature ? (c.female ? "female" : "male") : c.female ? "woman" : "man";
-          const b = h("button", { class: "qm-pick", role: "listitem" }, h("b", { text: c.name || c.id }), h("span", { class: "dim", text: ` ${kind}${c.race ? ", " + c.race : ""}${c.unique === false ? ", not unique" : ""}` }));
+          const b = h("button", { class: "qm-pick", role: "listitem" }, h("b", { text: c.name || c.id }), h("span", { class: "dim", text: " " + c.id }));
           b.onclick = () => {
             const same = Object.keys(m.npcs).find((k) => (m.npcs[k].id || "").toLowerCase() === c.id.toLowerCase());
             if (same) result = same;
@@ -92,7 +106,7 @@
           list.append(b);
         }
       })());
-      q.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 250); };
+      q.oninput = () => { request++; shown = null; U().clear(list); note.textContent = "Searching…"; clearTimeout(timer); timer = setTimeout(search, 250); };
       // Enter picks the first one found (searching first if the list is not for what is typed); the arrows move
       // through the list
       q.addEventListener("keydown", async (e) => {
