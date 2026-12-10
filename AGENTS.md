@@ -54,6 +54,7 @@ and the mod still work with any content on the user's machine; this rule covers 
 - Run `node tools/check-scripts.js` after editing scripts (every message and its fix: `docs/errors.md`). It reads the
   same installed scenes as the Studio MCP.
 - In Skyrim the body slot (32, in `top`) is the whole outfit. `bottom` affects only underwear and pelvis slots 49 and 52–54. Use `top` or `all` to remove the outfit; both also take off helmets, hoods and circlets (head slots 30, 31, 42, 43), never the hair mesh.
+- New props, wearable items, skin overlays or animations: `docs/assets.md`.
 - Story ids get your mod's own prefix. Ids that start with `osvdev-` are reserved for OStim VN's dev tests; the
   checker reports them as errors in any other pack.
 - The story-mod API (script packs, cast, gating, saves, Papyrus, OStim builder integration) is `ostimvn-core/docs/api.md`, with
