@@ -245,6 +245,64 @@
     const sl = H.toSlots(H.sexes), order = H.order(script);
     return sl && sl.length === order.length && order.includes(role) ? sl[order.indexOf(role)] : null;
   };
+  function setStageActors(actors) {
+    if (stage?.setSlots) {
+      stage.setSlots(actors.map((a, i) => {
+        const x = stageSlots[i] || { type: "npc", sex: "*" };
+        return { type: x.type, sex: x.type === "npc" ? (a.female ? "F" : "M") : x.sex, label: a.name };
+      }));
+    } else if (stage?.setSexes) stage.setSexes(actors.map((a) => a.female ? "F" : "M"));
+  }
+
+  function joinWatch(t, all) {
+    const st = H.st, scenes = Store.state.scenes || {};
+    const source = Store.scripts(), target = source[t.story];
+    const members = [t.story, ...Object.keys(source).filter((id) => source[id]?.versionOf === t.story)];
+    const player = { formId: 20, id: "player", name: st.player?.name || "Player",
+      sex: window.PlayQuest?.state()?.playerSex || "*", type: "npc", player: true, excitement: 10, climaxes: 0 };
+    const actors = [player, ...st.actors.map((a, i) => ({
+      ...a, sex: stageSlots[i]?.sex === "*" ? "*" : a.female ? "F" : "M", type: a.type || "npc",
+    }))];
+    let failure = "no version fits the player and these actors";
+    for (const id of target ? members : []) {
+      const next = all[id];
+      if (!next || next.watch || H.order(next).length !== actors.length) continue;
+      const pairing = CheckCore.seatedSlots(source, source[id], scenes);
+      const scene = CheckCore.startScene(next, scenes, H.standIns ? known : () => true)
+        || CheckCore.fallbackOpening(scenes, actors, st.furniture);
+      const opening = info(scene);
+      if (!opening || !CheckCore.furnitureChildOf(st.furniture, opening.furniture)) {
+        failure = "the next story needs an opening scene for this place";
+        continue;
+      }
+      const slots = CheckCore.sceneSlots(opening);
+      const fit = CheckCore.seatOrder(next, actors, { pairing, start: slots });
+      if (!fit.order || slots.length !== actors.length) continue;
+      const my = ++moveTok;
+      st.script = "";
+      push("state");
+      setTimeout(async () => {
+        if (my !== moveTok || !st.active) return;
+        st.actors = fit.order.map((index, i) => {
+          const a = actors[index];
+          return { ...a, female: a.sex === "*" ? slots[i].sex === "F" : a.sex === "F" };
+        });
+        stageSlots = slots;
+        setStageActors(st.actors);
+        st.speed = 0;
+        await show(scene, { speedIdx: 0 });
+        if (my !== moveTok || !st.active) return;
+        setScene(scene, false);
+        st.script = id; st.offers = []; st.completed = false;
+        st.roles = Object.fromEntries(Object.entries(fit.roles).filter(([, index]) => index >= 0)
+          .map(([role, index]) => [role, actors[index].formId]));
+        log("The player joins the scene.", "event");
+        push("node");
+      }, 400);
+      return {};
+    }
+    throw new Error("The player couldn’t join: " + failure + ".");
+  }
   /** a cast name typed in the toolbar: the page shows it at once */
   H.rename = function (role, name) {
     H.names[role] = name;
@@ -319,11 +377,18 @@
     scripts: () => scripts(),
     play(a) { H.st.script = a.script || ""; H.st.offers = []; H.st.roles = rolesOf(scripts()[H.st.script], H.st.actors); setTimeout(() => push("state"), 50); log("play " + H.st.script); return {}; },
     leave() { stop("the watcher leaves"); return {}; },
+    join(a) {
+      const all = scripts(), watch = all[a.script], target = watch?.beats?.[a.beat]?.then;
+      if (watch?.watch !== true || target?.join !== true || !target.story)
+        throw new Error("This ending needs a story for the player to join.");
+      return joinWatch(target, all);
+    },
     // a story's end with `then` (the DLL's Scene::Chain): the same scene moves to the furniture and plays the next story.
     // The Studio has no furniture to find: it moves on as if one were near
     chain(a) {
       const all = scripts(), sc = all[a.script], t = sc && sc.beats && sc.beats[a.beat] && sc.beats[a.beat].then;
-      if (!t || !t.story) throw new Error("beat " + a.beat + " has no then");
+      if (!t || !t.story) throw new Error("This ending needs a destination.");
+      if (t.join === true && sc.watch === true) return joinWatch(t, all);
       H.st.script = ""; push("state");
       const pickOf = (id) => (!all[id] ? { id: "", reason: "not in this mod" } : H.toSlots(H.sexes) ? H.pickVersion(id, H.sexes) : { id, reason: "" });
       let pick = pickOf(t.story), how = t.furniture ? "moves to a " + t.furniture + " (in game OStim fades out and in)" : "stays where they are";
@@ -589,13 +654,7 @@
     // the cast bound to the actors, as the DLL sends it (state.roles: role -> formId): bound once on the given order,
     // so each role keeps its actor whatever slot the seating gave it (the page's bindCast takes it as is)
     H.st.roles = rolesOf(script, H.st.actors);
-    if (stage && stage.setSlots) {
-      const sp = H.spelled();
-      stage.setSlots(H.st.actors.map((a, i) => {
-        const x = stageSlots[i] || { type: "npc", sex: "*" };
-        return { type: x.type, sex: x.type === "npc" ? (a.female ? "F" : "M") : x.sex, label: a.name || CheckCore.typeName(x.type, sp) };
-      }));
-    } else if (stage && stage.setSexes) stage.setSexes(H.st.actors.map((a) => (a.female ? "F" : "M")));
+    setStageActors(H.st.actors);
     setScene(scene, false);
     if (ui && ui.cursor) ui.cursor(true);
     await show(scene, { speedIdx: 0, fade: false });

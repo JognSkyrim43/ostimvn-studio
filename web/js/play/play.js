@@ -267,8 +267,8 @@
   function renderVerdict() {
     const v = verdict;
     $.check.classList.toggle("ok", !!(v && v.ok)); $.check.classList.toggle("bad", !!(v && !v.ok));
-    $.check.textContent = !v ? "Would it play?" : v.ok ? "Would play" : `Off in game: ${v.reason}`;
-    $.check.title = !v ? "" : v.ok ? "The game would play it with these actors and this game state" : `In game: "${v.reason}" (${reasonText(v.reason)}): ${v.detail}`;
+    $.check.textContent = !v ? "Would it play?" : v.ok ? "Would play" : `Off in game: ${reasonText(v.reason)}`;
+    $.check.title = !v ? "" : v.ok ? "The game would play it with these actors and this game state" : `In game: ${reasonText(v.reason)}. ${v.detail}`;
     if (!$.checkPanel.hidden) renderCheckPanel();
     renderMoreDot();
     // Keep the blocked request (including the selected version and beat) when the controls are redrawn.
@@ -286,13 +286,13 @@
     b.textContent = "";
     if (!v) { b.innerHTML = `<p class="dim">No script picked.</p>`; return; }
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-    const head = el("p", "pl-v " + (v.ok ? "ok" : "bad"), v.ok ? `In game it plays${v.version && v.version !== v.storyId ? " (version " + versionWords(v.version) + ")" : ""}.` : `In game it doesn't play: "${v.reason}", ${reasonText(v.reason)}.`);
+    const head = el("p", "pl-v " + (v.ok ? "ok" : "bad"), v.ok ? `In game it plays${v.version && v.version !== v.storyId ? " (version " + versionWords(v.version) + ")" : ""}.` : `In game it doesn't play: ${reasonText(v.reason)}.`);
     b.append(head);
     if (!v.ok && v.detail) b.append(el("p", "pl-d", readable(v.detail, v.version || v.storyId) + (v.routeLabel ? ` (${v.routeLabel})` : "")));
     const ul = el("ul", "pl-routes");
     v.routes.forEach((r) => {
       const li = el("li", r.on ? (r.ok ? "ok" : "bad") : "off");
-      li.append(el("span", "lbl", r.label), el("span", "res", !r.on ? (r.key === "test" ? "not a test script" : "not a trigger of this script") : r.ok ? "yes" + (r.version && r.version !== v.storyId ? " (" + versionWords(r.version) + ")" : "") : `no: "${r.reason}"`));
+      li.append(el("span", "lbl", r.label), el("span", "res", !r.on ? (r.key === "test" ? "not a test script" : "not a trigger of this script") : r.ok ? "yes" + (r.version && r.version !== v.storyId ? " (" + versionWords(r.version) + ")" : "") : `no: "${reasonText(r.reason)}"`));
       if (r.on && !r.ok && r.detail && r.key !== v.route) li.title = readable(r.detail, r.version || v.storyId);
       ul.append(li);
     });
@@ -453,7 +453,7 @@
   function renderMoreDot() {
     const bad = !!(verdict && !verdict.ok), err = logs.some((l) => l.level === "error" && !l.seen);
     $.moreDot.hidden = !bad && !err;
-    $.moreDot.title = bad ? `Off in game: ${verdict.reason}` : err ? "The log has an error" : "";
+    $.moreDot.title = bad ? `Off in game: ${reasonText(verdict.reason)}` : err ? "The log has an error" : "";
   }
   function renderLog() {
     $.logbody.innerHTML = logs.slice(-200).map((l) => { l.seen = true; return `<div class="${esc(l.level)}"><time>${l.t}</time> ${esc(l.msg)}</div>`; }).join("");
@@ -480,7 +480,7 @@
       $.restart2.hidden = false;
       return;
     }
-    $.endedText.textContent = v.ok ? `In game “${title}” would play now.` : `In game “${title}” would not play: "${v.reason}" (${reasonText(v.reason)}).`;
+    $.endedText.textContent = v.ok ? `In game “${title}” would play now.` : `In game “${title}” would not play: ${reasonText(v.reason)}.`;
     $.endedWhy.textContent = readable(v.detail || "", v.version || id); $.endedWhy.hidden = v.ok || !v.detail;
     $.fitPlay.hidden = !v.changes;
     $.anyway.classList.toggle("primary", !v.changes);
@@ -548,7 +548,7 @@
       v = check(scriptId, beatId);
     }
     if (!force && !v.ok) {
-      log(`would not play in game: ${v.reason}: ${readable(v.detail, v.version || scriptId)}`, "error");
+      log(`would not play in game: ${reasonText(v.reason)}: ${readable(v.detail, v.version || scriptId)}`, "error");
       blocked(scriptId, beatId, v);
       fillScripts();
       return;
@@ -565,7 +565,7 @@
           stageReady.then((s) => s && s.setVisible(false));
         }
         blocked(scriptId, beatId, { ok: false, reason: H.version.reason, detail: H.version.detail ||
-          `No version of '${mainOf(scriptId)}' fits ${H.slotsName(H.sexes) || "these actors"}. Pick another pairing, or add a version.` });
+          `No version of “${BuildUtil.titleOf(Store.scripts()[mainOf(scriptId)]) || "Untitled story"}” fits ${H.slotsName(H.sexes) || "these actors"}. Pick another pairing, or add a version.` });
       }
       return;   // or a newer start came in
     }
