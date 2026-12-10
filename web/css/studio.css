@@ -17,8 +17,9 @@ button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
 #top label select { color: var(--text); }
 #top .undo { display: inline-flex; flex: none; }
 #top .save { background: var(--acc); color: #1b1d22; border-color: var(--acc); font-weight: 600; padding: 5px 16px; }
-#top .save:disabled { background: transparent; color: var(--ok); border-color: transparent; opacity: 1; font-weight: 500; }
-#top .save:disabled::before { content: "✓ "; }
+#top .save[data-state="saved"] { background: transparent; color: var(--ok); border-color: transparent; opacity: 1; font-weight: 500; }
+#top .save[data-state="saved"]::before { content: "✓ "; }
+#top .save[data-state="saving"] { background: var(--panel2); color: var(--text); border-color: var(--line); }
 /* the Pack menu */
 #top .tmenu { position: relative; flex: none; }
 #top .tmenu summary { list-style: none; cursor: pointer; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); white-space: nowrap; }
@@ -30,6 +31,7 @@ button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
 #top .tmenu-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; background: transparent; border: 0; padding: 7px 10px; white-space: normal; }
 #top .tmenu-list button:hover, #top .tmenu-list button:focus-visible { background: var(--panel); }
 .tmenu-list .sub { color: var(--dim); font-size: 12px; }
+details:not([open]) > .tmenu-list { display: none; }
 #top .undo[hidden], #top .tmenu-list button[hidden] { display: none; }
 #top a.button { flex: none; white-space: nowrap; color: var(--text); text-decoration: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 5px 9px; }
 #top .undo button:first-child { border-radius: 4px 0 0 4px; }

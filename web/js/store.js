@@ -108,8 +108,8 @@
 
     async api(path, body) {
       const init = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-      // while the page closes (js/autosave.js): a small save may outlive the page
-      if (S.leaving && init.body && init.body.length < 60000) init.keepalive = true;
+      // Let a save already in flight finish when the page reloads or closes.
+      if ((path === "/api/studio/save" || S.leaving) && init.body && new TextEncoder().encode(init.body).length < 60000) init.keepalive = true;
       const r = await fetch(path, init);
       const text = await r.text();
       let data; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
@@ -147,6 +147,7 @@
     async loadPack(dir) {
       S.state.pack = await S.api("/api/studio/pack?dir=" + encodeURIComponent(dir));
       changedFiles.clear(); questDirty = false; S.state.dirty = false;
+      lastConflicts = [];
       savedJson = {}; for (const f of Object.keys(S.state.pack.files)) savedJson[f] = JSON.stringify(S.state.pack.files[f]);
       if (S.state.pack.quests && window.QuestCore) S.quests(false);
       savedQuests = JSON.stringify(S.state.pack.quests || null);

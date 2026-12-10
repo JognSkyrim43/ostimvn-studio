@@ -60,21 +60,19 @@
 
   async function start() {
     document.querySelectorAll("[data-mode]").forEach((b) => { b.onclick = () => Store.setMode(b.dataset.mode); });
-    $("save").onclick = async () => {
-      try {
-        const r = await Store.save(), done = r.filter((x) => !x.skipped), kept = r.filter((x) => x.skipped);
-        $("status").textContent = !r.length ? "Nothing to save." : (done.length ? "Saved." : "") +
-          (kept.length ? ` Not saved (changed on disk): ${kept.map((x) => x.file).join(", ")}.` : "");
-        if (kept.length) saveState(false);
-      }
-      catch (e) { $("status").textContent = "Save failed: " + e.message; }
-    };
+    $("save").onclick = () => Autosave.flush();
     $("exportText").onclick = () => window.BuildText && BuildText.openExport();
     $("importText").onclick = () => window.BuildText && BuildText.openImport();
     // the Mod menu closes after a pick, on Esc and on a click elsewhere
     const menu = $("packMenu");
-    menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { menu.open = false; }));
-    addEventListener("pointerdown", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    menu.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }, true));
+    const closeMenuOutside = (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; };
+    addEventListener("pointerdown", closeMenuOutside, true);
+    addEventListener("click", closeMenuOutside, true);
+    addEventListener("focusin", closeMenuOutside);
     menu.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); } });
     $("newPack").onclick = () => Home.createMod();
     $("modSettings").onclick = () => Home.modSettings();
@@ -109,7 +107,7 @@
     HistoryNav.init(Store);
     setInterval(() => { if (!document.hidden) Store.watch(); }, 2500);
     addEventListener("beforeunload", (e) => { if (Store.state.dirty) { e.preventDefault(); e.returnValue = ""; } });
-    addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); $("save").click(); } });
+    addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); Autosave.flush(); } });
 
     if (window.BuildMode) BuildMode.init(Store, $("build"));
     if (window.BuildHistory) BuildHistory.onState((st) => {
@@ -145,7 +143,14 @@
     // the home page on every launch, unless a link asks for a mode
     Store.setMode(Store.state.pack && q.get("mode") || "home");
     if (Store.state.mode === "home") Home.render();
-    if (q.get("guide") === "ai" || q.get("guide") === "hand") { Prefs.set({ guide: q.get("guide") }); Tour.start(q.get("guide")); }
+    if (q.get("guide") === "ai" || q.get("guide") === "hand") {
+      const guide = q.get("guide");
+      q.delete("guide");
+      const rest = q.toString();
+      history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+      Prefs.set({ guide });
+      Tour.start(guide);
+    }
     else if (Tour.saved() && !q.get("mode")) Tour.resume();
     window.StudioReady = true;   // for tools/studio-e2e.js
   }

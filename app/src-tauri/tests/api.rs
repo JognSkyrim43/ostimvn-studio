@@ -426,6 +426,23 @@ fn static_files_and_origin_rules() {
 }
 
 #[test]
+fn studio_entry_uses_persisted_setup_state() {
+    let f = fixture();
+    let entry = |app| raw(app, "GET", "/", vec![], None, None).location;
+    assert_eq!(entry(&f.app).as_deref(), Some("/app/setup.html"));
+    assert_eq!(call(&f.app, "POST", "/api/app/setup-done", Some(json!({}))).0, 200);
+    let reopened = App::new(
+        Layout::portable(&f.root.join("bundle"), &f.root.join("state"), &f.root.join("Documents")),
+        Env::default(), None, Box::new(NoHooks),
+    ).without_origin_check();
+    assert_eq!(entry(&reopened).as_deref(), Some("/dev/studio/"));
+    let setup = raw(&reopened, "GET", "/app/setup.html", vec![], None, None);
+    assert_eq!(setup.location.as_deref(), Some("/dev/studio/"));
+    assert_eq!(raw(&reopened, "GET", "/app/setup.html?settings=1", vec![], None, None).body, b"<p>setup</p>");
+    assert_eq!(raw(&reopened, "GET", "/index.html?studio=1", vec![], None, None).body, b"<p>overlay</p>");
+}
+
+#[test]
 fn dev_mode_reads_the_repo() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
     let t = tempfile::tempdir().unwrap();

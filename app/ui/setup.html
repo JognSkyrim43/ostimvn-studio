@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OStim VN Studio: setup</title>
+<title>OStim VN Studio</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -53,6 +53,7 @@
       <button id="browse">Browse…</button>
       <button id="usePath">Use this folder</button>
     </div>
+    <p id="sourceStatus" role="status"></p>
     <p class="bad" id="sourceErr" role="alert"></p>
     <div class="row">
       <button id="skip" class="quiet">Skip: use the Studio without my scenes</button>
@@ -87,6 +88,7 @@
   <section id="done" hidden>
     <h2><span class="n">3</span> Ready</h2>
     <p id="summary"></p>
+    <div id="clipDetails"></div>
     <p class="wn" id="warning" hidden></p>
     <div id="guideAsk" hidden>
       <h3>How do you want to make your mod?</h3>

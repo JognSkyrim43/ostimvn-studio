@@ -321,6 +321,13 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
     let p = percent_encoding::percent_decode_str(&req.path).decode_utf8_lossy().into_owned();
     let m = req.method.as_str();
     let l = &app.layout;
+    if (m == "GET" || m == "HEAD") && (p == "/" || p == "/app/setup.html" && !q.iter().any(|(k, _)| k == "settings")) {
+        let done = app.info()["setupDone"].as_bool() == Some(true);
+        if p == "/" || done {
+            let page = if done { "/dev/studio/" } else { "/app/setup.html" };
+            return Resp { status: 302, content_type: "text/plain".into(), body: Vec::new(), location: Some(page.into()) };
+        }
+    }
     macro_rules! body {
         () => {
             match parse_body(&req.body) {
@@ -709,8 +716,10 @@ fn app_route(app: &Arc<App>, p: &str, m: &str, body: &[u8]) -> Option<Resp> {
             }
         }
         ("/api/app/setup-done", "POST") => {
-            let _ = app.update_settings(|s| s.setup_done = true);
-            json_resp(200, &json!({ "ok": true }))
+            match app.update_settings(|s| s.setup_done = true) {
+                Ok(()) => json_resp(200, &json!({ "ok": true })),
+                Err(e) => json_resp(500, &json!({ "error": "could not save setup", "detail": e.to_string() })),
+            }
         }
         ("/api/app/scan", "GET") => json_resp(200, &scan_status(app)),
         ("/api/app/scan", "POST") => {
@@ -875,7 +884,8 @@ fn run_scan(app: &App, previews: &str) -> Result<Value, String> {
     let _ = std::fs::remove_dir_all(&old);
     result["previews"] = json!(summary.preview_scenes);
     result["clips"] = json!(summary.clips);
-    result["failedClips"] = json!(summary.failed_clips);
+    result["failedClips"] = json!(summary.failed_clips.len());
+    result["clipFailures"] = json!(summary.failed_clips);
     Ok(result)
 }
 

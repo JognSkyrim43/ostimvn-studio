@@ -212,15 +212,14 @@ fn main() {
             }
         })
     });
-    let first = if app.info()["setupDone"].as_bool() == Some(true) { "/dev/studio/" } else { "/app/setup.html" };
     if a.serve {
-        println!("OStim VN Studio server: {base}{first}  (state: {})", app.layout.state.display());
+        println!("OStim VN Studio server: {base}/  (state: {})", app.layout.state.display());
         let _ = server_thread.join();
         return;
     }
     let state = app.layout.state.clone();
-    let url: tauri::Url = format!("{base}{first}").parse().unwrap();
     let local = format!("{base}/");
+    let url: tauri::Url = local.parse().unwrap();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())

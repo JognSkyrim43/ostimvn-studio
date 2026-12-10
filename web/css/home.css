@@ -77,10 +77,9 @@ button.big { padding: 9px 18px; font-size: 14px; font-weight: 600; }
 button.link { background: transparent; border: 0; color: var(--dim); text-decoration: underline; padding: 4px 0; align-self: flex-start; }
 
 /* ---------------------------------------------------------------- the guide's coach marks */
-.tour-ring { position: fixed; z-index: 45; pointer-events: none; border: 2px solid var(--acc); border-radius: 8px;
-  box-shadow: 0 0 0 4px rgba(217, 160, 102, .25), 0 0 0 9999px rgba(8, 9, 12, .35); }
-.tour-ring.glide { transition: left .2s ease-out, top .2s ease-out, width .2s ease-out, height .2s ease-out; }
-.tour-card { position: fixed; z-index: 46; max-height: calc(100vh - 68px); overflow: auto; padding: 14px 16px 12px; background: var(--panel2);
+.tour-ring { position: fixed; z-index: 55; pointer-events: none; border: 2px solid var(--acc); border-radius: 8px;
+  box-shadow: 0 0 0 3px rgba(217, 160, 102, .25); }
+.tour-card { position: fixed; z-index: 46; inset: auto 0 0; max-height: 32vh; overflow: auto; padding: 14px 16px 12px; background: var(--panel2);
   border: 1px solid var(--acc); border-radius: 10px; box-shadow: 0 18px 48px rgba(0, 0, 0, .55); display: flex; flex-direction: column; gap: 8px; }
 .tour-card[hidden], .tour-ring[hidden] { display: none; }
 .tour-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dim); }
