@@ -462,7 +462,7 @@
     const mainOf = opts.mainOf || ((id) => (all[id] && typeof all[id].language === "string" && all[id].language) || "en");
     // the trigger lines (data/lines.js) are English
     const mainHere = () => (cur.scriptId ? mainOf(cur.scriptId) || "en" : "en");
-    const items = [], langs = new Set(["en"]), texts = [], bodyPacks = new Set();
+    const items = [], langs = new Set(["en"]), texts = [], bodyPacks = new Map();
     let errors = 0, warnings = 0, roleNames = new Set(), cur = { scriptId: "", beatId: "" };
     let watchNow = false;   // the script being checked is a watch story: the thread holds only NPCs (docs/api.md section 12)
     // how many actors besides the player the script's scenes have (its pairing, else its start scene); null = unknown
@@ -939,8 +939,11 @@
         const requires = Array.isArray(manifestRequires) ? manifestRequires : [];
         const sceneAssets = sceneAssetWarnings(b, s, sceneData, opts.sceneAssets, requires, pslots);
         for (const problem of sceneAssets.problems) warn(B, problem.msg, { ...problem, packId });
-        if (sceneAssets.needsBody && !requires.some((r) => r?.kind === "body" ||
-          BODY_MOD.test(r?.name || "") || BODY_MOD.test(r?.detect?.plugin || ""))) bodyPacks.add(packId);
+        if (sceneAssets.needsBody.length && !requires.some((r) => r?.kind === "body" ||
+          BODY_MOD.test(r?.name || "") || BODY_MOD.test(r?.detect?.plugin || ""))) {
+          if (!bodyPacks.has(packId)) bodyPacks.set(packId, new Set());
+          for (const scene of sceneAssets.needsBody) bodyPacks.get(packId).add(scene);
+        }
         // an id that looks like base OStim's but is not one of its scenes: most likely a typo (C2)
         const typoOf = (sid) => (typeof sid === "string" && sid && opts.typo ? opts.typo(sid) : null);
         const typoMsg = (what, sid, near) => `${what} '${sid}' looks like a base OStim id but base OStim has no such scene: a typo?` +
@@ -1156,8 +1159,9 @@
       (beats || []).forEach((b, i) => (Array.isArray(b) ? b : [b]).forEach((l, j) => checkLine(`lines '${kind}' beat ${i} line ${j}`, l)));
     }
     cur = { scriptId: "", beatId: "" };
-    for (const packId of bodyPacks)
-      warn(packId ? `pack '${packId}'` : "pack", "Scene assets: this pack uses scenes that need a compatible body setup. Declare it in pack.json requires.",
+    for (const [packId, scenes] of bodyPacks)
+      warn(packId ? `pack '${packId}'` : "pack",
+        `Scene assets: ${[...scenes].map((id) => dataOf(sceneData, id)?.name || id).join(", ")} ${scenes.size === 1 ? "uses" : "use"} a male body animation. Use a compatible male body setup or choose another scene. Declare it in pack.json requires.`,
         { assetClass: "body setup", packId });
     return { items, errors, warnings, texts, langs };
   }

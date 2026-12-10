@@ -290,7 +290,8 @@
 .doc .card .set-row.inline { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 0 8px; }
 input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .bl .map .cast-row { align-items: flex-start; }
-.bl .map .cast-row input.k { flex-basis: 25%; }
+.bl .map .cast-row input.k { width: 100%; min-width: 0; }
+.bl .map .cast-role-name { flex: 0 1 25%; min-width: 7em; }
 .cast-character { flex: 2 1 55%; min-width: 0; }
 .cast-character input { width: 100%; }
 .charname { display: block; margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
@@ -458,4 +459,3 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .set-sec > summary, .sp-more > summary { margin-bottom: 4px; }
 
 .doc .emos select.emo { min-width: 11.5em; }
-.doc .cast-row .k { min-width: 13em; }

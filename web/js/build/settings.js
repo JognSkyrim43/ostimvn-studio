@@ -88,7 +88,11 @@
     const out = [];
     const tr = [].concat(s.trigger == null ? [DEFAULT_TRIGGER] : s.trigger);
     const anyone = !Object.values(s.cast || {}).some((c) => c && c.id);
-    out.push(["Plays", tr.map((t) => ({ scene: "with its start scene", manual: anyone ? "from the panel, with any partner" : "from the panel", quest: "from a quest", test: "as a dev test" }[t] || t)).join(", ")]);
+    const id = Object.entries(Store.scripts()).find(([, story]) => story === s)?.[0] || Store.state.scriptId;
+    const all = Store.scripts(), main = all[id]?.versionOf || id;
+    const joined = !BuildUtil.questStartsFor(s, id).length && Object.values(all).some((story) =>
+      Object.values(story?.beats || {}).some((b) => b?.then?.join === true && b.then.story === main));
+    out.push(["Plays", tr.map((t) => ({ scene: "with its start scene", manual: anyone ? "from the panel, with any partner" : "from the panel", quest: joined ? "when the player joins" : "from a quest", test: "as a dev test" }[t] || t)).join(", ")]);
     if (s.public === true || hasAudience(s)) out.push(["Audience", "Public"]);
     const roles = Object.keys(s.cast || {});
     if (roles.length) out.push(["Cast", roles.map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ")]);
@@ -223,7 +227,7 @@
           } });
           const character = castCharacter(c, ch);
           const opt = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.optional, onchange: (e) => { if (e.target.checked) c.optional = true; else delete c.optional; ch(); } }), "optional");
-          wrap.append(h("div", { class: "row cast-row" }, rin, character, opt,
+          wrap.append(h("div", { class: "row cast-row" }, h("div", { class: "cast-role-name" }, rin), character, opt,
             h("button", { class: "x", title: "Remove role", "aria-label": "Remove role", text: "×", onclick: () => removeRole(role) })));
         });
         wrap.append(h("button", { class: "add", text: "+ Add role", onclick: () => {

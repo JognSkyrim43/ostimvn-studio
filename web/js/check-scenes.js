@@ -289,7 +289,8 @@
     const pairing = pairingSlots(story.pairing);
     const males = pairing && pairing.every((slot) => slot.sex === "F" || slot.sex === "M") ?
       pairing.filter((slot) => slot.type === "npc" && slot.sex === "M").length : null;
-    let needsBody = false, strapOnScene = "";
+    const needsBody = [];
+    let strapOnScene = "";
     for (const [key, sid] of references) {
       const prefix = `${key === primary ? "scene" : "fallback"} '${sid}'`;
       const data = assets[key];
@@ -307,7 +308,7 @@
         if (males === 0) body.delete("schlong");
         body.add("strap-on");
       }
-      needsBody ||= body.has("schlong");
+      if (body.has("schlong")) needsBody.push(sid);
       if (body.has("strap-on") && !strapOnScene) strapOnScene = prefix;
       for (const kind of body) {
         if (kind !== "schlong" && kind !== "strap-on" && !declared(kind))

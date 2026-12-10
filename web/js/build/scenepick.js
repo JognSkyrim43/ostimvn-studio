@@ -46,7 +46,7 @@
     if (!open) return;
     const o = open; open = null;
     o.el.remove(); removeEventListener("pointerdown", o.outside, true); removeEventListener("keydown", o.key, true);
-    if (o.dirty) o.opts.done();
+    if (o.dirty) o.opts.done(o.scenePicked);
     if (o.anchor && o.anchor.isConnected) o.anchor.focus();
   }
 
@@ -177,6 +177,7 @@
       return reach.get(id);
     };
     function pick(id) {
+      st.scenePicked = true;
       if (id) beat.scene = id; else { delete beat.scene; }
       if (!id) delete beat.fallback;
       else if (id !== originalScene && beat.fallback != null && sceneOf(id)) {
@@ -187,6 +188,18 @@
       opts.changed(); st.dirty = true; close();
     }
     const originalScene = beat.scene;
+    const byName = new Map();
+    for (const { id, scene } of entries) {
+      if (!scene.name) continue;
+      if (!byName.has(scene.name)) byName.set(scene.name, []);
+      byName.get(scene.name).push({ id, scene });
+    }
+    const disambiguate = (id, scene) => {
+      const matches = byName.get(scene.name);
+      if (!matches || matches.length < 2) return "";
+      if (scene.pack && matches.filter((row) => row.scene.pack === scene.pack).length === 1) return scene.pack;
+      return id.replace(/^ostim\d+p/i, "").replace(/[MF]{1,4}$/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2") || id;
+    };
     function fill() {
       clear(list);
       const q = search.value.trim();
@@ -230,7 +243,7 @@
       rows.slice(0, 120).forEach(({ id, scene: s, base }) => {
         const r = reachOf(id), desc = descLine(s), slots = BuildUtil.slotTag(id), furniture = BuildUtil.sceneFurniture(id);
         list.append(h("button", { class: "sp-row" + (id === beat.scene ? " on" : ""), title: id, onclick: () => pick(id) },
-        h("span", { class: "nm", text: s.name || id }),
+        h("span", { class: "nm", text: [s.name || id, disambiguate(id, s)].filter(Boolean).join(" · ") }),
         slots ? h("span", { class: "tag slots" + (!layout && !fits(id) ? " bad" : ""), title: "Who the scene is for, in slot order", text: slots }) : null,
         h("span", { class: "tag" + (base ? " ok" : ""), title: s.pack || "", text: base ? "Base OStim" : "Animation pack" }),
         r.label ? h("span", { class: "tag r-" + r.kind, title: r.tip || "", text: r.label }) : null,
