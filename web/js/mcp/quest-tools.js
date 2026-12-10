@@ -360,7 +360,7 @@ return function installQuestTools(tool, h, D) {
       prompt: { type: "string", description: 'interact: the word the activate prompt shows, e.g. "Pet"' }, spell: { type: "string", description: 'spell: the lesser power\'s name, e.g. "Pet"' },
       story: { type: "string", description: "a story id of this pack (optional)" }, stories: { type: "array", items: { type: "string" }, description: "several stories, tried in order or offered in a menu (pick)" },
       pick: { type: "string", enum: ["first", "menu"], description: '"first" (default) or "menu"' },
-      follow: { type: "boolean", description: "Set false for a Talk to story tied to a fixed place. Defaults to true. Replace keeps the previous value when omitted." },
+      follow: { type: "boolean", description: "Offer Follow me before a Talk to story. Defaults to false for new starts. Replace keeps the previous behavior when omitted." },
       refuse: { type: "string", description: "what the actor says (a notice for a prompt or a spell) when no story can play now" }, cooldown: { type: "string", description: '"once" (never again after its end), or game hours until it shows again ("24": once a day). "" removes it' }, when: { type: "object", description: '{"stage": ">=10", "hour": [18, 4], "follower": true, "flags": {...}, "pairing": "MF", "affection": ">=3", "form": "human", "quests": {...}, "globals": {...}, "where": {"places": ["inn"], "indoors": true, "near": 500, "weather": "rain"}} (all optional; guide {"topic": "quests"})' }, on_end: { type: "object", description: '{"stage": 20, "complete": true, "quests": {"<other quest>": 10}, "flags": {"mymod.trust": "+1"}, "affection": {"Lydia": "+1"}, "transform": {...}, "turn_back": "Farkas"} (guide {"topic": "quests"})' }, endings: { type: "object", description: 'more end effects per end beat of the story, on top of on_end: {"warm": {"stage": 40, "affection": {"Ysolda": "+1"}}, "cold": {"stage": 50}} (a stage and journal per ending). Kept when "replace" leaves it out; {} removes it' }, replace: { anyOf: [{ type: "boolean" }, { type: "string" }], description: 'true: replace the start with the same id; "<old id>": replace that start (the new one takes its place under "id")' }, allow_errors: ALLOW },
     ["pack", "quest", "id"],
     async (a) => {
@@ -451,7 +451,7 @@ return function installQuestTools(tool, h, D) {
       const st = how === "interact" ? { id, npc, interact: String(a.prompt).trim() } : how === "spell" ? { id, npc, spell: String(a.spell).trim() } : { id, npc, say: String(a.say).trim(), reply: String(a.reply).trim() };
       if (a.story) st.story = a.story;
       if (a.stories) { st.stories = a.stories.slice(); if (a.pick === "menu") st.pick = "menu"; }
-      const follow = a.follow === undefined && at >= 0 ? q.starts[at].follow : a.follow;
+      const follow = a.follow === undefined ? (at >= 0 ? q.starts[at].follow : false) : a.follow;
       if (how === "talk" && follow !== undefined) st.follow = follow;
       const topicPriority = a.topic_priority === undefined && at >= 0 ? q.starts[at].topicPriority : a.topic_priority;
       if (how === "talk" && topicPriority != null) st.topicPriority = topicPriority;

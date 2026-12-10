@@ -132,7 +132,7 @@
       rows = slots.map((x, i) => ({ label: roles[i] ? BuildUtil.roleName(source, roles[i], src) : roleLabel(null, i), role: roles[i], type: x.type, sex: x.sex, dom: domOf(src, roles[i]) }));
       originalPairing = key(CheckCore.pairingValue(slots));
       originalCount = slots.length;
-      placement = { cast: {}, order: null, dom: null, scene: null, startingSlots: new Map(), playerSex: null };
+      placement = { cast: {}, order: null, dom: null, beat: null, startingSlots: new Map(), playerSex: null };
       const openingSlots = first ? CheckCore.sceneSlots(first[1]) : [];
       const initialOrder = BuildUtil.positionRoles(source, true);
       const inferred = BuildUtil.castSeating(source, initialOrder, openingSlots).slots;
@@ -227,7 +227,7 @@
         draft.setup = { ...current.setup };
         if (placement.order) draft.setup.positions = placement.order;
         if (placement.dom) draft.setup.dominant = placement.dom;
-        const sceneId = placement.scene || first?.[0] || current.beats?.[openingBeat]?.scene;
+        const sceneId = placement.beat ? placement.beat.scene : first?.[0] || current.beats?.[openingBeat]?.scene;
         const scene = CheckCore.findScene(Store.state.scenes, sceneId)?.[1];
         const slots = CheckCore.sceneSlots(scene);
         const roles = BuildUtil.positionRoles(draft, true);
@@ -331,12 +331,17 @@
         if (rows.length >= slots.length && count < 4) positionTools.append(h("button", { class: "add", text: "Add another actor", onclick: appendActor }));
         if (openingBeat && roles.length) {
           const search = h("button", { text: "Find scenes for this slot order", onclick: () => {
-            const matches = (have) => have.length === wanted.length && have.every((slot, i) =>
-              CheckCore.actorFits(slot, wanted[i]) && (!dom.length || slot.dom === isDom(roles[i])));
-            BuildScenePick.open(search, { script: current, beatId: openingBeat, beat: { scene: sceneId }, layout: {
-              label: wanted.map((x, i) => CheckCore.slotName(x, sp) + (isDom(roles[i]) ? " (Dom)" : "")).join(" + "),
-              fits: matches, pick: (id) => { placement.scene = id; drawPlacement(); positionPanel.querySelector("h4").focus(); },
-            } });
+            const beat = clone(placement.beat || current.beats[openingBeat]);
+            const script = { ...draft, pairing: CheckCore.pairingValue(arranged) ?? pairing, beats: { ...draft.beats, [openingBeat]: beat } };
+            const lead = roles.flatMap((role, i) => isDom(role) ? [i + 1] : []);
+            BuildScenePick.open(search, { script, beatId: openingBeat, beat,
+              layout: { slots: wanted, lead }, changed() {},
+              done() {
+                placement.beat = beat;
+                drawPlacement();
+                positionPanel.querySelector("h4").focus();
+              },
+            });
           } });
           positionTools.append(search, h("p", { class: "dim", text: "Slot numbers follow the animation file. Physical placement comes from the pose or 3D preview. For a different slot order, find a scene that supports it." }));
         }
@@ -349,7 +354,13 @@
 
       function savePlacement(s) {
         if (Object.keys(placement.cast).length) s.cast = { ...current.cast, ...placement.cast };
-        if (placement.scene) s.beats[openingBeat].scene = placement.scene;
+        if (placement.beat) {
+          const target = s.beats[openingBeat];
+          for (const field of ["scene", "fallback", "speed"]) {
+            if (Object.hasOwn(placement.beat, field)) target[field] = placement.beat[field];
+            else delete target[field];
+          }
+        }
         const setup = { ...(s.setup ?? current.setup) };
         for (const [key, roles] of [["positions", placement.order], ["dominant", placement.dom]]) {
           if (roles === null) continue;

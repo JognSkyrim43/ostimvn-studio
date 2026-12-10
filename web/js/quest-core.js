@@ -501,7 +501,7 @@
     const items = [], m = normalize(model), scripts = ctx.scripts || {};
     const cc = (() => { try { return checkCore(); } catch (e) { return null; } })();
     const groups = cc ? cc.groups(scripts) : {};
-    const add = (level, where, msg, quest, start) => items.push({ level, where, msg, quest: quest || "", start: start || "" });
+    const add = (level, where, msg, quest, start, todo) => items.push({ level, where, msg, quest: quest || "", start: start || "", ...(todo ? { todo: true } : {}) });
     if (!isObj(model)) { add("error", "quests.json", "is not a JSON object"); return done(items); }
     if (model.dialogueRefusals != null && typeof model.dialogueRefusals !== "boolean")
       add("error", "quests.json", "dialogueRefusals must be true or false");
@@ -599,7 +599,7 @@
         const interact = isPrompt(st), actor = isObj(m.npcs[st.npc]) ? m.npcs[st.npc] : null;
         const type = startType(actor, st), creature = type !== "npc";
         if (isInteract(st) && st.spell != null) add("warn", wst, "has both a prompt (interact) and a spell: the prompt is used", qk, st.id);
-        if (!st.npc) { if (!isEvent(st)) add("error", wst, interact ? "has no actor to interact with" : "has no actor to talk to", qk, st.id); }
+        if (!st.npc) { if (!isEvent(st)) add("error", wst, interact ? "has no actor to interact with" : "has no actor to talk to", qk, st.id, true); }
         else if (!m.npcs[st.npc]) add("error", wst, `actor '${st.npc}' is not one of the actors (${Object.keys(m.npcs).join(", ") || "none yet"})`, qk, st.id);
         else usedNpcs.add(st.npc);
         if (Object.hasOwn(st, "topicPriority")) {
@@ -620,9 +620,9 @@
         } else {
           if (actor && isCreature(actor)) add("error", wst, `${actorLabel(m, st.npc)} is a creature: creatures have no dialogue menu in Skyrim, so the line never shows. Make it a spell or an Interact start`, qk, st.id);
           else if (actor && creature) add("error", wst, `${npcName(m, st.npc)} as a ${formWords(st.when.form).toLowerCase()} has no dialogue menu, so the line never shows. Make it a spell or an Interact start`, qk, st.id);
-          if (!(typeof st.say === "string" && st.say.trim())) add("error", wst, "has no line for the player to pick", qk, st.id);
+          if (!(typeof st.say === "string" && st.say.trim())) add("error", wst, "has no line for the player to pick", qk, st.id, true);
           else if (st.say.length > 80) add("warn", wst, "the player's line is long: the dialogue menu shows about 80 characters", qk, st.id);
-          if (!(typeof st.reply === "string" && st.reply.trim())) add("error", wst, "has no reply (what the actor answers)", qk, st.id);
+          if (!(typeof st.reply === "string" && st.reply.trim())) add("error", wst, "has no reply (what the actor answers)", qk, st.id, true);
           else if (st.reply.length > 1000) add("error", wst, "the reply is longer than 1000 characters", qk, st.id);
         }
         const w = st.when || {};
@@ -693,7 +693,7 @@
           const trig = e.trigger == null ? ["manual"] : list(e.trigger);
           if (trig.length && trig.every((t) => t === "test")) add("error", wst, `story '${sid}' is a dev test (trigger "test"): a quest can't start it`, qk, st.id);
           // a story a quest starts that is also "manual" shows as a Play button too: often not meant
-          if (trig.includes("manual") && !trig.includes("quest")) add("warn", wst, `story '${sid}' has trigger ${e.trigger == null ? "unset (manual)" : JSON.stringify(e.trigger)}: besides this start it shows as a Play button any time. Set its trigger to "quest" when only the quest should start it`, qk, st.id);
+          if (trig.includes("manual") && !trig.includes("quest")) add("warn", wst, `story '${sid}' also appears in the panel. For quest-only playback, open the story's Settings and select only “When a quest or mod starts it”`, qk, st.id);
           const cast = isObj(e.cast) ? e.cast : {};
           const ids = Object.values(cast).filter((r) => isObj(r) && typeof r.id === "string" && r.id !== "player" && !r.optional).map((r) => r.id.toLowerCase());
           const solo = (() => { const sl = cc.pairingSlots(e.pairing); return !!sl && sl.length === 1; })();

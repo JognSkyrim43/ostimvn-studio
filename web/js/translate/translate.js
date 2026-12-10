@@ -182,6 +182,7 @@
     body.append(h("p", { class: "tr-intro" },
       `Your stories are written in ${name(M)}. A translation is optional: a text without one shows in ${name(M)} in game. ` +
       "Here only the words of the translation change; scene steps, lines and choices are edited in Stories. To let an AI chat translate everything at once, use Export for an AI, then Import from an AI."));
+    body.append(h("p", { class: "tr-note dim", text: "This table translates stories. Quest dialogue, replies, journal entries and objectives go into a single-language plugin with Western European text encoding. Edit the source text in Quests. For Russian quest text, translate the exported plugin in a Skyrim plugin localization tool after your final export." }));
     if (ro) body.append(h("p", { class: "wn", text: "This mod is read-only (an example). Copy it to your mods (Mod menu) to translate it." }));
     if (!Object.keys(scripts).length) { body.append(h("p", { class: "tr-empty", text: "This mod has no stories yet. Write one in Stories first." })); return; }
     if (!target) { body.append(h("p", { class: "tr-empty", text: "Pick the language to translate into, at the top." })); return; }
@@ -196,26 +197,30 @@
       const s = scripts[id] || {};
       const title = U().titleOf(s, M) || id;
       const ver = typeof s.versionOf === "string" ? ` (a version of ${U().titleOf(scripts[s.versionOf], M) || s.versionOf})` : "";
-      const todo = es.filter((e) => e.status === "missing" || e.status === "outdated").length;
+      const count = h("span", { class: "dim" });
+      const updateCount = () => {
+        const todo = es.filter((e) => e.status === "missing" || e.status === "outdated").length;
+        count.textContent = todo ? `${todo} to do` : "All translated";
+      };
+      updateCount();
       const sec = h("section", { class: "tr-story" },
-        h("h2", {}, h("span", { text: title + ver }), h("span", { class: "dim", text: todo ? `${todo} to do` : "All translated" }),
+        h("h2", {}, h("span", { text: title + ver }), count,
           h("button", { class: "link", text: "Open in Stories", onclick: () => { Store.select(id); Store.setMode("build"); } })));
-      rows.forEach((e) => sec.append(row(e, ro)));
+      rows.forEach((e) => sec.append(row(e, ro, updateCount)));
       body.append(sec);
       shown += rows.length;
     }
     if (!shown) body.append(h("p", { class: "tr-empty okc", text: filter === "todo" ? `Everything is translated into ${name(target)}.` : "No texts." }));
-    body.append(h("p", { class: "tr-note dim", text: "Quest texts (journal entries, objectives, the lines to pick when talking to someone) go into the quest plugin, which holds one language: they stay in the main language." }));
   }
 
-  function row(e, ro) {
+  function row(e, ro, updateCount) {
     const { h } = U(), M = main(), L = target;
     const chip = h("span", { class: "tr-st " + e.status, text: STATUS[e.status] || "" });
     const ta = h("textarea", { class: "tr-in", rows: 1, value: e.text, lang: L, spellcheck: true, disabled: ro, placeholder: `${name(L)}…`,
       "aria-label": `${label(e)}, ${name(L)}` });
     const ok = e.status === "outdated" && !ro ? h("button", { class: "tr-ok", text: "Still correct", title: `The ${name(L)} text fits the changed ${name(M)} text: mark it translated`,
       onclick: () => { confirm(L, [e.key]); writeMeta(); setStatus("done"); ok.remove(); } }) : null;
-    function setStatus(st) { e.status = st; chip.className = "tr-st " + st; chip.textContent = STATUS[st] || ""; r.classList.toggle("todo", st !== "done"); fillSum(); }
+    function setStatus(st) { e.status = st; chip.className = "tr-st " + st; chip.textContent = STATUS[st] || ""; r.classList.toggle("todo", st !== "done"); fillSum(); updateCount(); }
     const grow = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
     ta.addEventListener("input", () => {
       const v = ta.value.replace(/\r\n?/g, "\n");

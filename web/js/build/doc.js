@@ -82,8 +82,11 @@
         const sc = Store.state.scenes[b.scene];
         name = BuildUtil.sceneName(b.scene);
         if (!sc) tags.push(h("span", { class: "tag bad", text: "not in the scene list" }));
-        else if (sc.preview) tags.push(h("span", { class: "tag ok", text: "has preview" }));
-        else tags.push(h("span", { class: "tag", text: "no preview" }));
+        else {
+          const base = BuildUtil.isBase(b.scene);
+          tags.push(h("span", { class: "tag" + (base ? " ok" : ""), text: base ? "Base OStim" : "Animation pack" }));
+          if (sc.preview) tags.push(h("span", { class: "tag", text: "3D preview" }));
+        }
         const slots = BuildUtil.slotTag(b.scene);
         if (slots) {
           const pairing = BuildUtil.pairingOf(s), fit = BuildUtil.sceneFits(b.scene, s);
@@ -102,7 +105,10 @@
         "aria-haspopup": "dialog", "data-key": bid + ":scene" },
         h("span", { class: "chip-k", text: "Scene" }), own || prev ? h("span", { class: "chip-n", text: name }) : null, tags,
         h("span", { class: "chip-act", text: own ? "Change" : "Pick a scene" }));
-      btn.onclick = () => BuildScenePick.open(btn, { script: s, beatId: bid, beat: b, changed: () => ctx.changed(), done: () => ctx.structural() });
+      btn.onclick = () => BuildScenePick.open(btn, { script: s, beatId: bid, beat: b, changed: () => ctx.changed(), done: () => {
+        ctx.structural();
+        window.Autosave?.flush();
+      } });
       return btn;
     }
 
@@ -272,7 +278,10 @@
               b.choices.splice(i, 1); if (!b.choices.length) { delete b.choices; b.end = true; } ctx.structural();
             } })));
         });
-        function addChoice(at) { b.choices.splice(at, 0, { text: "", next: others[0] || bid }); ctx.structural(null, bid + ":choice:" + at); }
+        function addChoice(at) {
+          b.choices.splice(at, 0, { text: "", next: ctx.newBeat() });
+          ctx.structural(null, bid + ":choice:" + at);
+        }
         wrap.append(list, h("button", { class: "addbtn", text: "Add choice", onclick: () => addChoice(b.choices.length) }));
       }
       return wrap;
@@ -505,7 +514,7 @@
           oc.push([free, CheckCore.nextTargets(b.next)[0] || Object.keys(s.beats).find((x) => x !== bid) || bid]); writeOc(); render();
         } }));
         // sequence
-        const seq = h("input", { class: "v", value: b.sequence || "", placeholder: "OStim sequence id, e.g. OCR_FM_CaressHug", "aria-label": "Sequence",
+        const seq = h("input", { class: "v", value: b.sequence || "", placeholder: "Enter an OStim sequence ID", "aria-label": "Sequence",
           title: "A file in SKSE/Plugins/OStim/sequences (from an animation pack), without .json" });
         seq.onchange = () => { const v = seq.value.trim(); if (v) b.sequence = v; else delete b.sequence; ctx.changed(); upd(); render(); };
         box.append(h("div", { class: "set-lbl", text: "Play an OStim sequence" }), h("div", { class: "row pp-row" }, seq),
@@ -540,7 +549,8 @@
         h("div", { class: "bh" }, h("label", { class: "bid-wrap", title: "The scene step's name: other scene steps and choices go to it by this name" }, h("span", { class: "bid-k", text: "Scene step" }), idIn), s.start === bid ? h("span", { class: "start", title: "The story starts with this scene step", text: "Start" }) : null, sceneChip(s, bid, b),
           h("span", { class: "grow" }),
           h("button", { class: "play", text: "Play from here", title: "Play mode, from this scene step (unsaved edits included)", onclick: () => Store.play(Store.state.scriptId, bid) }), menu),
-        actorPositions(s, bid, b), h("div", { class: "bprobs" }),
+        ...[actorPositions(s, bid, b), BuildScenePick.standInButton(s, bid, b, () => ctx.structural(bid))].filter(Boolean),
+        h("div", { class: "bprobs" }),
         linesBlock(s, bid, b), endingBlock(s, bid, b), clothesBlock(s, bid, b), actorsBlock(s, bid, b), optionsBlock(b));
       sec.addEventListener("focusin", () => ctx.selectBeat(bid));
       sec.addEventListener("pointerdown", () => ctx.selectBeat(bid));
@@ -551,7 +561,7 @@
     function headCard(s) {
       const id = Store.state.scriptId;
       if (s.versionOf != null) return versionCard(s, id);
-      const title = textField(s, "title", { key: "title", label: "Story title", ph: "Story title", multi: false, wrapCls: "title" });
+      const title = textField(s, "title", { key: "title", label: "Story title", lead: "Story title", ph: "Story title", multi: false, wrapCls: "title" });
       title.input.addEventListener("input", () => ctx.titleChanged());
       const idIn = idField(id);
       const chips = BuildSettings.summary(s).map(([k, v]) => h("span", { class: "sum" }, h("span", { class: "dim", text: k + " " }), v));

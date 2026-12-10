@@ -1,8 +1,7 @@
 /* Keeping the work: autosave, the Save button's state, other windows, and leaving the page.
    - Every change is written to disk a moment after the typing stops (and at the latest a few seconds into a long run
      of typing), a new mod right away, and everything before the page closes, hides, or opens another mod.
-   - The Save button says "Saved" only when the disk has what is on screen: "Saving…" while a write is on its way,
-     "Save" (unsaved) when something is not written yet, "Not saved" when a write failed (the reason in the status).
+   - The Save button shows autosave progress and failures. Interrupted requests are retried automatically.
    - Another Studio window that saves the same mod tells this one (BroadcastChannel), which loads the change right
      away (Store.watch: files nobody edited here are taken, files edited in both are merged, js/merge.js). The views
      draw again from what was loaded ("reload"), keeping the field being typed in. Edits to the same thing in both
@@ -11,14 +10,15 @@
    window.Autosave: init(Store), flush() -> Promise (true when everything is on disk), paint(), state(). */
 (function () {
   "use strict";
-  const QUIET_MS = 900, MAX_MS = 5000;
-  let Store = null, timer = 0, first = 0, failed = "", busy = false, channel = null;
+  const QUIET_MS = 350, MAX_MS = 2500, RETRY_MS = 2000;
+  let Store = null, timer = 0, first = 0, failed = "", retrying = false, active = null, channel = null;
   const $ = (id) => document.getElementById(id);
   const editable = () => { const p = Store.state.pack; return !!p && p.editable !== false && !(Store.state.packs || []).some((x) => x.dir === p.dir && x.editable === false); };
 
   function state() {
     if (!Store || !Store.state.pack) return "saved";
-    if (busy || Store.isSaving()) return "saving";
+    if (active || Store.isSaving()) return "saving";
+    if (Store.conflicts().length && Store.state.dirty) return "conflict";
     if (failed && Store.state.dirty) return "failed";
     return Store.state.dirty ? "unsaved" : "saved";
   }
@@ -26,10 +26,12 @@
   function paint() {
     const b = $("save"); if (!b) return;
     const st = state();
-    const words = { saved: ["Saved", "Everything is saved"], saving: ["Saving…", "Writing your changes to disk"], unsaved: ["Save", "Unsaved changes: they save on their own in a moment (Ctrl+S saves now)"],
-      failed: ["Not saved", "The last save failed: " + failed + ". Click to try again."] }[st];
+    const words = { saved: ["Saved", "Everything is saved"], saving: ["Saving…", "Writing your changes to disk"],
+      unsaved: ["Autosave pending", "Your changes will save automatically. Click to save now."],
+      conflict: ["Resolve save conflict", "Choose which version to keep in the notice below."],
+      failed: [retrying ? "Save interrupted · retrying" : "Save failed · retry", failed] }[st];
     b.textContent = words[0]; b.title = words[1];
-    b.disabled = st === "saved" || st === "saving";
+    b.disabled = st === "saved" || st === "saving" || st === "conflict";
     b.dataset.state = st;
   }
   function soon() {
@@ -40,26 +42,36 @@
     timer = setTimeout(run, Math.max(0, Math.min(QUIET_MS, first + MAX_MS - now)));
     paint();
   }
-  async function run() {
+  function run() {
+    if (active) return active;
+    active = write().finally(() => { active = null; paint(); });
+    paint();
+    return active;
+  }
+  async function write() {
     clearTimeout(timer); timer = 0; first = 0;
     const p = Store.state.pack;
     if (!p || !Store.state.dirty || !editable()) { paint(); return !Store.state.dirty; }
-    busy = true; paint();
     try {
       const r = await Store.save({ auto: true });
-      failed = "";
+      failed = ""; retrying = false;
       if (r.some((x) => !x.skipped) && channel) channel.postMessage({ dir: p.dir, saved: r.filter((x) => !x.skipped).map((x) => x.file) });
-    } catch (e) { failed = e.message || String(e); say("Not saved: " + failed); }
-    finally { busy = false; }
+    } catch (e) {
+      failed = e.message || String(e);
+      retrying = e instanceof TypeError || e.status >= 500;
+    }
     // changes made while it was saving get their own save
-    if (Store.state.pack === p && Store.state.dirty && !failed && !Store.conflicts().length) soon();
-    paint();
+    if (Store.state.pack === p && Store.state.dirty && !Store.conflicts().length) {
+      if (retrying) { clearTimeout(timer); timer = setTimeout(run, RETRY_MS); }
+      else if (!failed) soon();
+    }
     return !Store.state.dirty;
   }
   /** saves now; -> true when nothing is left unsaved */
   async function flush() {
     if (!Store || !Store.state.pack) return true;
     if (window.BuildHistory) BuildHistory.flush();
+    if (active) await active;
     if (!Store.state.dirty) return true;
     if (!editable()) return false;
     return run();
@@ -124,27 +136,40 @@
   window.Autosave = {
     init(store) {
       Store = store;
+      let hadConflicts = false;
       Store.on("change", soon);
       Store.on("quests", soon);
       Store.on("saved", paint);
-      Store.on("pack", () => { failed = ""; clearTimeout(timer); first = 0; say(""); showConflicts([]); paint(); });
+      Store.on("pack", () => { failed = ""; retrying = false; hadConflicts = false; clearTimeout(timer); first = 0; say(""); showConflicts([]); paint(); });
       // a new mod is written as soon as it is made (its first story and quest are made in memory)
       Store.on("mod-created", () => { setTimeout(flush, 0); });
       Store.on("reload", redraw);
       Store.on("disk", (d) => {
         if (d.taken.length) say("Loaded changes made in another window.");
-        showConflicts(d.conflicts || []);
-        if (Store.state.dirty && !(d.conflicts || []).length) soon();
+        const conflicts = d.conflicts || [];
+        showConflicts(conflicts);
+        if (hadConflicts && !conflicts.length && Store.state.dirty) soon();
+        hadConflicts = !!conflicts.length;
         paint();
       });
       if (typeof BroadcastChannel === "function") {
         channel = new BroadcastChannel("osv-studio");
         channel.onmessage = (e) => { const d = e.data || {}; if (Store.state.pack && d.dir === Store.state.pack.dir) Store.watch(); };
       }
-      addEventListener("focus", () => { if (Store.state.pack) Store.watch(); });
+      addEventListener("online", () => { if (retrying) run(); });
+      addEventListener("focus", () => {
+        if (retrying) run();
+        else if (Store.state.pack) Store.watch();
+      });
       // the page is going away or out of sight: write what is left
       addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
-      addEventListener("beforeunload", () => { if (Store.state.dirty) { Store.leaving = true; flush(); } });
+      addEventListener("beforeunload", () => {
+        if (Store.state.dirty) {
+          Store.leaving = true;
+          flush();
+          setTimeout(() => { Store.leaving = false; }, 0);
+        }
+      });
       addEventListener("pagehide", () => { Store.leaving = true; flush(); });
       addEventListener("pageshow", () => { Store.leaving = false; });
       paint();

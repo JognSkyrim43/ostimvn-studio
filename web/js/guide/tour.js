@@ -1,21 +1,17 @@
-/* The tutorial: coach marks over the real Studio ("Step 3 of 9", Next, Skip step, Resume later, Exit tutorial). A step
+/* The tutorial: a panel and highlights in the Studio ("Step 3 of 9", Next, Skip step, Resume later, Exit tutorial). A step
    finishes when the thing it asks for is really there; then the card says so and moves on (or Next does). The steps
    are data, one file per path (js/guide/steps-hand.js, js/guide/steps-ai.js: window.OsvTourSteps[path]); this file
    only runs them.
-   A step: { id, title (string | (ctx) -> string), text (string | (ctx) -> string), body?(ctx) -> Node, wide?,
+   A step: { id, title (string | (ctx) -> string), text (string | (ctx) -> string), body?(ctx) -> Node,
              target? (css | () -> Element), stay?(ctx) (you are in the right place with nothing to ring: no "Show me"),
-             avoid?(ctx) -> [Element | { left, top, right, bottom }] (what the card must leave visible
-             besides the target), mode? (the Studio mode or modes the step works in: there "Show me" has nowhere to go), go?(ctx) (takes you to the place), goLabel?, start?(ctx), done(ctx) -> bool, onDone?(ctx),
+             mode? (the Studio mode or modes the step works in: there "Show me" has nowhere to go), go?(ctx) (takes you to the place), goLabel?, start?(ctx), done(ctx) -> bool, onDone?(ctx),
              action?: { label, run(ctx) }, once? (its result is an event: kept in data.did once seen),
              kept?(ctx) (is its result still there; default: done, or data.did for a once step), required? (no Skip),
              noMod? (runs without the tutorial's mod open), story? (works on the tutorial's story), final? }
    ctx: { Store, data (kept with the progress: pack, story, did, skipped), base (set at the step's start),
           events: { name: count since start } }.
-   The tutorial survives a careless user: it reopens its mod after a reload, steps back to the first step whose result
-   is gone (a reload before saving, Undo, a deleted story), says when you are in another mod or story, never scrolls
-   the page (only the panel the target is in), never covers its target or the fields a step asks you to fill (it
-   moves beside them, or shrinks to a small pill; Escape shrinks it too), and ignores the second click of a double
-   click on its buttons.
+   The guide uses a dock below the editor, with a highlight on the current control. It reopens its mod on resume
+   and offers to recover missing work. Escape minimizes the guide.
    Progress is kept in Prefs "tour": { path, step, data }, so Resume later and the next launch continue there.
    window.Tour: start(path), resume(), exit(), later(), active(), saved(), switchTo(path), recover(), onChange(fn). */
 (function () {
@@ -23,7 +19,7 @@
   const U = () => window.BuildUtil;
   const h = (...a) => U().h(...a);
   const EVENTS = ["pack", "change", "quests", "mode", "play", "script", "beat", "saved", "exported", "installed", "ai-call", "quest-preview", "mod-created", "follow-ai", "packs"];
-  let Store, cur = null, ring = null, card = null, pill = null, timer = 0, doneTimer = 0, glideTimer = 0, checkQueued = false;
+  let Store, cur = null, ring = null, card = null, pill = null, doneTimer = 0, checkQueued = false;
   const listeners = [];
 
   const steps = (path) => (window.OsvTourSteps && OsvTourSteps[path]) || [];
@@ -43,11 +39,8 @@
   function target(step) {
     let t = null;
     try { t = typeof step.target === "function" ? step.target(cur.ctx) : step.target ? document.querySelector(step.target) : null; } catch (e) { t = null; }
-    if (!visible(t)) return null;
-    // off the side of the window (a narrow screen): scroll its panel across, or it is not something to point at
-    const r = t.getBoundingClientRect(), off = () => { const b = t.getBoundingClientRect(); return b.left + b.width / 2 < 0 || b.left + b.width / 2 > innerWidth; };
-    if (r.left + r.width / 2 < 0 || r.left + r.width / 2 > innerWidth) { scrollPanel(t, 0); guardPage(); if (off()) return null; }
-    return t;
+    const modal = [...document.querySelectorAll(".md-back .md, .sp")].filter(visible).at(-1);
+    return visible(t) && (!modal || modal.contains(t)) ? t : null;
   }
   function visible(t) {
     if (!t || !t.isConnected) return false;
@@ -111,7 +104,7 @@
     clearTimeout(doneTimer);
     const list = steps(cur.path);
     if (i >= list.length) { finish(); return; }
-    cur.i = i; cur.note = note || ""; cur.collapsed = false; cur.forced = false; cur.miss = -1; cur.entered = now(); cur.shown = null; cur.spot = null;
+    cur.i = i; cur.note = note || ""; cur.collapsed = false; cur.miss = -1; cur.entered = now(); cur.shown = null;
     const step = list[i];
     cur.ctx.base = {}; cur.ctx.events = {}; cur.ctx.justDone = false;
     try { if (step.start) step.start(cur.ctx); } catch (e) { console.error(e); }
@@ -127,20 +120,21 @@
   }
   /** a button's click, once: the second click of a double click lands on the next card's buttons, so it is dropped */
   const act = (fn) => (e) => { if (!cur || now() - cur.entered < 450) return; fn(e); };
-  /** the step after `at` that still has something to do (after a step back, the later steps may be done already) */
-  function nextOpen(at) {
-    const list = steps(cur.path);
-    const d = cur.ctx.data;
-    // done as the step itself sees it (kept is looser: "Any pair" keeps a story's pairing step, but the step still asks)
-    const done = (st) => !!d.skipped[st.id] || (st.once ? !!d.did[st.id] && kept(st) : safeDone(st));
-    for (let j = at + 1; j < list.length; j++) if (list[j].final || !done(list[j])) return j;
-    return list.length;
+  function next() {
+    if (!cur) return;
+    enter(cur.i + 1);
+    if (cur?.path === "hand" && cur.already) advanceAfter(1200);
   }
-  function next() { if (cur) enter(cur.i + 1); }
+  function advanceAfter(delay) {
+    const active = cur, at = cur.i;
+    doneTimer = setTimeout(() => {
+      if (cur === active && !cur.hidden && cur.i === at) next();
+    }, delay);
+  }
   function skip() {
     if (!cur) return;
     const step = steps(cur.path)[cur.i];
-    if (step && !kept(step)) cur.ctx.data.skipped[step.id] = true;
+    if (step && !safeDone(step)) cur.ctx.data.skipped[step.id] = true;
     enter(cur.i + 1);
   }
 
@@ -154,9 +148,8 @@
       // a result an earlier step made is gone: back to that step (seen twice in a row, so a reload in progress
       // or a mod being opened doesn't count)
       const d = cur.ctx.data;
-      if (d.pack && !packKnown(d.pack) && Store.state.packs && Store.state.packs.length) { d.pack = null; save(); }
       const j = firstMissing(cur.i);
-      if (j >= 0 && (!list[j].noMod || !d.pack)) {
+      if (j >= 0 && (!list[j].noMod || !d.pack || !packKnown(d.pack))) {
         if (cur.miss === j) { enter(j, GONE); return; }
         cur.miss = j;
       } else cur.miss = -1;
@@ -165,15 +158,14 @@
       cur.ctx.justDone = true;
       markDone(step); save();
       render();
-      const at = cur.i;
-      doneTimer = setTimeout(() => { if (cur && cur.i === at) enter(nextOpen(at)); }, 1100);
+      advanceAfter(850);
       return;
     }
     // a step's words, its target and its "Show me" depend on where you are: redraw the card when they change
     if (sig(step) !== cur.sig) render(); else place();
   }
   function sig(step) {
-    try { const a = away(step); return [a ? a.text : "", val(step.title, cur.ctx), val(step.text, cur.ctx) || "", !!target(step), !!step.action, step.action ? step.action.label : ""].join("|"); } catch (e) { return ""; }
+    try { const a = away(step); return [a ? a.text : "", val(step.title, cur.ctx), val(step.text, cur.ctx) || "", !!target(step), step.action?.label || ""].join("|"); } catch (e) { return ""; }
   }
 
   function finish() {
@@ -209,14 +201,21 @@
   }
 
   // ---------------------------------------------------------------- the coach mark, its card and the pill
-  function hide() { for (const el of [ring, card, pill]) if (el) el.hidden = true; }
+  function hide() {
+    for (const el of [ring, card, pill]) if (el) el.hidden = true;
+    document.body.style.removeProperty("--tour-height");
+  }
   function render() {
     if (!cur || cur.hidden) { hide(); return; }
     const list = steps(cur.path), step = list[cur.i], ctx = cur.ctx;
     cur.sig = sig(step);
     if (!ring) { ring = h("div", { class: "tour-ring", "aria-hidden": "true" }); document.body.append(ring); }
-    if (!card) { card = h("section", { class: "tour-card", role: "dialog", "aria-live": "polite", "aria-label": "Guide" }); document.body.append(card); }
-    if (!pill) { pill = h("button", { class: "tour-pill", title: "Show the guide" }); pill.onclick = () => { if (cur) { cur.collapsed = false; cur.forced = true; render(); } }; document.body.append(pill); }
+    if (!card) {
+      card = h("section", { class: "tour-card", "aria-live": "polite", "aria-label": "Guide" });
+      document.body.append(card);
+      new ResizeObserver(place).observe(card);
+    }
+    if (!pill) { pill = h("button", { class: "tour-pill", title: "Show the guide" }); pill.onclick = () => { if (cur) { cur.collapsed = false; render(); } }; document.body.append(pill); }
     U().clear(card);
     const a = away(step);
     const total = list.filter((s) => !s.final).length;
@@ -245,7 +244,7 @@
       foot.append(h("button", { class: "quiet", text: "Resume later", title: "Hide the guide; Guide in the top bar or the home page brings it back here", onclick: act(later) }),
         h("button", { class: "quiet", text: "Exit tutorial", onclick: act(exit) }));
     }
-    const small = h("button", { class: "tour-min", title: "Make the guide small (Esc)", "aria-label": "Make the guide small", text: "–", onclick: () => collapse() });
+    const small = h("button", { class: "tour-min", title: "Minimize the guide (Esc)", text: "Minimize", onclick: collapse });
     card.append(...[
       h("div", { class: "tour-head" }, h("span", { class: "tour-n", text: n }), h("span", { class: "tour-path", text: cur.path === "ai" ? "With an AI assistant" : "By hand" }), small),
       h("h3", { text: title }),
@@ -260,94 +259,29 @@
     requestAnimationFrame(place);
   }
 
-  const box = (r, pad) => ({ l: r.left - pad, t: r.top - pad, r: r.right + pad, b: r.bottom + pad });
-  const area = (a, b) => { const w = Math.min(a.r, b.r) - Math.max(a.l, b.l), hh = Math.min(a.b, b.b) - Math.max(a.t, b.t); return w > 0 && hh > 0 ? w * hh : 0; };
-  /** what the card must leave visible: the target, the fields the step asks for, what you are typing in, an open
-      window or menu, and the top bar */
-  function keepClear(step, t) {
-    const out = [];
-    const add = (el, pad) => {
-      if (el && typeof el.getBoundingClientRect === "function") { if (visible(el)) out.push(box(el.getBoundingClientRect(), pad)); }
-      else if (el && isFinite(el.left) && isFinite(el.top)) out.push(box(el, pad));   // a part of the screen
-    };
-    if (t) add(t, 10);
-    try { for (const el of (step.avoid && step.avoid(cur.ctx)) || []) add(el, 6); } catch (e) { /* the step's page is gone */ }
-    const f = document.activeElement;
-    if (f && f !== document.body && !card.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) add(f, 6);
-    for (const el of document.querySelectorAll(".md-back .md, details[open] > .tmenu-list, .sp")) add(el, 6);
-    return out;
-  }
   function place() {
     if (!cur || cur.hidden || !card) return;
-    guardPage();
+    card.hidden = cur.collapsed;
+    pill.hidden = !cur.collapsed;
+    const edge = cur.collapsed ? pill : card;
+    document.body.style.setProperty("--tour-height", edge.offsetHeight + "px");
     const step = steps(cur.path)[cur.i];
-    if (!step) return;
-    const a = away(step), t = a ? null : target(step);
-    // a new target off screen (far down a long panel) is brought into view once; after that the user scrolls freely
-    if (t && t !== cur.shown) {
+    const t = !away(step) && !cur.ctx.justDone && !cur.already && target(step);
+    if (!t) { ring.hidden = true; cur.ringEl = null; return; }
+    if (t !== cur.shown) {
       cur.shown = t;
-      const b = t.getBoundingClientRect(), topBar = document.getElementById("top");
-      const minY = topBar ? topBar.getBoundingClientRect().bottom : 0;
-      if ((b.top < minY + 4 || b.bottom > innerHeight - 10 || b.left < 0 || b.right > innerWidth) && scrollPanel(t, minY)) { guardPage(); requestAnimationFrame(place); return; }
+      scrollPanel(t, document.getElementById("top").offsetHeight);
+      guardPage();
     }
-    if (t) {
-      const r = t.getBoundingClientRect(), pad = 6;
-      // glide only from one target to the next; scrolling, typing and resizing follow at once, with no lag
-      if (t !== cur.ringEl && cur.ringEl && !ring.hidden) {
-        ring.classList.add("glide"); clearTimeout(glideTimer);
-        glideTimer = setTimeout(() => ring && ring.classList.remove("glide"), 220);
-      }
-      cur.ringEl = t;
-      ring.hidden = false;
-      Object.assign(ring.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
-      cur.ringRect = [r.left, r.top, r.width, r.height].join();
-    } else { ring.hidden = true; cur.ringEl = null; }
-
-    // the room: under the top bar, left of the AI panel when it is open
-    const topBar = document.getElementById("top"), panel = document.getElementById("aiPanel");
-    const room = { l: 8, t: Math.max(8, (topBar && visible(topBar) ? topBar.getBoundingClientRect().bottom : 0) + 8), r: (panel && !panel.hidden && visible(panel) ? panel.getBoundingClientRect().left : innerWidth) - 8, b: innerHeight - 8 };
-    const clear = keepClear(step, t);
-    const fits = (x, y, w, hh) => { const r = { l: x, t: y, r: x + w, b: y + hh }; return clear.reduce((s, c) => s + area(r, c), 0); };
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
-
-    if (cur.collapsed && !cur.forced) return showPill(room, clear, fits);
-    const cw = Math.min(step.wide ? 560 : 400, room.r - room.l);
-    card.style.width = cw + "px";
-    card.hidden = false;
-    card.style.maxHeight = room.b - room.t + "px";
-    const ch = Math.min(card.offsetHeight, room.b - room.t);
-    const spots = [];
-    const around = (r) => {
-      const xl = clamp(r.l, room.l, room.r - cw), xr = clamp(r.r - cw, room.l, room.r - cw), yt = clamp(r.t, room.t, room.b - ch);
-      spots.push([xl, r.b + 14], [xr, r.b + 14], [xl, r.t - 14 - ch], [xr, r.t - 14 - ch], [r.r + 14, yt], [r.l - 14 - cw, yt]);
-    };
-    if (t) around(box(t.getBoundingClientRect(), 0));
-    // beside each thing to keep clear, then beside all of them
-    for (const c of clear) around(c);
-    if (clear.length > 1) around(clear.reduce((u, c) => ({ l: Math.min(u.l, c.l), t: Math.min(u.t, c.t), r: Math.max(u.r, c.r), b: Math.max(u.b, c.b) })));
-    spots.push([room.r - cw, room.b - ch], [room.l, room.b - ch], [room.r - cw, room.t], [room.l, room.t]);
-    const ok = ([x, y]) => x >= room.l && y >= room.t && x + cw <= room.r + 0.5 && y + ch <= room.b + 0.5;
-    // where it was stays, while it still fits: the card doesn't jump around as you type
-    let spot = cur.spot && cur.spot.w === cw && ok([cur.spot.x, cur.spot.y]) && !fits(cur.spot.x, cur.spot.y, cw, ch) ? [cur.spot.x, cur.spot.y] : null;
-    if (!spot) spot = spots.filter(ok).find(([x, y]) => !fits(x, y, cw, ch)) || null;
-    if (!spot && !cur.forced) return showPill(room, clear, fits);
-    if (!spot) spot = spots.filter(ok).map((s) => [s, fits(s[0], s[1], cw, ch)]).sort((x, y) => x[1] - y[1]).map((x) => x[0])[0] || [room.r - cw, room.b - ch];
-    cur.spot = { x: spot[0], y: spot[1], w: cw };
-    pill.hidden = true;
-    card.style.left = spot[0] + "px"; card.style.top = spot[1] + "px";
-    card.classList.toggle("tour-near", !!t);
+    const r = t.getBoundingClientRect();
+    cur.ringEl = t;
+    cur.ringRect = [r.left, r.top, r.width, r.height].join();
+    // A scrolled-out control must not leave a ring on top of another control.
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    ring.hidden = !hit || !t.contains(hit);
+    if (!ring.hidden) Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
   }
-  /** the card shrunk to a pill in a corner that covers nothing it must not */
-  function showPill(room, clear, fits) {
-    card.hidden = true;
-    pill.hidden = false;
-    const pw = pill.offsetWidth, ph = pill.offsetHeight;
-    const spots = [[room.r - pw, room.b - ph], [room.l, room.b - ph], [room.r - pw, room.t], [room.l, room.t]];
-    const s = spots.find(([x, y]) => !fits(x, y, pw, ph)) || spots[0];
-    pill.style.left = s[0] + "px"; pill.style.top = s[1] + "px";
-    pill.classList.toggle("tour-auto", !cur.collapsed);
-  }
-  function collapse() { if (!cur || cur.hidden) return; cur.collapsed = true; cur.forced = false; place(); }
+  function collapse() { if (!cur || cur.hidden) return; cur.collapsed = true; place(); }
 
   // ---------------------------------------------------------------- start, stop
   function start(path, at, data) {
@@ -371,6 +305,7 @@
     cur = { path: t.path, i: at, hidden: false, ctx: { Store, data, base: {}, events: {} } };
     const j = firstMissing(at);
     enter(j >= 0 ? j : at, j >= 0 && j < at ? GONE : "");
+    if (cur?.path === "hand" && cur.already) advanceAfter(1200);
     // and to the step's place in the Studio
     const st = cur && steps(cur.path)[cur.i];
     if (st && st.go && !cur.already && !staying(st) && !away(st)) { try { st.go(cur.ctx); } catch (e) { console.error(e); } }
@@ -397,7 +332,7 @@
       for (const ev of EVENTS) Store.on(ev, (d) => {
         if (!cur) return;
         cur.ctx.events[ev] = (cur.ctx.events[ev] || 0) + 1;
-        if (ev === "mod-created" && d && d.dir) { cur.ctx.data.pack = d.dir; save(); }
+        if (ev === "mod-created" && d?.dir && steps(cur.path)[cur.i].id === "mod") { cur.ctx.data.pack = d.dir; save(); }
         if (ev === "installed") { cur.ctx.data.did.installed = true; save(); }
         setTimeout(check, 0);
       });
@@ -414,11 +349,11 @@
         if (document.querySelector(".md-back, details[open]") || e.defaultPrevented) return;
         collapse();
       }, true);
-      timer = setInterval(check, 700);
+      setInterval(check, 700);
       // the ring follows its target every frame (a panel growing as you type, a list opening): only reads, and
       // places again only when the target moved
       const follow = () => {
-        if (cur && !cur.hidden && ring && !ring.hidden && cur.ringEl) {
+        if (cur && !cur.hidden && cur.ringEl) {
           if (!cur.ringEl.isConnected) queueCheck();
           else { const r = cur.ringEl.getBoundingClientRect(); if ([r.left, r.top, r.width, r.height].join() !== cur.ringRect) place(); }
         }
@@ -433,6 +368,8 @@
         if (recs.some((m) => !(card && card.contains(m.target)) && !(pill && pill.contains(m.target)) && m.target !== ring)) queueCheck();
       }).observe(document.body, { childList: true, subtree: true });
       document.addEventListener("input", () => { if (cur && !cur.hidden) queueCheck(); }, true);
+      document.addEventListener("focusin", soon);
+      document.addEventListener("focusout", soon);
     },
     start, resume, later, exit, switchTo, recover,
     active: () => cur,

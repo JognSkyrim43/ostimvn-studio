@@ -11,6 +11,7 @@
   let saving = 0, queue = Promise.resolve(), lastConflicts = [];
   const normalized = new WeakSet();
   const npcIndex = new Map();
+  const placeNames = new Map(), placeLookups = new Map();
   const S = window.Store = {
     state: { packs: [], pack: null, scriptId: "", beatId: "", lang: "en", mode: "home", dirty: false, scenes: {}, actorTypes: [], typeSpelling: {} },
     on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
@@ -109,8 +110,8 @@
 
     async api(path, body) {
       const init = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-      // while the page closes (js/autosave.js): a small save may outlive the page
-      if (S.leaving && init.body && init.body.length < 60000) init.keepalive = true;
+      // Let a save already in flight finish when the page reloads or closes.
+      if ((path === "/api/studio/save" || S.leaving) && init.body && new TextEncoder().encode(init.body).length < 60000) init.keepalive = true;
       const r = await fetch(path, init);
       const text = await r.text();
       let data; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
@@ -131,6 +132,24 @@
     async loadCastNpcs(stories) {
       const ids = new Set(stories.flatMap((s) => Object.values(s?.cast || {}).map((c) => c?.id)).filter((id) => window.CheckCore.CHAR_ID.test(id || "") && !S.npc(id)));
       await Promise.allSettled([...ids].map((id) => S.findNpcs(id, 1)));
+    },
+    async findPlaces(query, limit = 30) {
+      const data = await S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "place", q: query, limit }));
+      for (const p of data.list) placeNames.set(p.id.toLowerCase(), p.name || p.edid || p.id);
+      return data.list;
+    },
+    placeName(id) { return placeNames.get(String(id).toLowerCase()) || QuestCore.placeWords(id); },
+    async resolvePlaceName(id) {
+      id = String(id);
+      if (!QuestCore.CHAR.test(id)) return S.placeName(id);
+      const key = id.toLowerCase();
+      if (!placeNames.has(key)) {
+        if (!placeLookups.has(key)) {
+          placeLookups.set(key, S.findPlaces(id, 1).catch(() => {}).finally(() => placeLookups.delete(key)));
+        }
+        await placeLookups.get(key);
+      }
+      return S.placeName(id);
     },
     // asked when a file changed on disk since it was loaded: resolve true to overwrite it (an in-page window, js/build/util.js)
     confirmOverwrite: async (file, detail) => window.BuildUtil ? BuildUtil.confirmBox("File changed on disk", `${detail}. Overwrite it with the Studio's version? Keep the file on disk to reload the pack and see it.`, "Overwrite", "Keep the file on disk") : false,
@@ -160,6 +179,7 @@
     async loadPack(dir) {
       S.state.pack = await S.api("/api/studio/pack?dir=" + encodeURIComponent(dir));
       changedFiles.clear(); questDirty = false; S.state.dirty = false;
+      lastConflicts = [];
       savedJson = {}; for (const f of Object.keys(S.state.pack.files)) savedJson[f] = JSON.stringify(S.state.pack.files[f]);
       if (S.state.pack.quests && window.QuestCore) S.quests(false);
       savedQuests = JSON.stringify(S.state.pack.quests || null);
