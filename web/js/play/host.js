@@ -152,7 +152,7 @@
     const sl = script && script.pairing != null && CC ? CC.pairingSlots(script.pairing) : null;
     const f = !sl && script && CC && Store ? CC.firstScene(script, Store.state.scenes) : null;
     const p = sl ? sl.length : f ? CC.sceneSlots(f[1]).length : 2;
-    const order = script && roles.length ? CC.positionedRoles(script) : ["player"];
+    const order = roles.length || script?.watch ? CC.positionedRoles(script) : ["player"];
     const n = Math.max(0, p - order.length);
     return order.concat(Array.from({ length: n }, (_, i) => i ? "partner" + (i + 1) : "partner").filter((r) => !order.includes(r)));
   };
@@ -223,8 +223,9 @@
         if (creature) a.type = x.type;
         return a;
       }
-      const id = cast[r]?.id || (r === "partner" && BuildUtil.questSpeaker(script, H.scriptId)?.id) || "studio:" + (creature ? x.type : r);
-      const name = H.names[r] || (creature && !cast[r]?.id ? typeName : H.defaultName(script, r));
+      const preview = Array.isArray(H.sexes) && H.sexes[base.indexOf(r)];
+      const id = preview?.id || cast[r]?.id || (r === "partner" && BuildUtil.questSpeaker(script, H.scriptId)?.id) || "studio:" + (creature ? x.type : r);
+      const name = H.names[r] || preview?.name || (creature && !cast[r]?.id ? typeName : H.defaultName(script, r));
       const a = { formId: 100 + i, id, name, female: creature ? x.sex === "F" : x.sex !== "M", excitement: 25, climaxes: 0, player: false, role: r };
       if (creature) a.type = x.type;
       return a;
@@ -317,6 +318,7 @@
     state: () => clone(H.st),
     scripts: () => scripts(),
     play(a) { H.st.script = a.script || ""; H.st.offers = []; H.st.roles = rolesOf(scripts()[H.st.script], H.st.actors); setTimeout(() => push("state"), 50); log("play " + H.st.script); return {}; },
+    leave() { stop("the watcher leaves"); return {}; },
     // a story's end with `then` (the DLL's Scene::Chain): the same scene moves to the furniture and plays the next story.
     // The Studio has no furniture to find: it moves on as if one were near
     chain(a) {

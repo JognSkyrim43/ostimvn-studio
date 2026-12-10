@@ -2,7 +2,7 @@
   "fire-meet": {
     "title": "A fire on the road",
     "trigger": "quest",
-    "pairing": [{ "sex": "M" }, { "type": "atronachflame", "sex": "M" }],
+    "pairing": [{ "sex": "M" }, { "type": "atronachflame" }],
     "cast": { "atronach": {} },
     "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
     "start": "hello",

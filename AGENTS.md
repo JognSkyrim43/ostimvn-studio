@@ -151,7 +151,7 @@ lists the packs from `vendor/ostimvn-core/tests/packs/`.
   that commit's files the Studio reads (`spec/`, the overlay page, the dev test packs, the portrait packs,
   `OStimVN.esp`, two of core's tools as `lib/`, `THIRD-PARTY-NOTICES.md`) plus `core-version.txt`. Studio code reads
   core only from there. To take a core change: commit it in core, put the new sha in `core.ref`, run the tests. CI
-  checks out ostimvn-core at `core.ref`. This Studio version needs core API 3 (`spec/api-version.json`).
+  checks out ostimvn-core at `core.ref`. This Studio version needs core API 4 (`spec/api-version.json`).
 - `out/` (git-ignored) holds only what the tools write: test output (`out/test-logs`, `out/studio-e2e`,
   `out/mock-game`), the Studio's dev packs (`out/studio`, `out/studio-mods`) and the scene preview (`out/anim`).
   Agents' own work scripts, notes and scratch go to the workspace, not into the repo's `out/`.

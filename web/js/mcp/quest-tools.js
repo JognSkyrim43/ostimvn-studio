@@ -153,6 +153,9 @@ return function installQuestTools(tool, h, D) {
   UserError = D.UserError;
   typesOf = async () => { try { if (D.scenes) await D.scenes(); return Object.keys((D.actorTypes && D.actorTypes()) || {}); } catch (e) { return []; } };
   const { P, packDir, character, walkStory, CHOICES } = h;
+  const SUMMON = { anyOf: [{ type: "object" }, { type: "array", items: { type: "object" } }, { type: "null" }],
+    description: 'API 4. {"base":"Skyrim.esm|0204C0","as":"flame","at":"lydia","fx":"conjure","dismiss":"end"} or a list of up to four. Pass null to remove it.' };
+  const setSummon = (owner, value) => { if (value === null) delete owner.summon; else if (value !== undefined) owner.summon = value; };
   const mustWrite = async (dir) => {
     if (!(await D.writable(dir))) throw new UserError(`the pack '${D.relOf(dir)}' is not writable by the tools`, "copy it to out/studio/<name> first, or work in a pack under scripts/, out/ or examples/");
   };
@@ -161,10 +164,23 @@ return function installQuestTools(tool, h, D) {
     let model;
     try { model = await D.loadQuests(dir); } catch (e) { return [{ level: "error", where: `${pack.rel}/quests.json`, msg: e.message, scriptId: "", beatId: "" }]; }
     if (!model) return [];
-    const out = checkOf(pack, model).items.map((i) => ({ level: i.level, where: `quests.json: ${i.where}`, msg: i.msg, scriptId: "", beatId: "", quest: i.quest || undefined, start: i.start || undefined }));
+    const ctx = QC.summonBases(model).length ? await summonContext(model, await D.scenes()) : {};
+    const out = QC.check(model, { scripts: pack.scripts, ...ctx }).items.map((i) => ({ level: i.level, where: `quests.json: ${i.where}`, msg: i.msg, scriptId: "", beatId: "", quest: i.quest || undefined, start: i.start || undefined }));
     const meta = (await D.packMeta(dir)) || {};
-    if (!(Number.isInteger(meta.api) && meta.api >= 2)) out.push({ level: "error", where: `${pack.rel}/pack.json`, msg: 'the pack has quests: set "api": 2 (export_esp and the quest tools set it)', scriptId: "", beatId: "" });
+    const api = QC.summonBases(model).length ? 4 : 2;
+    if (!(Number.isInteger(meta.api) && meta.api >= api)) out.push({ level: "error", where: `${pack.rel}/pack.json`, msg: `set "api": ${api} for this pack's quest effects (export_esp and the quest tools set it)`, scriptId: "", beatId: "" });
     return out;
+  }
+  async function summonContext(model, S) {
+    const bases = QC.summonBases(model), records = new Map(), missing = new Set();
+    await Promise.all(bases.map(async (base) => {
+      const { list, source } = await D.gameIndex("npc", { query: base, limit: 1 });
+      const npc = list.find((n) => n.id.toLowerCase() === base.toLowerCase());
+      if (npc) records.set(base.toLowerCase(), npc);
+      else if (!/demo|fixture/i.test(source)) missing.add(base.toLowerCase());
+    }));
+    return { npcOf: (base) => records.get(base.toLowerCase()), missingNpc: (base) => missing.has(base.toLowerCase()),
+      scenes: S.checkMap, actorTypes: Object.keys(D.actorTypes()) };
   }
   const loadQuests = (dir) => D.loadQuests(dir);
   const saveQuests = async (dir, model) => { await mustWrite(dir); await D.saveQuests(dir, model); };
@@ -235,9 +251,13 @@ return function installQuestTools(tool, h, D) {
 
   tool("edit_quest", "Change a quest: its title, type, whether it starts with the game, its stages (the whole list, or add / remove one), remove a start; or delete the quest. Also renames the plugin.\n" +
     'Example: {"pack": "my-stories", "quest": "coin", "set": {"title": "Jenassa\'s Coin"}, "add_stage": {"stage": 30, "journal": "Done.", "complete": true}}\n' +
+    'Set a start’s summon with {"start":"evening","summon":{...}}; use on_end.summon or endings.<beat>.summon for end effects. Null removes the summon.\n' +
     'Other forms: {"stages": [...]} replaces every stage (objectives keep their numbers when their text stays), {"remove_stage": 20}, {"remove_start": "evening"}, {"delete": true}, {"plugin": "New.esp"}. In quests.json, affection uses actor keys (add_actor\'s "key"), not names.',
     { pack: P, quest: QUEST, set: { type: "object", description: '{"title", "type": "side"|"misc", "starts_with_game": true|false}' },
       stages: { type: "array", items: { type: "object" } }, add_stage: { type: "object" }, remove_stage: { type: "integer" }, remove_start: { type: "string" },
+      start: { type: "string", description: "Start id to edit" }, summon: SUMMON,
+      on_end: { type: "object", description: "Patch the selected start’s on_end.summon" },
+      endings: { type: "object", description: "Patch summon in each selected end beat" },
       delete: { type: "boolean" }, plugin: { type: "string" }, allow_errors: ALLOW },
     ["pack", "quest"],
     async (a) => {
@@ -272,6 +292,27 @@ return function installQuestTools(tool, h, D) {
           const i = q.stages.findIndex((x) => x.stage === a.remove_stage);
           if (i < 0) throw new UserError(`the quest has no stage ${a.remove_stage}`, `stages: ${q.stages.map((x) => x.stage).join(", ")}`, ex);
           q.stages.splice(i, 1); did.push(`removed stage ${a.remove_stage}`);
+        }
+        if (a.start != null || a.summon !== undefined || a.on_end != null || a.endings != null) {
+          const st = q.starts.find((x) => x.id === a.start);
+          if (!st) throw new UserError("choose an existing start with start", q.starts.map((x) => x.id).join(", "), ex);
+          setSummon(st, a.summon);
+          const patch = (e, x) => {
+            if (!isObj(x) || !Object.hasOwn(x, "summon") || Object.keys(x).length !== 1)
+              throw new UserError("this edit expects a summon field", '{"summon":{"base":"Skyrim.esm|0204C0","as":"flame"}}', ex);
+            setSummon(e, x.summon);
+          };
+          if (a.on_end != null) patch(st.onEnd ||= {}, a.on_end);
+          if (a.endings != null) {
+            if (!isObj(a.endings)) throw new UserError("endings must name end beats", '{"end":{"summon":null}}', ex);
+            for (const [beat, x] of Object.entries(a.endings)) {
+              const e = { ...st.endings?.[beat] };
+              patch(e, x);
+              if (Object.keys(e).length) (st.endings ||= {})[beat] = e;
+              else if (st.endings) delete st.endings[beat];
+            }
+          }
+          did.push(`edited ${a.start}`);
         }
         if (a.remove_start) {
           const i = q.starts.findIndex((x) => x.id === a.remove_start);
@@ -360,6 +401,7 @@ return function installQuestTools(tool, h, D) {
       prompt: { type: "string", description: 'interact: the word the activate prompt shows, e.g. "Pet"' }, spell: { type: "string", description: 'spell: the lesser power\'s name, e.g. "Pet"' },
       story: { type: "string", description: "a story id of this pack (optional)" }, stories: { type: "array", items: { type: "string" }, description: "several stories, tried in order or offered in a menu (pick)" },
       pick: { type: "string", enum: ["first", "menu"], description: '"first" (default) or "menu"' },
+      summon: SUMMON,
       follow: { type: "boolean", description: "Offer Follow me before a Talk to story. Defaults to false for new starts. Replace keeps the previous behavior when omitted." },
       refuse: { type: "string", description: "what the actor says (a notice for a prompt or a spell) when no story can play now" }, cooldown: { type: "string", description: '"once" (never again after its end), or game hours until it shows again ("24": once a day). "" removes it' }, when: { type: "object", description: '{"stage": ">=10", "hour": [18, 4], "follower": true, "flags": {...}, "pairing": "MF", "affection": ">=3", "form": "human", "quests": {...}, "globals": {...}, "where": {"places": ["inn"], "indoors": true, "near": 500, "weather": "rain"}} (all optional; guide {"topic": "quests"})' }, on_end: { type: "object", description: '{"stage": 20, "complete": true, "quests": {"<other quest>": 10}, "flags": {"mymod.trust": "+1"}, "affection": {"Lydia": "+1"}, "transform": {...}, "turn_back": "Farkas"} (guide {"topic": "quests"})' }, endings: { type: "object", description: 'more end effects per end beat of the story, on top of on_end: {"warm": {"stage": 40, "affection": {"Ysolda": "+1"}}, "cold": {"stage": 50}} (a stage and journal per ending). Kept when "replace" leaves it out; {} removes it' }, replace: { anyOf: [{ type: "boolean" }, { type: "string" }], description: 'true: replace the start with the same id; "<old id>": replace that start (the new one takes its place under "id")' }, allow_errors: ALLOW },
     ["pack", "quest", "id"],
@@ -430,6 +472,7 @@ return function installQuestTools(tool, h, D) {
       for (const [k, v] of Object.entries(e)) {
         if (k === "complete") { if (v) onEnd.complete = true; }
         else if (["stage", "quests", "flags", "resultFlags"].includes(k)) onEnd[k] = v;
+        else if (k === "summon") setSummon(onEnd, v);
         else if (k === "transform") {
           if (!isObj(v)) throw new UserError("on_end.transform must be an object", '{"npc": "Farkas", "into": "werewolf", "back": true}', ex);
           const t = { npc: await actor(model, String(v.npc || a.npc), character, ex), into: QC.CHAR.test(String(v.into)) ? String(v.into) : String(v.into || "").toLowerCase() };
@@ -443,7 +486,7 @@ return function installQuestTools(tool, h, D) {
           onEnd.affection = {};
           for (const [who, n] of Object.entries(v)) onEnd.affection[await actor(model, String(who), character, ex)] = n;
         }
-        else throw new UserError(`${what}: unknown field '${k}'`, "stage, complete, quests, flags, resultFlags, transform, turn_back, affection", ex);
+        else throw new UserError(`${what}: unknown field '${k}'`, "stage, complete, quests, flags, resultFlags, transform, turn_back, affection, summon", ex);
       }
       return onEnd;
       };
@@ -458,6 +501,7 @@ return function installQuestTools(tool, h, D) {
       if (a.refuse) st.refuse = String(a.refuse);
       if (a.cooldown != null && a.cooldown !== "") st.cooldown = String(a.cooldown).trim().toLowerCase() === "once" ? "once" : Number(a.cooldown);
       st.when = when; st.onEnd = onEnd;
+      keepSummons(st, a, q.starts[at]);
       await setEndings(a, st, at >= 0 ? q.starts[at] : null, endOf, ex);
       // a replaced start keeps its form ids: the save's dialogue stays the same records
       if (at >= 0) { if (q.starts[at].fids) st.fids = q.starts[at].fids; q.starts[at] = st; } else q.starts.push(st);
@@ -471,6 +515,11 @@ return function installQuestTools(tool, h, D) {
         next: `preview_quest {"pack": "${pack.rel}", "talk": [{"quest": "${qk}", "start": "${id}"}]}` }) };
     });
 
+  function keepSummons(st, args, old) {
+    setSummon(st, args.summon === undefined ? old?.summon : args.summon);
+    setSummon(st.onEnd, Object.hasOwn(args.on_end || {}, "summon") ? args.on_end.summon : old?.onEnd?.summon);
+  }
+
   /** a start's "endings" ({ "<end beat>": { on_end fields } }: more end effects when the story ends on that beat): from
       the call, else kept from the start it replaces ({} removes them) */
   async function setEndings(a, st, old, endOf, ex) {
@@ -480,6 +529,7 @@ return function installQuestTools(tool, h, D) {
     for (const [beat, x] of Object.entries(a.endings)) {
       if (!isObj(x)) throw new UserError(`endings.${beat} must be an object of on_end fields`, '{"stage": 40}', ex);
       out[beat] = await endOf(clone(x), `endings.${beat}`);
+      setSummon(out[beat], Object.hasOwn(x, "summon") ? x.summon : old?.endings?.[beat]?.summon);
     }
     if (Object.keys(out).length) st.endings = out;
   }
@@ -513,6 +563,7 @@ return function installQuestTools(tool, h, D) {
     if (e.turn_back) { e.turnBack = await actor(model, String(e.turn_back), character, ex); delete e.turn_back; }
     if (isObj(e.transform)) e.transform.npc = await actor(model, String(e.transform.npc || a.npc), character, ex);
     st.onEnd = e;
+    keepSummons(st, a, q.starts[at]);
     await setEndings(a, st, at >= 0 ? q.starts[at] : null, async (x) => {
       const y = clone(x);
       if (y.turn_back) { y.turnBack = await actor(model, String(y.turn_back), character, ex); delete y.turn_back; }
@@ -545,6 +596,7 @@ return function installQuestTools(tool, h, D) {
       const raw = await loadQuests(dir);
       if (!raw) throw new UserError(`the pack '${pack.rel}' has no quests`, "make one with new_quest", ex);
       const model = QC.normalize(raw);
+      const ctx = { scripts: pack.scripts, ...(QC.summonBases(model).length ? await summonContext(model, await D.scenes()) : {}) };
       const followers = {};
       for (const f of a.followers || []) {
         const low = String(f).toLowerCase();
@@ -554,7 +606,7 @@ return function installQuestTools(tool, h, D) {
       }
       let state = QC.initial(model, { playerSex: a.player_sex || "M", hour: a.hour == null ? 12 : a.hour, flags: a.flags || {}, followers, external: isObj(a.game) ? a.game : {} });
       if (isObj(a.where)) state.where = clone(a.where);
-      const lines = (s) => QC.available(model, s, { scripts: pack.scripts }).map((x) => ({ quest: x.quest, start: x.start, how: x.how, actor: x.npcName, form: x.npcType !== "npc" ? x.npcType : undefined,
+      const lines = (s) => QC.available(model, s, ctx).map((x) => ({ quest: x.quest, start: x.start, how: x.how, actor: x.npcName, form: x.npcType !== "npc" ? x.npcType : undefined,
         [x.how === "interact" ? "prompt" : x.how === "spell" ? "spell" : x.how === "event" ? "when" : "say"]: x.say, shown: x.shown, why_not: x.shown ? undefined : x.why,
         plays: x.story ? (x.version && x.version.id ? x.version.id : `no story can play (${(x.version && x.version.why) || "unknown story"})`) : undefined,
         menu: x.pick === "menu" && x.choices.length > 1 ? x.choices.map((c) => `${c.title} (${c.id})`) : undefined }));
@@ -574,7 +626,7 @@ return function installQuestTools(tool, h, D) {
             throw new UserError(`talk ${i}: invalid or mixed script event`, '{"script_event":"forge-retry"}', ex);
           if (!named && (!["arrive", "wake", "hour"].includes(t.event) || (t.event === "hour" && !(Number.isInteger(t.at) && t.at >= 0 && t.at <= 23))))
             throw new UserError(`talk ${i}: invalid event or missing hour`, '{"event":"hour","at":20}', ex);
-          const { stages, next, why } = QC.eventStarts(model, state, named ? "script" : t.event, t.at, { scripts: pack.scripts, name: t.script_event });
+          const { stages, next, why } = QC.eventStarts(model, state, named ? "script" : t.event, t.at, { ...ctx, name: t.script_event });
           for (const s of stages) state = QC.talk(model, state, s.quest, s.start, "end");
           if (!next) {
             steps.push({ step: `talk ${i + 1}: ${t.script_event ?? t.event}`, shown: stages.length > 0, note: why, log: state.log.slice(n), lines: lines(state), journal: QC.journal(model, state) });
@@ -584,7 +636,7 @@ return function installQuestTools(tool, h, D) {
           t = { ...t, quest: next.quest, start: next.start };
         }
         if (!isObj(t) || !t.quest || !t.start) throw new UserError(`talk ${i} needs "quest" and "start"`, '{"quest": "coin", "start": "evening"}', ex);
-        av ??= QC.available(model, state, { scripts: pack.scripts }).find((x) => x.quest === t.quest && x.start === t.start);
+        av ??= QC.available(model, state, ctx).find((x) => x.quest === t.quest && x.start === t.start);
         if (!av) throw new UserError(`talk ${i}: no start '${t.start}' in quest '${t.quest}'`, "list_quests shows the starts", ex);
         const result = t.result || "end";
         if (!["end", "stopped", "refused"].includes(result)) throw new UserError(`talk ${i}: result '${result}' is not end, stopped or refused`, '"end"', ex);
@@ -598,12 +650,13 @@ return function installQuestTools(tool, h, D) {
         if (r === "end" && ch && ch.id && walkStory) {
           walk = await walkStory(pack, ch.id, t.choices, state.flags, ex, {
             game: { hour: state.hour, pass: {} },
+            roles: ch.roles && Object.fromEntries(Object.entries(ch.roles).map(([key, i]) => [key, ch.actors[i]])),
             whereFits: (where) => QC.whereFits(where, state.where),
           });
           if (walk && !walk.ended) r = "stopped";
           if (walk && walk.flags_set) state = Object.assign({}, state, { flags: Object.assign({}, state.flags, walk.flags_set) });
         } else if (t.choices != null && r !== "end") throw new UserError(`talk ${i}: "choices" needs a story that plays to its end (result "end")`, "leave choices out", ex);
-        state = QC.talk(model, state, t.quest, t.start, r, chosen, walk?.steps.at(-1)?.beat);
+        state = QC.talk(model, state, t.quest, t.start, r, chosen, walk?.steps.at(-1)?.beat, undefined, ctx, ch?.actors);
         steps.push({ step: `talk ${i + 1}: ${t.quest}/${t.start}` + (r === "refused" && r !== result ? " (no story can play for these actors now)" : ""),
           note: walk && !walk.ended ? `The story stopped at '${walk.steps.at(-1)?.beat || "start"}'.` : undefined, plays: r === "refused" ? undefined : ch ? ch.id : undefined,
           menu: av.pick === "menu" && av.choices.length > 1 ? av.choices.map((c) => c.story) : undefined, story: walk, result_flags: state.resultFlags, log: state.log.slice(n), lines: lines(state), forms: Object.fromEntries(Object.entries(state.forms).filter(([k, v]) => v !== QC.actorType(model.npcs[k]))), journal: QC.journal(model, state) });
@@ -644,6 +697,17 @@ return function installQuestTools(tool, h, D) {
         install: "put the .esp and SEQ next to the pack's OStimVN folder in one mod, enable the plugin in MO2's right pane (it is light: it takes no load order slot)" }) };
     });
 
-  return { questItems };
+  async function summonPreview(dir, pack, quest, start, story, args, scenes, ex) {
+    const raw = await loadQuests(dir);
+    const model = QC.normalize(raw || {});
+    const st = model.quests[quest]?.starts.find((x) => x.id === start);
+    if (!st || !QC.storiesOf(st).includes(story) || !st.summon)
+      throw new UserError("choose a quest start that summons a creature and plays this story", "list_quests shows the starts", ex);
+    const ctx = await summonContext(model, scenes);
+    const state = QC.initial(model, { playerSex: args.player_sex, hour: args.hour, flags: args.flags });
+    const match = QC.available(model, state, { ...ctx, scripts: pack.scripts }).find((x) => x.quest === quest && x.start === start);
+    return match.choices.find((x) => x.story === story) || { why: match.version?.why || "cast" };
+  }
+  return { questItems, summonPreview };
 };
 });

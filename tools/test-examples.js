@@ -35,7 +35,7 @@ async function tool(name, args) {
 
 const CATEGORIES = ["Showcase", "Tutorials", "Recipes", "Examples", "For modders"];
 // the set of docs/archive/2026-12-04-examples-plan.md, by folder
-const SET = ["tutorial-first-story", "jenassa-showcase", "farkas-blood-of-the-wolf", "ember-flame-atronach", "lydia-chapters", "lydia-aela-campfire",
+const SET = ["tutorial-first-story", "jenassa-showcase", "farkas-blood-of-the-wolf", "ember-flame-atronach", "lydia-summon-watch", "lydia-chapters", "lydia-aela-campfire",
   "lydia-inn-night", "amorous-adventures-extension", "evening-chain",
   "custom-follower", "open-animations-walk", "recipe-two-person", "recipe-versions", "recipe-branching", "recipe-flags", "recipe-translation", "recipe-quest-start"];
 const OCR_WORDS = "Requires OCreatures";

@@ -47,17 +47,23 @@ async function walkStory(pack, id, choices, flags, ex, context = {}) {
 tool("would_play", "Would a story play for these actors? The same checks the game runs (and the Studio's Play mode): the cast, the version picked for the actors, scenes, flags, hour. Game state the tool can't see (quests, followers, items...) passes unless \"fail\" names it.\n" +
   'The reply\'s plays / version / reason / detail are one route\'s verdict, named in "route" (the first route that plays, else the one that got furthest). "routes" has every route; with versions, each route lists every version and its first failing check.\n' +
   'Example: {"pack": "my-stories", "story": "mymod-evening-walk", "player_sex": "M", "actors": [{"name": "Lydia", "sex": "F"}]}\n' +
+  'To use the summoned cast of a quest start, pass "quest" and "start" with its "story" and omit "actors".\n' +
   'actors: the others in the scene (not the player): {"name"} or {"id"}, "sex" "M"/"F" (taken from the character list when left out), "type" for creatures ("troll"). Optional: "flags" {"mymod.trust": 2}, "hour" 0-23, "busy": true, "fail": ["quest|MyMod.esp|000D62"] (keys listed in the reply\'s toggles).\n' +
   '"choices": [1, "Kiss her", {"climax": "lydia"}] plays the story through with those choices (zero-based authored index from read_story, the text, or the beat it goes to; {"climax": who} = that actor climaxes at the beat reached, following onClimax unless the story holds it): the reply\'s "walk" lists each beat, what it does in game (clothes, faces, excitement, climax, objects, moans, sequence, then), the choice taken and the flags set. "walk": true walks with the first available choices.',
-  { pack: P, story: STORY, actors: { type: "array", items: { type: "object" }, description: 'the others in the scene: [{"name": "Lydia", "sex": "F"}] or [{"type": "troll"}]' }, player_sex: { type: "string", enum: ["M", "F"] }, player_type: { type: "string", description: "the player's actor type (default npc, a human)" },
+  { pack: P, story: STORY, quest: { type: "string" }, start: { type: "string" }, actors: { type: "array", items: { type: "object" }, description: 'the others in the scene: [{"name": "Lydia", "sex": "F"}] or [{"type": "troll"}]' }, player_sex: { type: "string", enum: ["M", "F"] }, player_type: { type: "string", description: "the player's actor type (default npc, a human)" },
     flags: { type: "object", description: 'flags as they would be, e.g. {"mymod.trust": 2}' }, hour: { type: "number", description: "game hour 0-23 (default 12)" }, busy: { type: "boolean" }, fail: { type: "array", items: { type: "string" }, description: "game checks to fail (keys from the reply's toggles)" },
     choices: CHOICES, walk: { type: "boolean", description: "walk the story (with the first choices, or \"choices\") and list what each beat does in game" } },
   ["pack", "story"],
   async (a) => {
     const ex = { pack: "my-stories", story: "mymod-evening-walk", player_sex: "M", actors: [{ name: "Lydia", sex: "F" }] };
     const S = await D.scenes(), W = D.WouldPlay();
-    const pack = await D.loadPack(await packDir(a, ex)), id = storyOf(pack, a, ex);
-    const actors = [];
+    const dir = await packDir(a, ex), pack = await D.loadPack(dir), id = storyOf(pack, a, ex);
+    const preview = a.quest != null || a.start != null;
+    if (preview && (!a.quest || !a.start || a.actors != null))
+      throw new UserError("pass quest and start together without actors", '{"quest":"lantern","start":"summon-and-watch"}', ex);
+    const cast = preview && await ctx.quest.summonPreview(dir, pack, a.quest, a.start, id, a, S, ex);
+    if (cast && !cast.id) return { text: j({ plays: false, reason: cast.why, detail: "No version can start with this quest’s summoned cast. Check the actor bases, pairing and scenes." }) };
+    const actors = cast ? cast.actors.filter((x) => !x.player) : [];
     for (const [i, x] of (a.actors || []).entries()) {
       if (!isObj(x)) throw new UserError(`actor ${i} must be an object`, '{"name": "Lydia", "sex": "F"}', ex);
       let c = { id: x.id || "", name: x.name || "" };
@@ -71,7 +77,7 @@ tool("would_play", "Would a story play for these actors? The same checks the gam
     const game = { hour: a.hour == null ? 12 : a.hour, busy: !!a.busy, pass };
     W.game = game;
     const r = W.check({ scripts: pack.scripts, pack: pack.meta, storyId: id, actors, playerSex: a.player_sex || "M", playerType: (a.player_type || "npc").toLowerCase(), flags: a.flags || {},
-      scenes: S.checkMap, spelled: D.actorTypes(), known: (x) => !!D.sceneOf(S, x), sceneNote: () => "is not installed" });
+      onlyVersion: cast?.id, scenes: S.checkMap, spelled: D.actorTypes(), known: (x) => !!D.sceneOf(S, x), sceneNote: () => "is not installed" });
     const vlist = (x) => (x.versions && x.versions.length > 1 ? x.versions.map((v) => ({ version: v.id, plays: !v.why, reason: v.why || undefined, detail: v.detail || undefined })) : undefined);
     // the top-level verdict is one route's: "route" names it (the same text as that route's "how")
     const out = { plays: r.ok, version: r.version || undefined, route: r.routeLabel || r.route || undefined, reason: r.reason || undefined, detail: r.detail || undefined, fix: r.ok ? undefined : REASONS[r.reason] || (/^no-/.test(r.reason) ? `no ${r.reason.slice(3)} near: the story needs that furniture` : undefined),

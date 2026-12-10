@@ -193,8 +193,7 @@
         const npc = r === "partner" ? speaker : Store.npc(source.cast?.[r]?.id);
         const slot = BuildUtil.characterSlot(npc) || inferred[i] || cur?.[i] || openingSlots[i];
         const type = slot?.type || "npc";
-        const matching = cur?.filter((entry) => entry.type === type) || [];
-        return { type, sex: type === "npc" ? slot?.sex || "*" : matching.length === 1 ? matching[0].sex : "*" };
+        return { type, sex: type === "npc" ? slot?.sex || "*" : "*" };
       });
       const taken = ctx.members(mainId).map((id) => key(eff(id).pairing));
       const player = displayRoles.findIndex((r) => isPlayer(source, r));

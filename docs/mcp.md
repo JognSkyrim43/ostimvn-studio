@@ -717,6 +717,24 @@ above `OStimVN/scripts/<pack>` for `examples/`, else `out/studio-mods/<pack id>/
 `quests.json` and replies with the records and the lint (`"clean"`). Refused while the quests have check errors.
 `"dry_run": true` builds and lints only.
 
+#### Summon effects
+
+Pass `summon` to `add_start` to place actors before the cast check. Use `on_end.summon` or `endings.<beat>.summon`
+to place them after a story. Each location accepts one object or an array of up to four. Summon uses API 4 and the
+quest tools raise the pack's minimum API when saving.
+
+Use `edit_quest` to change only these effects on an existing start. For example:
+
+```json
+{"pack":"my-stories","quest":"lantern","start":"summon-and-watch","summon":{"base":"Skyrim.esm|0204C0","as":"flame","at":"lydia"}}
+```
+
+With `edit_quest`, use `"summon": null` at the location you want to clear. An `add_start` replacement keeps
+omitted summon fields on the start, its common ending and any retained ending beats.
+
+To check a summon start's cast in `would_play`, pass the story alongside `quest` and `start` and omit `actors`.
+Use `preview_quest` to simulate the conversation and see who appears and what changes after each ending.
+
 ### new_oneoff: a one-off story quest in one call
 
 `new_oneoff {"pack", "story", "title", "npc", "player_sex", "say", "reply", "refuse", "hour", "where", "after_quests"}`
@@ -838,7 +856,7 @@ A watch story is an NPC-only scene the player watches (`ostimvn-core/docs/api.md
 with its first NPC as `partner`, then `edit_story {"set": {"watch": true, "pairing": "FF", "cast": {"lydia": {"id": "..."}, "aela": {"id": "..."}},
 "setup": {"positions": ["aela", "lydia"]}}}` and `check`: the checker reports every player reference (cast, positions, per-actor fields), `climax: now`
 outside an end beat and a `leave` outside an end beat. Beat endings: `"end": true` (the scene stops), `"end": true, "leave": true`, and
-`"then": {"story": "...", "join": true}`. `would_play` and `find_scenes` do not know NPC-only casts yet.
+`"then": {"story": "...", "join": true}`. `would_play` takes the NPCs in the thread as its actors. The player is outside a watch story until a Join.
 
 ## Apply in-game review notes
 

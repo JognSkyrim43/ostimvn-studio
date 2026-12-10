@@ -13,6 +13,8 @@
   const isObj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const h = (...a) => BuildUtil.h(...a);
   const model = () => Store.quests(false);
+  const context = () => ({ scripts: Store.scripts(), scenes: Store.state.scenes, npcOf: Store.npc,
+    missingNpc: Store.missingNpc, actorTypes: Store.state.actorTypes });
   const titleOf = (id) => {
     const scripts = Store.scripts(), story = scripts[id];
     return (story && BuildUtil.titleOf(CheckCore.effective(scripts, story), Store.state.lang)) || id;
@@ -33,7 +35,7 @@
     const m = model();
     syncIn();
     if (a.event) {
-      const { stages, next } = QC.eventStarts(m, state, a.event, a.at, { scripts: Store.scripts(), name: a.scriptEvent, busy: !!pending });
+      const { stages, next } = QC.eventStarts(m, state, a.event, a.at, { ...context(), name: a.scriptEvent, busy: !!pending });
       for (const s of stages) state = QC.talk(m, state, s.quest, s.start, "end");
       syncOut();
       if (!next) { render(); return; }
@@ -42,31 +44,32 @@
     }
     const st = m.quests[a.quest]?.starts.find((x) => x.id === a.start);
     if (!st) return;
-    if (!QC.storiesOf(st).length) { state = QC.talk(m, state, a.quest, a.start, "end"); syncOut(); render(); return; }
+    if (!QC.storiesOf(st).length) { state = QC.talk(m, state, a.quest, a.start, "end", undefined, undefined, undefined, context()); syncOut(); render(); return; }
     const c = choice || (a.choices && a.choices[0]);
     if (!c || !c.id) { state = QC.talk(m, state, a.quest, a.start, "refused"); render(); return; }
     // The quest speaker and the other required named actors enter together.
     const npc = m.npcs[st.npc] || {};
     const story = CheckCore.effective(Store.scripts(), Store.scripts()[c.id]);
     const order = H.order(story);
-    const cast = [{ player: true, type: "npc", sex: opts.playerSex }, {
+    const cast = c.actors || [{ player: true, type: "npc", sex: opts.playerSex }, {
       ...BuildUtil.characterSlot(npc), id: npc.id, name: npc.name, type: a.npcType || QC.actorType(npc),
     }];
-    for (const role of CheckCore.castRoles(story)) {
+    for (const role of c.actors ? [] : CheckCore.castRoles(story)) {
       const binding = story.cast[role];
       if (!binding?.id || binding.optional || cast.length >= 5 || cast.some((x) => x.id?.toLowerCase() === binding.id.toLowerCase())) continue;
       const actor = Store.npc(binding.id);
       cast.push({ ...BuildUtil.characterSlot(actor), id: binding.id, name: actor?.name });
     }
     const bound = CheckCore.bindCast(story, cast);
-    const unmatched = cast.map((_, i) => i).filter((i) => i && !Object.values(bound.roles).includes(i));
-    pending = { quest: a.quest, start: a.start, story: c.id, picked: c.story };
+    const unmatched = cast.map((_, i) => i).filter((i) => !cast[i].player && !Object.values(bound.roles).includes(i));
+    pending = { quest: a.quest, start: a.start, story: c.id, picked: c.story, actors: c.actors };
     const pairing = CheckCore.pairingSlots(story.pairing);
     H.names = {};
     H.sexes = c.solo ? [cast[0]] : order.map((role, i) => {
-      const actor = cast[role === "player" ? 0 : bound.roles[role] ?? unmatched.shift()];
+      const actor = cast[role === "player" ? cast.findIndex((x) => x.player) : bound.roles[role] ?? unmatched.shift()];
       if (actor?.name && !story.cast?.[role]?.id) H.names[role] = actor.name;
-      return { type: actor?.type || pairing?.[i]?.type || "npc", sex: actor?.sex || pairing?.[i]?.sex || "*" };
+      return { type: actor?.type || pairing?.[i]?.type || "npc", sex: actor?.sex || pairing?.[i]?.sex || "*",
+        ...(c.actors && actor ? { id: actor.id, name: actor.name } : {}) };
     });
     H.pairingFor = c.id;   // the play page keeps this pick (it sets its own only for a story it is not set for)
     render();
@@ -79,7 +82,7 @@
     pending = null;
     syncIn();
     state = QC.talk(m, state, p.quest, p.start, completed ? "end" : "stopped", p.picked, beat,
-      () => titleOf(p.story));
+      () => titleOf(p.story), context(), p.actors);
     syncOut();
     ui.log(`quest preview: '${p.start}' ${completed ? (beat ? `ended on '${beat}'` : "reached its end") : "stopped early"}`, "event");
     open();
@@ -126,12 +129,12 @@
         h("p", { class: "dim", text: "When it ends, the quest moves on here. If the scene ends first, nothing changes." })));
     }
     body.append(h("h4", { text: "Lines to pick, spells to cast, prompts on actors, and events" }));
-    const av = QC.available(m, state, { scripts: Store.scripts() });
+    const av = QC.available(m, state, context());
     const eventBatches = new Map();
     for (const a of av) {
       const eventKey = a.event && `${a.event}:${a.at}:${a.scriptEvent}`;
       if (eventKey && !eventBatches.has(eventKey))
-        eventBatches.set(eventKey, QC.eventStarts(m, state, a.event, a.at, { scripts: Store.scripts(), name: a.scriptEvent }));
+        eventBatches.set(eventKey, QC.eventStarts(m, state, a.event, a.at, { ...context(), name: a.scriptEvent }));
       const { next, why } = eventBatches.get(eventKey) || {};
       const prompt = a.how !== "talk", menu = a.pick === "menu" && a.stories.length > 1;
       const say = a.how === "event" ? `when ${a.say}` : a.how === "spell" ? `cast ${a.say || "…"} (a spell at ${a.npcName})` : a.how === "interact" ? `[${a.say || "…"}] (a prompt on ${a.npcName})` : `"${a.say || "…"}"`;
@@ -215,6 +218,10 @@
   }
 
   function open(quest, start) {
+    const m = model();
+    if (m) Store.loadCastNpcs([], QC.summonBases(m).map((id) => ({ id }))).then((updated) => {
+      if (updated && model() === m && state) render();
+    });
     if (quest) ui.focus = { quest, start };
     ui.panel.hidden = false; ui.button.setAttribute("aria-pressed", "true");
     if (ui.others) ui.others();

@@ -155,7 +155,7 @@
   const castRoles = (s) => { const c = castOf(s); return Object.keys(c).filter((r) => r !== "player" && !(c[r] && c[r].id === "player")); };
   /** the actors in the order a mod passes them (StartScript: the player first, then the others): the player, then the
       cast roles in cast order. Role names. */
-  const givenRoles = (s) => ["player"].concat(castRoles(s));
+  const givenRoles = (s) => s?.watch ? castRoles(s) : ["player"].concat(castRoles(s));
   /** the actors of a script in slot order before any pairing or dom seating, as the Studio shows them (setup.positions'
       roles first: the player or cast roles, each once; then the given order's others). Role names; one per actor. */
   function positionedRoles(s) {
@@ -174,6 +174,13 @@
     const pi = actors.findIndex((a) => a && a.player);
     const idOf = (c) => (c && typeof c === "object" && typeof c.id === "string" ? c.id : "");
     for (const r of keys) if (r === "player" || idOf(cast[r]) === "player") roles[r] = pi;
+    for (const r of keys) {
+      if (r in roles) continue;
+      const id = idOf(cast[r]);
+      const i = actors.findIndex((a, k) => a?.summonRole === r && !used.has(k) &&
+        (!id || a.id?.toLowerCase() === id.toLowerCase()));
+      if (i >= 0) { used.add(i); roles[r] = i; }
+    }
     for (const r of keys) {
       const c = cast[r], id = idOf(c);
       if (r in roles || !id) continue;
@@ -293,7 +300,7 @@
     const pairing = pairingSlots(s && s.pairing);
     const opening = beats[s && s.start];
     const missing = opening && (opening.sceneMissing || (opening.scene && !known(opening.scene)));
-    const castSize = missing && !pairing ? 1 + castRoles(s).filter((role) => s.cast[role]?.optional !== true).length : 1;
+    const castSize = missing && !pairing ? (s.watch ? 0 : 1) + castRoles(s).filter((role) => s.cast[role]?.optional !== true).length : 1;
     const look = (bid) => {
       const b = beats[bid];
       if (bid === skipBeat || !b || !b.scene) return null;
@@ -660,7 +667,12 @@
           if (packOf(id) !== packOf(s0.versionOf)) err(W + " versionOf", `'${s0.versionOf}' is in another pack (${packOf(s0.versionOf)}): versions live in the main script's pack`);
         }
       }
-      if (pairingError(s0.pairing)) err(W + " pairing", pairingError(s0.pairing));
+      const pairError = pairingError(s0.pairing);
+      if (pairError) err(W + " pairing", pairError);
+      else pairingSlots(s0.pairing)?.forEach(({ type, sex }, i) => {
+        if (type !== "npc" && sex !== "*")
+          warn(W + " pairing", `Slot ${i + 1} (${type}): creature sex depends on the load order. Leave it out unless the scene needs it.`);
+      });
       const s = effective(all, s0);
       const beats = s.beats || {};
       const watch = s.watch === true;
@@ -804,16 +816,6 @@
           if (tgt) {
             const e = effective(all, tgt);
             if (e.watch === true) err(T, `join: '${t.story}' is a watch story; the next story has the player in it (a normal story)`);
-            const mine = pairingSlots(s.pairing), theirs = pairingSlots(e.pairing);
-            if (mine && theirs && theirs.length !== mine.length + 1) err(T, `join: '${t.story}' is for ${pairingName(e.pairing)} (${theirs.length} actors); the watch story's ${pairingName(s.pairing)} plus the player is ${mine.length + 1}`);
-            else if (mine && theirs) {
-              // the watch pairing plus one slot for the player: removing one slot of the next story's pairing leaves it
-              const key = (sl) => sl.map((x) => x.type + ":" + x.sex).sort().join(",");
-              const fitsPlayer = theirs.some((x, i) => (x.type === "npc") && (x.sex === "*" || true) && key(theirs.filter((_, j) => j !== i)) === key(mine));
-              if (!fitsPlayer) err(T, `join: '${t.story}' (${pairingName(e.pairing)}) is not the watch pairing (${pairingName(s.pairing)}) plus one slot for the player`);
-            }
-            const ecast = e.cast || {};
-            Object.keys(s.cast || {}).filter((r) => r !== "player" && !(ecast[r])).forEach((r) => err(T, `join: '${t.story}' has no cast role '${r}': the same actors play on (name the roles alike)`));
           }
         }
         for (const k of Object.keys(t)) if (!THEN_KEYS.includes(k)) warn(T, `unknown field '${k}' (${THEN_KEYS.join(", ")})`);
@@ -823,10 +825,31 @@
         if (t.radius != null && !(typeof t.radius === "number" && t.radius > 0)) err(T, "radius must be a number above 0 (game units)");
         if (t.fallback != null && (typeof t.fallback !== "string" || !t.fallback)) err(T, "fallback must be a story id");
         if (mainOf2(t.story) === mainOf2(cur.scriptId)) err(T, `story '${t.story}' is this story: it can't lead to itself`);
+        const source = pairingSlots(s.pairing) || (startData ? sceneSlots(startData) : null);
         const here = pairingSlots(s.pairing) ? sortedKey(s.pairing) : "";
+        const joins = t.join === true && watch;
         const ids = (x) => { const m = mainOf2(x); return [m].concat(Object.keys(all).filter((k) => all[k] && all[k].versionOf === m)); };
+        const named = (story) => castRoles(story).map((role) => story.cast[role])
+          .filter((c) => typeof c?.id === "string" && c.id && !c.optional).map((c) => c.id);
+        const watchNames = new Set(castRoles(s).map((r) => s.cast[r]?.id).filter((id) => typeof id === "string").map((id) => id.toLowerCase()));
+        const unknownWatchSlots = Math.max(0, (source?.length || castRoles(s).length) - named(s).length);
+        const missingJoin = (story) => named(story).filter((id) => !watchNames.has(id.toLowerCase()));
         // does some version of story x take these actors (the same pairing, any order)? null when it can't be told
-        const takes = (x) => { if (!here) return null; return ids(x).some((v) => { const e = effective(all, all[v]); return e.pairing == null || sortedKey(e.pairing) === here; }); };
+        const takes = (x) => {
+          if (joins) {
+            if (!source?.length) return null;
+            const actors = [...source, { type: "npc", sex: "*" }];
+            return ids(x).some((v) => {
+              const e = effective(all, all[v]);
+              if (e.watch === true) return false;
+              const next = pairingSlots(e.pairing) || sceneSlots(firstScene(e, sceneData)?.[1]);
+              return !next.length || fitsAnyOrder(actors, next);
+            });
+          }
+          if (!here) return null;
+          return ids(x).some((v) => { const e = effective(all, all[v]); return e.pairing == null || sortedKey(e.pairing) === here; });
+        };
+        const castWords = joins ? "the watch cast plus the player" : pairingName(s.pairing);
         const furnOf = (x) => { const st = effective(all, all[x]).setup; return st && st.furniture && typeof st.furniture === "object" ? st.furniture.type : ""; };
         const sceneOn = (x, f, what) => {
           // the next story's first scene against the furniture it will play on
@@ -837,18 +860,24 @@
         };
         if (!all[t.story]) warn(T, `story '${t.story}' is not in this mod: it plays only when its pack is installed (else the fallback, else the scene ends)`);
         else {
-          if (takes(t.story) === false) warn(T, `no version of '${t.story}' is for ${pairingName(s.pairing)}: in game the fallback plays, else the scene ends`);
+          if (joins) {
+            const missing = ids(t.story).map((v) => missingJoin(effective(all, all[v])))
+              .reduce((best, names) => names.length < best.length ? names : best);
+            if (missing.length > unknownWatchSlots)
+              (t.fallback ? warn : err)(T, `join: '${t.story}' requires ${missing.join(", ")}, outside the watch cast. Use the same actors in both stories.`);
+          }
+          if (takes(t.story) === false) (joins && !t.fallback ? err : warn)(T, `no version of '${t.story}' is for ${castWords}: in game the fallback plays, else the scene ends`);
           const f = typeof t.furniture === "string" ? t.furniture : furnOf(t.story);
           if (t.furniture && furnOf(t.story) && furnOf(t.story) !== t.furniture) warn(T, `furniture '${t.furniture}', but '${t.story}' is set up for a ${furnOf(t.story)}`);
           sceneOn(t.story, f, "story");
           const need = Object.entries(effective(all, all[t.story]).cast || {}).filter(([, c]) => c && c.id && c.id !== "player" && !c.optional).map(([, c]) => c.id);
           const have = new Set(Object.values(s.cast || {}).map((c) => c && c.id).filter(Boolean));
-          need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same actors play on`));
+          if (!joins) need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same actors play on`));
         }
         if (t.fallback != null && typeof t.fallback === "string" && t.fallback) {
           if (!all[t.fallback]) warn(T, `fallback '${t.fallback}' is not in this mod`);
           else {
-            if (takes(t.fallback) === false) warn(T, `no version of fallback '${t.fallback}' is for ${pairingName(s.pairing)}`);
+            if (takes(t.fallback) === false) warn(T, `no version of fallback '${t.fallback}' is for ${castWords}`);
             sceneOn(t.fallback, "", "fallback");   // it plays where they are: on this story's furniture
           }
         }
