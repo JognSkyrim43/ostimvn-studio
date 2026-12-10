@@ -72,8 +72,10 @@ for (const f of files) {
   for (const id of Object.keys(data[f])) { if (owner[id]) console.error(`warn  script '${id}' is in ${owner[id]} and ${f}: the later file wins`); owner[id] = f; }
 }
 const all = Object.assign({}, ...files.map((f) => data[f]));
-let meta = {};
-try { meta = JSON.parse(fs.readFileSync(path.join(dir, "pack.json"), "utf8").replace(/^\uFEFF/, "")) || {}; } catch (e) { /* no pack.json: English */ }
+const metaFile = path.join(dir, "pack.json");
+let savedMeta;
+try { savedMeta = JSON.parse(fs.readFileSync(metaFile, "utf8").replace(/^\uFEFF/, "")); } catch (e) { /* no pack.json: English */ }
+const meta = savedMeta || {};
 const main = TC.mainOf(meta);
 
 if (cmd === "export") {
@@ -94,12 +96,16 @@ if (cmd === "export") {
     data[f][id] = sc; touched.add(f);
   }
   if (errors || opt.dry) { console.log(errors ? `${errors} error(s): nothing written` : `dry run: would write ${[...touched].join(", ")}`); process.exit(errors ? 1 : 0); }
-  for (const f of touched) fs.writeFileSync(path.join(dir, f), JSON.stringify(data[f], null, 2) + "\n");
+  if (r.lang === main && touched.size && savedMeta) {
+    const baseline = TC.baseline(meta, all);
+    if (baseline !== meta) { fs.writeFileSync(metaFile, JSON.stringify(baseline, null, 2) + "\n"); touched.add("pack.json"); }
+  }
+  for (const f of touched) if (f !== "pack.json") fs.writeFileSync(path.join(dir, f), JSON.stringify(data[f], null, 2) + "\n");
   // a translation: the texts it filled count as translated from today's main text (pack.json "translatedFrom")
-  if (r.lang !== main && fs.existsSync(path.join(dir, "pack.json"))) {
+  if (r.lang !== main && fs.existsSync(metaFile)) {
     const merged = Object.assign({}, ...files.map((f) => data[f]), ...[...touched].map((f) => data[f]));
     const tf = TC.record(meta, merged, { main, lang: r.lang, confirm: r.translated });
-    if (JSON.stringify(tf) !== JSON.stringify(meta.translatedFrom)) { meta.translatedFrom = tf; fs.writeFileSync(path.join(dir, "pack.json"), JSON.stringify(meta, null, 2) + "\n"); touched.add("pack.json"); }
+    if (JSON.stringify(tf) !== JSON.stringify(meta.translatedFrom)) { meta.translatedFrom = tf; fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2) + "\n"); touched.add("pack.json"); }
   }
   console.log(`wrote ${[...touched].join(", ")} (language ${r.lang}${r.lang !== main ? ", a translation" : ""})`);
 } else { console.error("unknown command " + cmd); process.exit(2); }

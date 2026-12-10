@@ -29,6 +29,8 @@
         newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, renameRole, newScript, dupScript, delScript, chainTo,
         mainOf, members,
         editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
+        canAddPerson() { return versions.canAddPerson(); },
+        addPerson() { versions.open("edit", true); whoEl.scrollIntoView({ block: "nearest" }); },
       };
       const versions = BuildVersions({ mainOf, members, freeId, scopedId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
         refreshStory: ctx.refreshStory,
@@ -57,7 +59,7 @@
         for (const sc of Object.values(Store.scripts())) for (const b of Object.values((sc && sc.beats) || {})) if (b) ids.push(b.scene, ...[].concat(b.fallback == null ? [] : b.fallback));
         BuildUtil.askScenes(ids);
         result = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
-          sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires });
+          sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
         // an empty line or choice is work in progress, not a fault: a warning that says what to do (a new story starts with one)
         for (const i of result.items) if (i.level === "error" && i.msg === "no text" && / (line|choice) \d+$/.test(i.where)) {
           i.level = "warn"; i.msg = / line \d+$/.test(i.where) ? "is empty: type what is said, or remove the line" : "is empty: type what the player picks";
@@ -304,40 +306,12 @@
             Store.changed(id);
           }
         }
-        const entries = Object.entries(s.cast).map(([role, value]) => [role === from ? to : role, value]);
-        s.cast = Object.fromEntries(entries);
-        if (from === "player") s.cast[to] = { ...s.cast[to], id: "player" };
-        const token = "{" + from + "}", replacement = "{" + to + "}";
-        function text(owner, key) {
-          const value = owner[key];
-          if (typeof value === "string") owner[key] = value.replaceAll(token, replacement);
-          else if (BuildUtil.isObj(value)) for (const lang of Object.keys(value)) {
-            if (typeof value[lang] === "string") value[lang] = value[lang].replaceAll(token, replacement);
-          }
-        }
         for (const id of ids) {
           const story = all[id];
           if (story !== s && story.cast !== undefined) continue;
           const prior = story === s ? "" : JSON.stringify(story);
-          for (const k of ["title", "memory", "memoryInterrupted"]) text(story, k);
-          for (const c of Object.values(story.cast || {})) if (BuildUtil.isObj(c)) text(c, "name");
-          for (const k of ["positions", "dominant"]) {
-            if (Array.isArray(story.setup?.[k])) story.setup[k] = story.setup[k].map((role) => role === from ? to : role);
-          }
-          for (const b of Object.values(story.beats || {})) {
-            if (!BuildUtil.isObj(b)) continue;
-            text(b, "prompt"); text(b, "memory");
-            if (Array.isArray(b.say)) for (const line of b.say) {
-              if (!BuildUtil.isObj(line)) continue;
-              if (line.who === from) line.who = to;
-              if (BuildUtil.isObj(line.emotions) && Object.hasOwn(line.emotions, from)) {
-                line.emotions[to] = line.emotions[from];
-                delete line.emotions[from];
-              }
-              text(line, "text");
-            }
-            if (Array.isArray(b.choices)) for (const choice of b.choices) if (BuildUtil.isObj(choice)) text(choice, "text");
-          }
+          BuildUtil.remapRole(story, from, to);
+          if (story === s && from === "player") s.cast[to] = { ...s.cast[to], id: "player" };
           if (story === s || prior !== JSON.stringify(story)) Store.changed(id);
         }
         ctx.refreshStory();
@@ -409,10 +383,13 @@
       // ---------------------------------------------------------------- events
       function all() { renderList(); renderOutline(); renderBar(); renderWho(); doc.render(); if (view === "map") map.render(); recheck(); }
       async function loadNames() {
-        const script = Store.script(), cast = CheckCore.effective(Store.scripts(), script)?.cast;
-        if (!cast || Object.values(cast).every((c) => !c?.id || c.id === "player" || Store.npc(c.id))) return;
-        await Store.loadCastNpcs([{ cast }]);
+        const script = Store.script(), stories = Store.scripts();
+        const effective = Object.values(stories).map((s) => CheckCore.effective(stories, s));
+        const needed = effective.filter((s) => s?.requires?.follower != null);
+        needed.push(CheckCore.effective(stories, script));
+        if (!(await Store.loadCastNpcs(needed))) return;
         if (Store.script() === script && !versions.isOpen() && !docEl.contains(document.activeElement)) all();
+        else recheckSoon();
       }
       BuildMode.refresh = all;
       BuildMode.newStory = newScript;

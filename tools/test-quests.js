@@ -241,10 +241,27 @@ console.log("the checks");
   const m4 = JSON.parse(JSON.stringify(model));
   m4.npcs.aela = { id: "Skyrim.esm|01A696", name: "Aela", female: true };
   m4.quests.evening.starts[1].npc = "aela";
-  ok(QC.check(m4, { scripts }).items.some((i) => i.level === "error" && /written for skyrim.esm\|0a2c8e/i.test(i.msg)), "a story whose cast names someone else");
+  ok(QC.check(m4, { scripts }).items.some((i) => i.level === "error" && /written for Lydia.*uses Aela/.test(i.msg)), "a cast mismatch names both characters");
   const m5 = JSON.parse(JSON.stringify(model));
   delete m5.quests.evening.starts[0].onEnd;
   ok(QC.check(m5, { scripts }).items.some((i) => /nothing moves the quest to this stage/.test(i.msg) && /stage 20/.test(i.where)), "a stage nothing reaches");
+}
+
+{
+  const m = JSON.parse(JSON.stringify(model));
+  const [first, second] = m.quests.evening.starts;
+  first.when.follower = true;
+  delete second.when.follower;
+  const stories = JSON.parse(JSON.stringify(scripts));
+  const story = stories[second.story];
+  story.requires = { ...story.requires, follower: "lydia" };
+  const id = m.npcs.lydia.id.toLowerCase();
+  const check = (follower) => QC.check(m, { scripts: stories, npcOf: (key) => key.toLowerCase() === id ? { name: "Lydia", follower } : null }).items
+    .filter((i) => /someone you can recruit/.test(i.msg));
+  const warnings = check(false);
+  ok(warnings.some((i) => i.level === "warn" && i.start === first.id && /The actor follows the player.*Lydia/.test(i.msg)), "start follower conditions name the actor", show(warnings));
+  ok(warnings.some((i) => i.level === "warn" && i.start === second.id && /Following you.*Lydia/.test(i.msg)), "story follower conditions name the actor and the start", show(warnings));
+  ok(check(true).length === 0 && check(undefined).length === 0, "recruitable actors and actors with unknown follower status pass");
 }
 
 console.log("the simulation");
@@ -322,7 +339,7 @@ const cModel = {
   ok(bad((m) => { m.quests.friends.starts[2].when.pairing = "F"; }).some((i) => i.level === "error" && /is a human, so Who is one of/.test(i.msg)), "a creature pairing with a human is an error");
   ok(bad((m) => { m.quests.friends.starts[0].when.pairing = "M"; }).some((i) => i.level === "warn" && /no version for a male player with Ember/.test(i.msg)), "a flame atronach story with no version for a male player: a warning");
   ok(bad((m) => { m.quests.friends.starts[0].when.pairing = "M"; }).every((i) => i.level !== "error"), "and no error: it is the story's versions, not the start");
-  ok(bad((m) => { delete m.npcs.farkas.type; }).some((i) => i.level === "warn" && /as a human: it would not play/.test(i.msg)), "Farkas as a human with a werewolf story: a warning to set his kind");
+  ok(bad((m) => { delete m.npcs.farkas.type; }).some((i) => i.level === "warn" && /version that fits Farkas/.test(i.msg)), "an actor without a fitting story version gets a warning");
   ok(bad((m) => { m.quests.friends.starts[0].interact = ""; }).some((i) => i.level === "error" && /no word for the prompt/.test(i.msg)), "an Interact start needs its word");
   ok(bad((m) => { m.npcs.ember.type = 3; }).some((i) => i.level === "error" && /not an OStim actor type name/.test(i.msg)), "a bad actor type");
   ok(bad((m) => { m.quests.friends.starts[0].say = "x"; }).some((i) => i.level === "warn" && /line and reply are not used/.test(i.msg)), "an Interact start with a line: a note");

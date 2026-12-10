@@ -114,7 +114,7 @@ async function handPath(B, stamp) {
   await B.click('#steps [data-mode="build"]');
   await B.click(".bl-sidehead .add");
   log("  shot " + path.relative(ROOT, await B.shot("06-hand-story")));
-  await B.click(".tour-foot .primary", "Keep this cast");
+  await B.click(".tour-foot .primary", "Keep Any pair");
   await atStep(B, "Pick the first scene");
   await scenePicker(B);
   // the scene, lines and choice are set the way the editor sets them (the same Store calls), the rest is clicked

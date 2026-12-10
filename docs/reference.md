@@ -48,7 +48,7 @@ game. Words in **bold** are defined in the glossary in `ostimvn-core/docs/README
 | `requires` | list | none | `[{ "name": "OCreatures", "link": "https://www.loverslab.com/files/file/49059-ocreatures/", "detect": { "plugin": "OCreatures.esp", "type": "atronachflame", "scene": "OCr" }, "for": "the creature scenes" }]` | What the mod needs besides OStim VN. `detect` is how the Studio finds it in the scene scan: a plugin name, an actor type, or a scene id prefix (any one found counts). `optional: true` when a fallback plays without it. The Studio shows dependency status under Start from an example. For missing story scenes, the runtime and the Studio use the name of the longest matching `detect.scene` prefix. Prefixes are case-insensitive and can be a string or a list. The runtime checks scene availability in OStim and reads the name and scene prefixes for the warning |
 | `id` | string | the folder name | `"my-lydia-story"` | Only `tools/check-scripts.js` reads it (for the "same pack" rule of versions). The DLL always uses the folder name. Leave it out |
 | `language` | two-letter code | `"en"` | `"de"` | The main language: every text of the pack is written in it (section 12). A text with no translation for the player's language shows in it. The Studio asks for it when a mod is made (Mod settings changes it). The DLL hands it to the page with each script (`language`). The checker errors on a value that is not two lower-case letters |
-| `translatedFrom` | object | none | `{ "en": ["1a2b3c4d", ...] }` | Written by the Studio's Translate screen, `set_translations` / `import_text` (MCP) and `tools/script-text.js import`: per language, a short hash of each main-language text a translation was made from. A translation whose main text no longer matches is shown as outdated (section 12). Leave it to the tools. The DLL does not read it |
+| `translatedFrom` | object | none | `{ "en": { "my-story/title": ["Ein Spaziergang", "A walk"] } }` | Studio translation history. Each language records the source and translation for each text. A changed source makes the translation outdated (section 12). Studio and its tools write this field. The DLL ignores it |
 
 For an animation pack with its own scene prefix, add an entry such as
 `{ "name": "My Animation Pack", "detect": { "scene": ["MyPack_"] }, "optional": true }` to the manifest's `requires` list.
@@ -388,13 +388,14 @@ In a pack with `"language": "de"` the same line is `"Deine Hände sind kalt."`, 
   them, and `node tools/check-scripts.js` prints a count per language.
 - Outdated: when a main text changes after it was translated, the translation is kept and marked as outdated
   (pack.json `translatedFrom`) on the Translate screen, in `list_translations` and as `# changed` in a translation
-  export (`docs/script-text.md`).
+  export (`docs/script-text.md`). Studio uses the current source as the starting point for translations in older
+  packs that have no history. If only a hash was recorded, the previous source text may be unavailable.
 - In the Studio every text is edited in the main language. Translating is a separate step: the Translate screen lists
   each text with its main text next to the translation, or the text goes to an AI chat and back (Export for an AI /
   Import from an AI, `docs/script-text.md`). Play mode's Preview language plays a translation.
 - A cast role's `name` (section 8) is a text too: translate it like a line.
-- Quest texts (`quests.json`: journal, objectives, the lines to pick) are in the main language only: the quest plugin
-  holds one language.
+- Quest titles, journal entries, objectives, dialogue topics and replies (`quests.json`) use one language in the
+  exported plugin. To translate them, use a Skyrim plugin localization tool after the final export.
 - Placeholders, filled in when the line shows:
 
 | Placeholder | Becomes |

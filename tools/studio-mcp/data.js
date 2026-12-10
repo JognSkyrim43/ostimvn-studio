@@ -514,6 +514,14 @@ function saveScriptFiles(pack, changed, newFile) {
     if (now !== before) throw new UserError(`${pack.rel}/${f} changed on disk while this edit ran`, "repeat the call: it reads the file again");
     return { f, abs, text: fileText(before, pack.files[f] ? pack.files[f].data : {}, ch) };
   });
+  if (pending.length) {
+    const file = path.join(pack.dir, "pack.json"), original = readJson(file);
+    // A malformed pack.json is left untouched, as with other files the tool cannot load.
+    if (original) {
+      const meta = TranslateCore().baseline(original, pack.scripts);
+      if (meta !== original) writeAtomic(file, JSON.stringify(meta, null, 2) + "\n");
+    }
+  }
   for (const write of pending) writeAtomic(write.abs, write.text);
   return pending.map((write) => write.f);
 }

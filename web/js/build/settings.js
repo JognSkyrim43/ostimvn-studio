@@ -117,6 +117,44 @@
     const row = (label, ...kids) => h("label", { class: "set-row" }, h("span", { class: "set-lbl", text: label }), ...kids);
 
     // who
+    function removeRole(role) {
+      const id = Store.state.scriptId;
+      const stories = Store.scripts();
+      const affected = new Map();
+      for (const [key, story] of Object.entries(stories)) {
+        if (story !== s && !(story?.versionOf === id && story.cast === undefined)) continue;
+        const lines = Object.values(story.beats || {}).flatMap((beat) => Array.isArray(beat?.say) ? beat.say : [])
+          .filter((line) => line?.who === role);
+        if (lines.length) affected.set(key, lines);
+      }
+      const remove = (speaker) => {
+        if (Store.script() !== s || !Object.hasOwn(s.cast || {}, role)) return;
+        delete s.cast[role];
+        if (!Object.keys(s.cast).length) delete s.cast;
+        for (const [key, lines] of affected) {
+          for (const line of lines) line.who = speaker;
+          if (key !== id) Store.changed(key);
+        }
+        ch();
+        ctx.refresh();
+      };
+      if (!affected.size) { remove(); return; }
+
+      const name = BuildUtil.roleName(s, role, id);
+      const choices = ["player", ...Object.keys(s.cast).filter((r) => r !== role && r !== "player" && s.cast[r]?.id !== "player"), "narrator"];
+      const pick = h("select", { "aria-label": "Who should say these lines?" },
+        h("option", { value: "", text: "Choose a speaker…" }),
+        choices.map((r) => h("option", { value: r, text: BuildUtil.roleName(s, r, id) })));
+      const count = [...affected.values()].reduce((n, lines) => n + lines.length, 0);
+      const confirm = h("button", { class: "primary", text: "Remove role", disabled: true });
+      const dialog = BuildUtil.dialog(`Remove ${name}`, h("div", { class: "md-col" },
+        h("p", { text: count === 1 ? `${name} has one line. Choose who should say it.` : `${name} has ${count} lines. Choose who should say them.` }),
+        row("New speaker", pick)), [confirm, h("button", { text: "Cancel", onclick: () => dialog.close() })]);
+      pick.onchange = () => { confirm.disabled = !pick.value; };
+      confirm.onclick = () => { if (pick.value) { dialog.close(); remove(pick.value); } };
+      pick.focus();
+    }
+
     function cast() {
       const wrap = h("div", { class: "map" });
       function render() {
@@ -137,9 +175,8 @@
           rin.oninput = () => rin.setCustomValidity("");
           const character = castCharacter(c, ch);
           const opt = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.optional, onchange: (e) => { if (e.target.checked) c.optional = true; else delete c.optional; ch(); } }), "optional");
-          wrap.append(h("div", { class: "row cast-row" }, rin, character, opt, h("button", { class: "x", title: "Remove role", "aria-label": "Remove role", text: "×", onclick: () => {
-            delete s.cast[role]; if (!Object.keys(s.cast).length) delete s.cast; ch(); ctx.refresh();
-          } })));
+          wrap.append(h("div", { class: "row cast-row" }, rin, character, opt,
+            h("button", { class: "x", title: "Remove role", "aria-label": "Remove role", text: "×", onclick: () => removeRole(role) })));
         });
         wrap.append(h("button", { class: "add", text: "+ Add role", onclick: () => {
           s.cast = s.cast || {}; let n = 1; while (("role" + n) in s.cast) n++; s.cast["role" + n] = {}; ch(); ctx.refresh();

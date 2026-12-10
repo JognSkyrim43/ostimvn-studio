@@ -730,5 +730,13 @@ function roles(rec, full, poseNames) {
   });
 }
 
-return { POSITIONS, POSITION_ALIASES, POSITION_COMMON, INTENTS, SEXUAL_ACTIONS, PHRASES: PHRASE, build, notes, annotate, descOf, positionsOf, namesFor, fill, short, matches, roles };
+/** A three-person description can name the middle person in animation slot order. */
+function middleSlot(rec) {
+  if (rec?.actors?.length !== 3) return -1;
+  const desc = String(rec.desc || "");
+  const match = desc.match(/(?:^|[.!?]\s+|[,;]\s+)(?:the )?(?:\{\{\s*scenedata\.actors\.([0-2])\s*\}\}|(first|second|third)\s+(?:person|actor|man|woman))\s+(?:(?:is|sits|stands|kneels|lies)\s+)?(?:in the middle\b|between\s+(?:the\s+(?:other two|first|second|third)|\{\{\s*scenedata\.actors\.))/i);
+  return match ? (match[1] == null ? ORD.indexOf(match[2].toLowerCase()) : Number(match[1])) : -1;
+}
+
+return { POSITIONS, POSITION_ALIASES, POSITION_COMMON, INTENTS, SEXUAL_ACTIONS, PHRASES: PHRASE, build, notes, annotate, descOf, positionsOf, namesFor, fill, short, matches, roles, middleSlot };
 });

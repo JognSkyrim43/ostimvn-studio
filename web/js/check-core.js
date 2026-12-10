@@ -423,6 +423,18 @@
     return g;
   }
 
+  function unrecruitableFollowers(story, npcOf) {
+    if (!npcOf) return [];
+    const npcs = new Map();
+    for (const role of [].concat(story.requires?.follower ?? [])) {
+      const id = story.cast?.[role]?.id;
+      if (typeof id !== "string" || !CHAR_ID.test(id)) continue;
+      const npc = npcOf(id);
+      if (npc?.follower === false) npcs.set(id.toLowerCase(), npc.name || role);
+    }
+    return [...npcs];
+  }
+
   // the scene side of the checker (check-scenes.js): scene levels and moves, story hints, scene asset warnings and
   // furniture; it gets the helpers above, its names are this module's too
   const Scenes = (typeof module === "object" && module.exports ? require("./check-scenes.js") : self.OsvCheckScenes)({
@@ -678,6 +690,9 @@
       if (s0.mute != null && Actions) { const p = Actions.parse("mute", s0.mute); p.errors.forEach((e) => err(W + " mute", e)); p.entries.forEach((e) => whoOk(W + " mute", e.who)); }
       onClimax(W + " onClimax", s0.onClimax);
       if (!s.title) warn(W, "no title"); else if (!isVersion || s0.title != null) checkText(W + " title", s.title, false);
+      for (const [, name] of unrecruitableFollowers(s, opts.npcOf)) {
+        warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Change “Following you” in Story Settings or choose another character.`);
+      }
       if (!beats[s.start]) { err(W, `start beat '${s.start}' does not exist`); continue; }
       const sc = beats[s.start].scene;
       if (triggers.includes("scene") && !sc) err(W, `trigger "scene" needs a scene on the start beat '${s.start}': it is how the script is matched`);
@@ -688,8 +703,7 @@
       if (pslots) {
         const roles = Object.entries(s.cast || {}).filter(([r, c]) => r !== "player" && !(c && c.id === "player"));
         const need = (watch ? 0 : 1) + roles.filter(([, c]) => !(c && c.optional)).length;
-        if (need > pslots.length) err(W + " pairing", watch ? `the cast needs ${need} actors; the pairing '${pairing}' has ${pslots.length} (a watch story's pairing counts the NPCs only)`
-          : `the cast needs ${need} actors (the player and ${need - 1} role${need > 2 ? "s" : ""}); the pairing '${pairing}' has ${pslots.length}`);
+        if (need > pslots.length) err(W + " pairing", `the cast needs ${need} actors. The pairing '${pairing}' has ${pslots.length}. Remove a person from Who or make them optional, or pick a pairing and scene with ${need} actors.` + (watch ? " For a watch story, count only the people in the scene." : ""));
         else if (watch && roles.length < pslots.length) err(W + " pairing", `the pairing '${pairing}' has ${pslots.length} slots but the cast names ${roles.length} role${roles.length === 1 ? "" : "s"}: a watch story has no slot for the player, so every actor needs a cast role`);
       }
       // the scenes against the pairing, or (no pairing) against the start scene's actor count
@@ -722,7 +736,7 @@
       // bigger than that never binds (a solo scene with a cast role, say)
       if (!pslots && count) {
         const need = (watch ? 0 : 1) + Object.entries(s.cast || {}).filter(([r, c]) => r !== "player" && !(c && c.id === "player") && !(c && c.optional)).length;
-        if (need > count) err(W + " cast", watch ? `the cast needs ${need} actors; the start scene '${startId}' has ${count}` : `the cast needs ${need} actors (the player and ${need - 1} role${need > 2 ? "s" : ""}); the start scene '${startId}' has ${count}`);
+        if (need > count) err(W + " cast", `the cast needs ${need} actors. The opening scene '${startData?.name || startId}' has ${count}. Remove a person from Who or make them optional, or pick a scene with ${need} actors.`);
       }
       // (a manual story with no character in the cast is offered with any partner: that is a story for any partner, not
       // a fault, so the checker says nothing about it)
@@ -851,7 +865,7 @@
         const sl = sceneSlots(d);
         if (!sl.length) return;
         if (count && sl.length !== count) {
-          err(B, `${what} '${sid}' has ${sl.length} actor${sl.length > 1 ? "s" : ""}; ` + (pslots ? `the pairing '${pairing}' needs ${count}` : `the start scene has ${count}`) + ": OStim can't move a thread to it");
+          err(B, `${what} '${d.name || sid}' has ${sl.length} actor${sl.length === 1 ? "" : "s"}. ` + (pslots ? `The pairing '${pairing}' needs ${count}` : `The opening scene has ${count}`) + `. Pick a scene with ${count} actors, or make a ${sl.length}-actor version for this scene.`);
           return;
         }
         domDrift(B, sid, sl);
@@ -1113,6 +1127,6 @@
   }
 
   return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, firstScene, seatedSlots, coversP,
-    findScene, startScene, fallbackOpening, beatScenes, beatSlots, indexPerms, castRoles, givenRoles, positionedRoles, bindCast, actorFits, seatOrder,
+    findScene, startScene, fallbackOpening, beatScenes, beatSlots, indexPerms, castRoles, givenRoles, positionedRoles, bindCast, actorFits, seatOrder, unrecruitableFollowers,
     typeName, slotName, pairingName, distance, nearest, WHO, ROLE, CHAR_ID, FORM, CMP, SCRIPT_KEYS, BEAT_KEYS, nextTargets, REQUIRE_KEYS, INHERITED, TRIGGERS, PAIRING, portraitEmotionErrors };
 });

@@ -10,7 +10,7 @@
   // the pack's files as the server last gave them ({ file: hash }), so the disk watcher (watch) sees outside changes
   let saving = 0, queue = Promise.resolve(), lastConflicts = [];
   const normalized = new WeakSet();
-  const npcIndex = new Map();
+  const npcIndex = new Map(), npcLookups = new Map();
   const placeNames = new Map(), placeLookups = new Map();
   const S = window.Store = {
     state: { packs: [], pack: null, scriptId: "", beatId: "", lang: "en", mode: "home", dirty: false, scenes: {}, actorTypes: [], typeSpelling: {} },
@@ -21,6 +21,11 @@
       const out = {}, p = S.state.pack;
       if (p) for (const f of Object.keys(p.files)) Object.assign(out, p.files[f]);
       return out;
+    },
+    // Legacy translations use the last saved English (or other main language), even before an autosave runs.
+    translationMeta() {
+      const p = S.state.pack;
+      return p && TranslateCore.baseline(p.meta, Object.assign({}, ...Object.values(savedJson).map((f) => JSON.parse(f))));
     },
     script() { return S.scripts()[S.state.scriptId] || null; },
     // the file that holds a script. When two files of the pack have the same id, the later one wins (as in scripts()
@@ -127,11 +132,25 @@
       if (typeof id !== "string") return null;
       const key = id.toLowerCase();
       const actor = Object.values(S.quests(false)?.npcs || {}).find((n) => typeof n?.id === "string" && n.id.toLowerCase() === key);
-      return npcIndex.get(key) || actor || null;
+      const indexed = npcIndex.get(key);
+      return indexed && actor ? { ...indexed, ...actor } : indexed || actor || null;
     },
-    async loadCastNpcs(stories) {
-      const ids = new Set(stories.flatMap((s) => Object.values(s?.cast || {}).map((c) => c?.id)).filter((id) => window.CheckCore.CHAR_ID.test(id || "") && !S.npc(id)));
-      await Promise.allSettled([...ids].map((id) => S.findNpcs(id, 1)));
+    async loadCastNpcs(stories, actors = []) {
+      const ids = stories.flatMap((s) => Object.values(s?.cast || {})).concat(actors)
+        .map((c) => c?.id).filter((id) => typeof id === "string" && window.CheckCore.CHAR_ID.test(id));
+      const results = await Promise.allSettled([...new Set(ids.map((id) => id.toLowerCase()))].map((id) => {
+        if (npcIndex.has(id)) return false;
+        if (!npcLookups.has(id)) {
+          const lookup = S.findNpcs(id, 1).then(() => {
+            if (npcIndex.has(id)) return true;
+            npcIndex.set(id, null);
+            return false;
+          }).finally(() => npcLookups.delete(id));
+          npcLookups.set(id, lookup);
+        }
+        return npcLookups.get(id);
+      }));
+      return results.some((r) => r.status === "fulfilled" && r.value);
     },
     async findPlaces(query, limit = 30) {
       const data = await S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "place", q: query, limit }));
@@ -294,6 +313,22 @@
       const p = S.state.pack; if (!p) return [];
       const results = [], conflicts = [];
       p.stamps = p.stamps || {};
+    if (changedFiles.size && !S.broken()["pack.json"]) {
+      const original = p.meta, meta = S.translationMeta();
+      if (meta !== original) {
+        // Keep the old source on disk before replacing it in a story file.
+        const { r } = await put(p, "pack.json", () => meta, opts.auto);
+        if (r.skipped) {
+          if (r.conflict) {
+            lastConflicts = ["pack.json"];
+            S.emit("disk", { taken: [], conflicts: lastConflicts });
+          }
+          return [r];
+        }
+        p.stamps["pack.json"] = r.stamp;
+        if (p.meta === original) p.meta = meta;
+      }
+    }
       for (const f of [...changedFiles]) {
         if (S.broken()[f] || !p.files[f]) { changedFiles.delete(f); continue; }
         const { r, sent } = await put(p, f, () => p.files[f], opts.auto);

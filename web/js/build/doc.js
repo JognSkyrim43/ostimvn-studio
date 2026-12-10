@@ -39,10 +39,14 @@
     function growAll(root) { root.querySelectorAll("textarea.t").forEach(grow); }
 
     // ------------------------------------------------------------ speakers
-    function speakers(s, beat, cur) {
+    function speakers(s, cur) {
       const list = [...speakerRoles(s), "narrator"];
-      (Array.isArray(beat.say) ? beat.say : []).forEach((l) => l && l.who && !list.includes(l.who) && list.push(l.who));
-      if (cur && !list.includes(cur)) list.push(cur);
+      if (cur && !list.includes(cur)) {
+        const alias = BuildUtil.partnerRole(s, cur);
+        const i = list.indexOf(alias);
+        if (i >= 0 && s.cast?.[alias]?.id) list[i] = cur;
+        else list.push(cur);
+      }
       return list;
     }
     function whoClass(s, who) {
@@ -56,7 +60,10 @@
       const cast = CheckCore.castRoles(s);
       const opening = CheckCore.firstScene(s, Store.state.scenes);
       const count = CheckCore.pairingSlots(s.pairing)?.length || opening?.[1].actors?.length || 2;
-      const unassigned = Array.from({ length: Math.max(0, count - 1 - cast.length) }, (_, i) => i ? "partner" + (i + 1) : "partner");
+      const unassigned = Array.from({ length: Math.max(0, count - Number(!s.watch) - cast.length) }, (_, i) => {
+        const index = cast.length + i + 1;
+        return index === 1 ? "partner" : "partner" + index;
+      });
       return [...new Set(["player", ...Object.keys(s.cast || {}), ...unassigned])];
     }
     const whoLabel = (w, s = script()) => BuildUtil.roleName(CheckCore.effective(Store.scripts(), s), w, Store.state.scriptId);
@@ -177,7 +184,7 @@
       b.say.forEach((line, i) => {
         if (!line || typeof line !== "object") { box.append(h("div", { class: "ln bad", text: "Line " + (i + 1) + " is not { who, text }: fix it in Import text." })); return; }
         const who = h("select", { class: "who " + whoClass(s, line.who), "aria-label": "Speaker of line " + (i + 1) },
-          speakers(effective, b, line.who).map((w) => h("option", { value: w, text: whoLabel(w), selected: w === line.who })));
+          speakers(effective, line.who).map((w) => h("option", { value: w, text: whoLabel(w), selected: w === line.who })));
         who.onchange = () => { line.who = who.value; ReviewKey.assignId(line); who.className = "who " + whoClass(effective, line.who); ctx.changed(); };
         const tf = textField(line, "text", { dialogue: true, key: bid + ":line:" + i, label: "Line " + (i + 1), ph: i === 0 && b.say.length === 1 ? "What is said" : "", cls: line.who === "narrator" ? "narr" : "" });
         const condition = conditionNote(line);
@@ -630,6 +637,7 @@
       const e = CheckCore.effective(Store.scripts(), s), p = e.pairing, cast = BuildUtil.castLabel(e, Store.state.scriptId);
       return h("div", { class: "for" }, h("span", { class: "dim", text: label + ":" }),
         h("button", { class: "for-btn", title: "Edit cast and actor positions", onclick: ctx.editPairing }, cast || BuildUtil.pairingName(p), h("span", { class: "caret", "aria-hidden": "true", text: " ▾" })),
+        ctx.canAddPerson() ? h("button", { class: "add-person", text: "Add a person", onclick: ctx.addPerson }) : null,
         p == null && !cast ? h("span", { class: "dim", text: "OStim VN plays it with anyone in the scene." }) : null, ...extra);
     }
 

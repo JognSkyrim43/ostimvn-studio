@@ -3,17 +3,17 @@
    in the same { lang: text } map. UMD: the global TranslateCore in the browser, require() in node (the MCP tools).
 
    mainOf(meta)                          -> the pack's main language ("en" when pack.json has none)
-   entries(scripts, { main, lang, meta }) -> [{ key, scriptId, beatId, kind, index, who, source, text, status }]
+   entries(scripts, { main, lang, meta }) -> [{ key, scriptId, beatId, kind, index, who, source, text, status, previousSource }]
      every text of the pack (titles, cast role names, lines, prompts, choices) in story order, with its main-language text (source),
      its text in `lang` and its status: "missing" (no translation), "outdated" (the main text changed after it was
      translated), "done"; "nomain" when the main text itself is empty (nothing to translate yet).
    summary(list)                          -> { total, done, missing, outdated }
    languages(scripts, main)               -> the languages the texts have besides the main one, sorted
+   baseline(meta, scripts)                -> metadata with the sources of existing translations, before editing a story
    record(meta, scripts, { main, lang, confirm }) -> the new pack.json "translatedFrom"
-     pack.json "translatedFrom": { lang: [hash of a main text, ...] }: the main texts the translations were made from. A
-     translation whose main text's hash is not in its language's list is outdated. A language without a list (packs
-     from before) counts every translation as done. `confirm`: keys translated or checked just now; every other
-     translation keeps its status, so the list only holds the texts in use.
+     pack.json "translatedFrom": { lang: { textKey: [source, translation] } }. The translation helps recognize a
+     text that moved to a new key. Older packs may have a list of source hashes per language or no record.
+     `confirm`: keys translated or checked just now; every other translation keeps its recorded source.
    put(scripts, key, lang, text, main)    -> true when the key names a text (sets or, with "", removes that translation)
    rebase(scripts, from, to)              -> a new main language takes over: plain texts become { from: text }
    hash(s)                                -> a short hash of a text (FNV-1a, 8 hex digits) */
@@ -61,11 +61,31 @@
 
   function entries(scripts, opt) {
     const main = opt.main || "en", lang = opt.lang;
-    const list = opt.meta && isObj(opt.meta.translatedFrom) && Array.isArray(opt.meta.translatedFrom[lang]) ? new Set(opt.meta.translatedFrom[lang]) : null;
-    return all(scripts).map((t) => {
+    const records = opt.meta?.translatedFrom?.[lang];
+    const legacy = Array.isArray(records) ? new Set(records) : null;
+    const rows = all(scripts);
+    const moved = new Map();
+    if (isObj(records)) {
+      const translations = new Map(rows.map((t) => [t.key, textIn(t.v, lang, main)]));
+      for (const [key, pair] of Object.entries(records)) {
+        if (!Array.isArray(pair) || translations.get(key) === pair[1]) continue;
+        const group = key.slice(0, key.indexOf("/"));
+        const identity = JSON.stringify([group, pair[1]]);
+        if (!moved.has(identity)) moved.set(identity, new Set());
+        moved.get(identity).add(pair[0]);
+      }
+    }
+    return rows.map((t) => {
       const source = textIn(t.v, main, main), text = textIn(t.v, lang, main);
-      const status = !source.trim() ? "nomain" : !text.trim() ? "missing" : list && !list.has(hash(source)) ? "outdated" : "done";
-      return { key: t.key, scriptId: t.scriptId, beatId: t.beatId, kind: t.kind, index: t.index, who: t.who, source, text, status };
+      const pair = isObj(records) && records[t.key];
+      const sources = moved.size && moved.get(JSON.stringify([t.scriptId, text]));
+      let prior = source;
+      if (Array.isArray(pair) && pair[1] === text) prior = pair[0];
+      else if (sources && !sources.has(source)) prior = sources.size === 1 ? sources.values().next().value : null;
+      else if (legacy && !legacy.has(hash(source))) prior = null;
+      const status = !source.trim() ? "nomain" : !text.trim() ? "missing" : prior !== source ? "outdated" : "done";
+      const previousSource = prior !== source ? prior : undefined;
+      return { key: t.key, scriptId: t.scriptId, beatId: t.beatId, kind: t.kind, index: t.index, who: t.who, source, text, status, previousSource };
     });
   }
 
@@ -83,11 +103,23 @@
 
   function record(meta, scripts, opt) {
     const main = opt.main || "en", lang = opt.lang, confirm = new Set(opt.confirm || []);
-    const before = new Map(entries(scripts, { main, lang, meta }).map((e) => [e.key, e]));
-    const keep = new Set();
-    for (const e of before.values()) if (e.status === "done" || (e.status === "outdated" && confirm.has(e.key))) keep.add(hash(e.source));
-    const out = Object.assign({}, isObj(meta && meta.translatedFrom) ? meta.translatedFrom : {});
-    out[lang] = [...keep].sort();
+    const pairs = entries(scripts, { main, lang, meta })
+      .filter((e) => e.status === "done" || e.status === "outdated")
+      .map((e) => [e.key, [confirm.has(e.key) || e.status === "done" ? e.source : e.previousSource, e.text]]);
+    return { ...meta?.translatedFrom, [lang]: Object.fromEntries(pairs) };
+  }
+
+  /** Establish a baseline from the saved stories. A legacy hash can tell us that a source had already changed,
+      but cannot recover what the source said. */
+  function baseline(meta, scripts) {
+    const main = mainOf(meta);
+    let out = meta;
+    for (const lang of languages(scripts, main)) {
+      const known = out?.translatedFrom?.[lang];
+      const translatedFrom = record(out, scripts, { main, lang });
+      if (isObj(known)) translatedFrom[lang] = { ...translatedFrom[lang], ...known };
+      if (JSON.stringify(translatedFrom[lang]) !== JSON.stringify(known)) out = { ...out, translatedFrom };
+    }
     return out;
   }
 
@@ -118,5 +150,5 @@
     return [...touched];
   }
 
-  return { mainOf, entries, summary, languages, record, put, rebase, hash, keyOf, textIn };
+  return { mainOf, entries, summary, languages, baseline, record, put, rebase, hash, keyOf, textIn };
 });

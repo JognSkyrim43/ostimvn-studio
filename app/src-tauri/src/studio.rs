@@ -281,6 +281,14 @@ pub fn copy_pack(l: &Layout, j: &Value) -> Reply {
     };
     let ids: HashMap<_, _> = documents.iter().filter(|(f, _)| f != "quests.json")
         .flat_map(|(_, m)| m.keys()).map(|id| (id.clone(), format!("{prefix}-{id}"))).collect();
+    if let Some(sources) = meta.get_mut("translatedFrom").and_then(Value::as_object_mut) {
+        for lang in sources.values_mut().filter_map(Value::as_object_mut) {
+            *lang = std::mem::take(lang).into_iter().map(|(key, pair)| {
+                let key = key.split_once('/').and_then(|(id, field)| ids.get(id).map(|new| format!("{new}/{field}"))).unwrap_or(key);
+                (key, pair)
+            }).collect();
+        }
+    }
     let plugin = documents.iter().find(|(f, _)| f == "quests.json").map(|(_, m)| {
         let old = m.get("plugin").and_then(Value::as_str).unwrap_or("").to_owned();
         // QuestCore allows 59 characters before the extension and the writer uses the first 40 for editor ids.

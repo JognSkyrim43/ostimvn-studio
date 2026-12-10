@@ -256,12 +256,18 @@
       id: "story", title: "Stories: who is in it", mode: "build",
       text: () => S().state.mode !== "build" ? `Click ${lib.stepName("build")} at the top.`
         : !Object.keys(lib.stories()).length ? "Click + New story. A story is what plays during the OStim scene: the lines, the choices, the animations."
-        : "Open the cast under the story title to choose who is in it, or keep the current cast.",
+        : BuildUtil.castLabel(CheckCore.effective(S().scripts(), S().script()) || {}, S().state.scriptId)
+          ? "Click the cast under the title to change who is in the story. Use Add a person to open another slot."
+          : "Click the pairing under the title to pick who is in the story, for example Man + Woman. Any pair is fine too.",
       go: () => lib.toBuild(),
       goLabel: "Open Stories",
       target: () => S().state.mode !== "build" ? lib.step("build")
         : !Object.keys(lib.stories()).length ? lib.pick(".bl-sidehead .add") : lib.pick(".for-btn", ".bl-who .who-chip", ".bl-who"),
-      get action() { return S().state.mode === "build" && Object.keys(lib.stories()).length ? { label: "Keep this cast", run: (ctx) => { ctx.data.anyPair = true; } } : null; },
+      get action() {
+        if (S().state.mode !== "build" || !Object.keys(lib.stories()).length) return null;
+        const s = CheckCore.effective(S().scripts(), S().script()) || {};
+        return { label: BuildUtil.castLabel(s, S().state.scriptId) ? "Keep this cast" : "Keep Any pair", run: (ctx) => { ctx.data.anyPair = true; } };
+      },
       done: (ctx) => {
         const s = lib.story(ctx);
         return lib.onMod(ctx) && !!s && (s.pairing != null || Object.keys(s.cast || {}).length > 0 || ctx.data.anyPair || lib.sceneBeats(s).length > 0);

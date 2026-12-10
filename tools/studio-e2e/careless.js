@@ -110,6 +110,7 @@ async function carelessPath(B, stamp) {
   await sane(B, "step 3: the ring is on the pairing under the title");
   const ringAt = await B.eval(`(() => { const s = document.querySelector(".tour-ring").style, r = { left: parseFloat(s.left), top: parseFloat(s.top) }, b = document.querySelector(".for-btn").getBoundingClientRect(); return [r.left + 6, r.top + 6, b.left, b.top]; })()`);
   ok(Math.abs(ringAt[0] - ringAt[2]) < 3 && Math.abs(ringAt[1] - ringAt[3]) < 3, "the ring is on the pairing button under the title", ringAt.concat(await B.eval("Store.state.mode")));
+  ok(/Click the cast/.test(await text(B)), "step 3 explains the cast button when the quest already names someone");
   await B.mouse(".tour-foot .primary", "Keep this cast");
   await atStep(B, "Pick the first scene");
   // a double click on Skip step skips one step, not two

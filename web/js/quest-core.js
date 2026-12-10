@@ -513,6 +513,10 @@
     const items = [], m = normalize(model), scripts = ctx.scripts || {};
     const cc = (() => { try { return checkCore(); } catch (e) { return null; } })();
     const groups = cc ? cc.groups(scripts) : {};
+    const names = new Map(Object.values(m.npcs).filter((n) => typeof n?.id === "string" && n.name).map((n) => [n.id.toLowerCase(), n.name]));
+    const actorName = (id) => names.get(id.toLowerCase()) || ctx.npcOf?.(id)?.name || "an actor missing from the character list";
+    const storyName = (id) => `story '${txt(scripts[id]?.title) || id}'`;
+    const cannotFollow = "The current load order doesn’t list them as a follower or someone you can recruit.";
     const add = (level, where, msg, quest, start, todo) => items.push({ level, where, msg, quest: quest || "", start: start || "", ...(todo ? { todo: true } : {}) });
     if (!isObj(model)) { add("error", "quests.json", "is not a JSON object"); return done(items); }
     if (model.dialogueRefusals != null && typeof model.dialogueRefusals !== "boolean")
@@ -682,6 +686,8 @@
           else if (h[0] === h[1]) add("error", wst, "when.hour: from and to are the same hour, so the line never shows", qk, st.id);
         }
         if (w.follower != null && typeof w.follower !== "boolean") add("error", wst, "when.follower is not true or false", qk, st.id);
+        const startFollower = w.follower === true && typeof actor?.id === "string" && ctx.npcOf?.(actor.id)?.follower === false;
+        if (startFollower) add("warn", wst, `“The actor follows the player” requires ${npcName(m, st.npc)} to follow. ${cannotFollow} Clear that condition or choose another actor.`, qk, st.id);
         if (w.flags != null) {
           if (!isObj(w.flags)) add("error", wst, 'when.flags is not { "<flag>": ">=1" }', qk, st.id);
           else for (const [k, v] of Object.entries(w.flags)) if (!CMP.test(String(v))) add("error", wst, `when.flags '${k}': '${v}' is not a comparison like ">=1" or 1`, qk, st.id);
@@ -714,21 +720,27 @@
           const ids = Object.values(cast).filter((r) => isObj(r) && typeof r.id === "string" && r.id !== "player" && !r.optional).map((r) => r.id.toLowerCase());
           const solo = (() => { const sl = cc.pairingSlots(e.pairing); return !!sl && sl.length === 1; })();
           if (!solo && actor && ids.length && !(actor.id && ids.includes(actor.id.toLowerCase()))) {
-            if (plays.length === 1) add("error", wst, `story '${sid}' is written for ${ids.join(", ")} (its cast), not ${npcName(m, st.npc)}${actor.id ? ` (${actor.id})` : ""}`, qk, st.id);
-            else add("warn", wst, `story '${sid}' is written for ${ids.join(", ")} (its cast): it never plays with ${npcName(m, st.npc)}`, qk, st.id);
+            add(plays.length === 1 ? "error" : "warn", wst, `${storyName(sid)} is written for ${ids.map(actorName).join(", ")}. This start uses ${npcName(m, st.npc)}. Change the start’s Actor or the story’s cast.`, qk, st.id);
+          }
+          const versions = s.versionOf ? [sid] : groups[sid] || [sid];
+          const followers = new Map(versions.flatMap((id) => cc.unrecruitableFollowers(cc.effective(scripts, scripts[id]), ctx.npcOf)));
+          if (startFollower) followers.delete(actor.id.toLowerCase());
+          for (const [, name] of followers) {
+            const whose = versions.length > 1 ? `a version of ${storyName(sid)}` : storyName(sid);
+            add("warn", wst, `“Following you” in ${whose} requires ${name} to follow. ${cannotFollow} Change “Following you” in Story Settings or choose another character.`, qk, st.id);
           }
           // the rest of the cast comes along when it is near the player (OStimVN.dll looks for it); without
           // requires.nearby the story can't say how near, and the player isn't told why it doesn't play
           const near = isObj(e.requires) && isObj(e.requires.nearby) ? e.requires.nearby : {};
-          const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near)).map(([r]) => r);
-          if (ids.length > 1 && loose.length) add("warn", wst, `story '${sid}' also needs ${loose.join(", ")} (its cast): the start brings ${npcName(m, st.npc)}, and the others play only when near the player. Give the story requires.nearby for them, so it says why it can't play`, qk, st.id);
+          const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near)).map(([, x]) => actorName(x.id));
+          if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Role within (units)” in Story Settings so the player knows who needs to be there.`, qk, st.id);
         }
         if (cc && plays.length && plays.every((x) => isObj(scripts[x])) && actor) {
           // each player the start shows for should find a story with a version for them and this actor (its form here)
           const npcSex = actor.female === true ? "F" : actor.female === false ? "M" : "";
           const sexWord = (x) => (x === "M" ? "male" : "female");
           const fits = (ps, ns) => plays.some((sid) => storyFits(scripts, sid, { playerSex: ps, npcSex: ns || "*", npcType: type, npcId: actor.id, anyFlags: true, anyWhere: true }).id);
-          const one = plays.length === 1 ? `story '${plays[0]}' has no` : "none of the stories has a";
+          const one = plays.length === 1 ? `${storyName(plays[0])} has no` : "none of the stories has a";
           if (creature) {
             const tw = typeWords(type).toLowerCase(), label = isCreature(actor) ? actorLabel(m, st.npc) : `${npcName(m, st.npc)} as a ${tw}`;
             const ps = w.pairing === "M" || w.pairing === "F" ? [w.pairing] : ["M", "F"];
@@ -746,7 +758,7 @@
             } else {
               const miss = ["M", "F"].filter((ps) => !fits(ps, npcSex));
               if (miss.length === 1) add("warn", wst, `${one} version for a ${sexWord(miss[0])} player with ${npcName(m, st.npc)}: the ${interact ? (isSpell(st) ? "spell works" : "prompt shows") : "line shows"} for them, but no story would play. Set Who, or add a version`, qk, st.id);
-              else if (miss.length === 2) add("warn", wst, `${one} version for a player with ${npcName(m, st.npc)} as a human: it would not play. If ${npcName(m, st.npc)} is a creature or in a creature form here, set the actor's kind (Actors) or the start's form`, qk, st.id);
+              else if (miss.length === 2) add("warn", wst, `${one} version that fits ${npcName(m, st.npc)}. Check the story’s cast and pairing, or add a version for this actor.`, qk, st.id);
             }
           }
         }
@@ -847,9 +859,9 @@
       const w = isObj(st.when) ? st.when : {}, rq = (s) => (isObj(s.requires) ? s.requires : {});
       const tm = TIME_WORDS.exec(told) || greet, pl = PLACE_WORDS.exec(told);
       if (tm && w.hour == null && !(isEvent(st) && (st.on === "hour" || st.on === "wake")) && !plays.every((s) => rq(s).hour != null))
-        add("warn", `quest '${qk}' start '${st.id}'`, `the opening says "${tm[1]}", but the start has no hour (when.hour), so it can play at any time of day. Add when.hour (e.g. [6, 11] for the morning, [18, 23] for the evening), or word it for any hour`, qk, st.id);
+        add("warn", `quest '${qk}' start '${st.id}'`, `the opening says "${tm[1]}". This start can play at any time of day. Set “Only at certain hours” under More conditions or revise the opening so it fits any time.`, qk, st.id);
       if (pl && !(isObj(w.where) && (w.where.places != null || w.where.indoors != null)) && !(isEvent(st) && st.on === "arrive") && !plays.every((s) => isObj(rq(s).where)))
-        add("warn", `quest '${qk}' start '${st.id}'`, `the opening says "${pl[1]}", but the start has no place (when.where), so it can play wherever the player meets them. Add when.where.places (a kind of place or a location id), or word it for anywhere`, qk, st.id);
+        add("warn", `quest '${qk}' start '${st.id}'`, `the opening says "${pl[1]}". This start can play anywhere the player meets the actor. Choose a place under Where or revise the opening so it fits anywhere.`, qk, st.id);
     }
   }
   /** a start's end effects (onEnd, or one of its endings): their form ids, stages and fields */

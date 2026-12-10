@@ -18,6 +18,13 @@ const build = (scenes, installed) => {
 };
 const ids = (rows) => rows.map((r) => r.id);
 
+test("a middle position belongs to the slot named as the subject of the description", () => {
+  const trio = (desc) => scene("trio", "Three friends", [any, any, any], { desc });
+  assert.equal(SceneDesc.middleSlot(trio("{{scenedata.actors.1}} stands between {{scenedata.actors.0}} and {{scenedata.actors.2}}.")), 1);
+  assert.equal(SceneDesc.middleSlot(trio("The third person sits in the middle.")), 2);
+  assert.equal(SceneDesc.middleSlot(trio("The first person leaves room in the middle.")), -1);
+});
+
 test("gentle queries rank names and OStim action aliases ahead of passing mentions and mixed activities", () => {
   const { search } = build([
     scene("A", "Approach", [man, woman]),
