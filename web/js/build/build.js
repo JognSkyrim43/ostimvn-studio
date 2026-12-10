@@ -22,14 +22,16 @@
         structural(scrollId, focusKey) { ctx.changed(); doc.render(); renderOutline(); recheckSoon(); if (scrollId) { Store.select(Store.state.scriptId, scrollId); doc.scrollTo(scrollId, !focusKey); } if (focusKey) focus(focusKey); },
         rerenderBeat(bid, focusKey, caret) { doc.renderBeat(bid); renderOutline(); recheckSoon(); if (focusKey) focus(focusKey, caret); },
         refreshHead() { doc.renderHead(); recheckSoon(); },
+        refreshStory() { doc.render(); renderOutline(); recheckSoon(); },
         focusKey: (k, caret) => focus(k, caret),
         selectBeat(bid) { if (Store.state.beatId !== bid) Store.select(Store.state.scriptId, bid); },
         titleChanged() { renderList(); },
-        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, newScript, dupScript, delScript, chainTo,
+        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, renameRole, newScript, dupScript, delScript, chainTo,
         mainOf, members,
         editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
       };
       const versions = BuildVersions({ mainOf, members, freeId, scopedId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
+        refreshStory: ctx.refreshStory,
         probs: (id) => probsOf((i) => i.scriptId === id),
         insertAfterMembers(mainId, id, sc) {
           // in the main script's file, after the story's last member (file order is the order versions are tried in)
@@ -246,9 +248,84 @@
         const f = Store.fileOf(from), file = Store.state.pack.files[f], ent = Object.entries(file);
         for (const [k] of ent) delete file[k];
         for (const [k, v] of ent) file[k === from ? to : k] = v;
-        // its versions follow the new id
-        for (const [fn, data] of Object.entries(Store.state.pack.files)) for (const v of Object.values(data)) if (v && v.versionOf === from) { v.versionOf = to; Store.changedFile(fn); }
-        Store.state.scriptId = to; Store.changedFile(f); Store.emit("script", to); return "";
+        const changed = new Set([f]);
+        const remap = (obj, k) => {
+          if (obj?.[k] !== from) return false;
+          obj[k] = to;
+          return true;
+        };
+        for (const [fn, data] of Object.entries(Store.state.pack.files)) for (const v of Object.values(data)) {
+          for (const k of ["versionOf", "soloFallback"]) if (remap(v, k)) changed.add(fn);
+          for (const b of Object.values(v?.beats || {}))
+            for (const k of ["story", "fallback"]) if (remap(b?.then, k)) changed.add(fn);
+        }
+        let questsChanged = false;
+        for (const q of Object.values(Store.quests(false)?.quests || {})) {
+          if (!Array.isArray(q?.starts)) continue;
+          for (const start of q.starts) {
+            if (remap(start, "story")) questsChanged = true;
+            if (Array.isArray(start?.stories) && start.stories.includes(from)) {
+              start.stories = start.stories.map((id) => id === from ? to : id);
+              questsChanged = true;
+            }
+          }
+        }
+        // History snapshots these synchronous notifications as one action.
+        Store.state.scriptId = to;
+        for (const fn of changed) Store.changedFile(fn);
+        if (questsChanged) Store.questsChanged({ structural: true });
+        Store.emit("script", to);
+        return "";
+      }
+
+      function renameRole(from, to) {
+        const all = Store.scripts(), ids = members(Store.state.scriptId), s = all[ids[0]];
+        const before = s.setup;
+        const inheritsPlacement = ["positions", "dominant"].some((k) => Array.isArray(before?.[k]) && before[k].includes(from));
+        if (inheritsPlacement) for (const id of ids.slice(1)) {
+          const version = all[id];
+          if (version.cast !== undefined && version.setup === undefined) {
+            version.setup = clone(before);
+            Store.changed(id);
+          }
+        }
+        const entries = Object.entries(s.cast).map(([role, value]) => [role === from ? to : role, value]);
+        s.cast = Object.fromEntries(entries);
+        if (from === "player") s.cast[to] = { ...s.cast[to], id: "player" };
+        const token = "{" + from + "}", replacement = "{" + to + "}";
+        function text(owner, key) {
+          const value = owner[key];
+          if (typeof value === "string") owner[key] = value.replaceAll(token, replacement);
+          else if (BuildUtil.isObj(value)) for (const lang of Object.keys(value)) {
+            if (typeof value[lang] === "string") value[lang] = value[lang].replaceAll(token, replacement);
+          }
+        }
+        for (const id of ids) {
+          const story = all[id];
+          if (story !== s && story.cast !== undefined) continue;
+          const prior = story === s ? "" : JSON.stringify(story);
+          for (const k of ["title", "memory", "memoryInterrupted"]) text(story, k);
+          for (const c of Object.values(story.cast || {})) if (BuildUtil.isObj(c)) text(c, "name");
+          for (const k of ["positions", "dominant"]) {
+            if (Array.isArray(story.setup?.[k])) story.setup[k] = story.setup[k].map((role) => role === from ? to : role);
+          }
+          for (const b of Object.values(story.beats || {})) {
+            if (!BuildUtil.isObj(b)) continue;
+            text(b, "prompt"); text(b, "memory");
+            if (Array.isArray(b.say)) for (const line of b.say) {
+              if (!BuildUtil.isObj(line)) continue;
+              if (line.who === from) line.who = to;
+              if (BuildUtil.isObj(line.emotions) && Object.hasOwn(line.emotions, from)) {
+                line.emotions[to] = line.emotions[from];
+                delete line.emotions[from];
+              }
+              text(line, "text");
+            }
+            if (Array.isArray(b.choices)) for (const choice of b.choices) if (BuildUtil.isObj(choice)) text(choice, "text");
+          }
+          if (story === s || prior !== JSON.stringify(story)) Store.changed(id);
+        }
+        ctx.refreshStory();
       }
 
       // ---------------------------------------------------------------- beats

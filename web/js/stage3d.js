@@ -77,7 +77,8 @@ export async function createStage(el, opts = {}) {
   renderer.domElement.className = "stage3d-canvas";
   el.appendChild(renderer.domElement);
   const ph = document.createElement("div"); ph.className = "stage3d-ph"; ph.hidden = true;
-  ph.innerHTML = '<div class="nm"></div><div class="sub"></div><div class="slots" hidden></div>';
+  ph.innerHTML = '<div class="nm"></div><div class="sub"></div><div class="slots" hidden></div>'
+    + '<a href="/app/setup.html?settings=1&amp;step=scan">Scan for 3D previews in Settings</a>';
   el.appendChild(ph);
   const phSlots = ph.querySelector(".slots");
   const scene = new THREE.Scene(); scene.background = new THREE.Color(opts.background ?? 0x16181d);
@@ -113,7 +114,7 @@ export async function createStage(el, opts = {}) {
   const clipCache = new Map();
   try {
     const res = await fetch(BASE + "index.json");
-    if (!res.ok) throw new Error(`${BASE}index.json: HTTP ${res.status} (run tools/anim-export.ps1)`);
+    if (!res.ok) throw new Error(`Scan for 3D previews in Settings (HTTP ${res.status}).`);
     const d = await res.json();
     if (d.version !== 1) throw new Error(`index.json version ${d.version} is not supported (this player reads 1)`);
     D = d;
@@ -300,6 +301,7 @@ export async function createStage(el, opts = {}) {
     P.id = id; P.sc = null; P.clips = []; P.shown = []; P.cur = []; P.fade = null;
     ph.querySelector(".nm").textContent = label || id || "";
     ph.querySelector(".sub").textContent = id && label && label !== id ? id + " · no preview" : "no preview";
+    ph.querySelector("a").hidden = !!(D && Object.keys(D.scenes).length);
     ph.hidden = false;
   }
   /** cross-fades to a scene from the pose on screen; clips load first (cached afterwards) */

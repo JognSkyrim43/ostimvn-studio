@@ -360,7 +360,52 @@ async function playAndLayout(B, stamp) {
   })()`);
   ok(converted.prompt && !converted.hasBatch && converted.hasEffect && !converted.issues.length,
     "converting an opted-in event to Interact clears the batch field and exports a valid prompt", converted);
+  await editorRenames(B);
   return [empty, full, events];
+}
+
+async function editorRenames(B) {
+  await B.eval(`(() => {
+    const model = Store.quests(false), start = model.quests.visit.starts[0], files = Store.state.pack.files;
+    start.story = "e2e-path";
+    model.quests.visit.starts.push({ id: "other-path", stories: ["e2e-path", "e2e-link"] });
+    const beats = { a: { end: true, say: [{ who: "guide", text: { en: "Follow {guide}.", fr: "Suivez {guide}." } }] } };
+    files["scripts.json"] = { "e2e-path": { title: "Trail", start: "a", cast: { guide: {} },
+      setup: { positions: ["guide", "player"], dominant: ["guide"] }, beats } };
+    files["links.json"] = {
+      "e2e-link": { start: "a", beats: { a: { end: true, then: { story: "e2e-path", fallback: "e2e-path" } } } },
+      "e2e-path-alt": { versionOf: "e2e-path", pairing: "FF", start: "a", beats: BuildUtil.clone(beats) },
+    };
+    Store.select("e2e-path");
+    Store.setMode("build");
+    BuildHistory.reset();
+  })()`);
+  const settings = ".card .set-toggle";
+  if (!await B.eval(`document.querySelector(${JSON.stringify(settings)}).getAttribute("aria-expanded") === "true"`))
+    await B.click(settings);
+  const checkId = (id) => B.eval(`(() => {
+    const all = Store.scripts(), starts = Store.quests(false).quests.visit.starts;
+    const chain = all["e2e-link"].beats.a.then;
+    return Store.state.scriptId === "${id}" && !!all["${id}"] && chain.story === "${id}" && chain.fallback === "${id}"
+      && all["e2e-path-alt"].versionOf === "${id}" && starts[0].story === "${id}" && starts[1].stories[0] === "${id}";
+  })()`);
+  await B.type('input[aria-label="Story id"]', "e2e-new-path");
+  ok(await checkId("e2e-new-path") && await B.eval(`["scripts.json","links.json","quests.json"].every(f => Store.unsavedFiles().includes(f))`),
+    "renaming a story rewrites references across script files and quest starts, and marks all changed files");
+  await B.click("#undo");
+  ok(await checkId("e2e-path") && await B.eval("!BuildHistory.canUndo()"), "one Undo restores the old story id and every reference");
+  await B.click("#redo");
+  ok(await checkId("e2e-new-path"), "Redo restores the new story id and every reference");
+
+  await B.type('input[aria-label="Role name"]', "scout");
+  ok(await B.eval(`(() => {
+    const s = Store.script(), line = s.beats.a.say[0];
+    const speaker = document.querySelector("select.who");
+    return Object.hasOwn(s.cast, "scout") && line.who === "scout" && line.text.en === "Follow {scout}."
+      && line.text.fr === "Suivez {scout}." && s.setup.positions.join() === "scout,player" && s.setup.dominant.join() === "scout"
+      && Store.scripts()["e2e-path-alt"].beats.a.say[0].who === "scout"
+      && speaker.value === "scout" && ![...speaker.options].some(o => o.value === "guide");
+  })()`), "renaming a cast role updates speakers, translated tokens, seating, and versions that inherit the cast");
 }
 
 /** a real AI app: OpenCode, configured as the Connect window says, asked for one read-only tool call */

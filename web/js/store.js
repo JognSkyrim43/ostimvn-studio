@@ -116,6 +116,9 @@
       if (!r.ok) { const e = new Error((data && (data.detail || data.error)) || r.status + " " + r.statusText); e.status = r.status; e.data = data; throw e; }
       return data;
     },
+    findNpcs(query, limit = 40) {
+      return S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "npc", q: query, limit }));
+    },
     // asked when a file changed on disk since it was loaded: resolve true to overwrite it (an in-page window, js/build/util.js)
     confirmOverwrite: async (file, detail) => window.BuildUtil ? BuildUtil.confirmBox("File changed on disk", `${detail}. Overwrite it with the Studio's version? Keep the file on disk to reload the pack and see it.`, "Overwrite", "Keep the file on disk") : false,
     /** the OStim actor types for version slots: GET /api/actor-types (the enabled mods' "actor properties" files), plus
@@ -331,28 +334,17 @@
       try {
         const idx = await S.api("/anim/index.json");
         animations = idx.scenes || {};
-        for (const [id, s] of Object.entries(snapshot ? {} : animations))
-          scenes[id] = { name: s.name || id, pack: s.pack, actors: s.actors || [], navigations: (s.navigations || []).map((n) => n.destination),
-            destination: s.destination || null, furniture: s.furniture || null, length: s.length || 0,
-            // a preview needs decoded clips (scenes whose files weren't found are listed with none)
-            preview: (s.speeds || []).some((sp) => (sp.clips || []).some(Boolean)) };
-      } catch (e) { console.warn("no animation export (tools/anim-export.ps1):", e.message); }
+      } catch (e) {
+        if (e.status !== 404) console.warn("Could not read 3D previews. Check the game source and scan in Settings.", e.message);
+      }
       try {
         for (const s of await S.api("/api/scenes")) {
-          if (snapshot) {
-            const preview = (animations[s.id]?.speeds || []).some((sp) => (sp.clips || []).some(Boolean));
-            scenes[s.id] = Object.assign({}, s, { preview });
-            continue;
-          }
-          const have = scenes[s.id];
-          if (!have) { scenes[s.id] = Object.assign({ preview: false }, s, { navigations: s.navigations || [] }); continue; }
-          // the export has no slot types: take them (and the sexes) from the scene list (creature slots)
-          if (Array.isArray(s.actors) && s.actors.length === have.actors.length)
-            have.actors = have.actors.map((a, i) => Object.assign({}, a, s.actors[i]));
-          for (const k of ["actions", "tags", "actorTags"]) if (Array.isArray(s[k])) have[k] = s[k];
-          have.noRandomSelection = s.noRandomSelection === true;
+          const anim = animations[s.id];
+          const preview = (anim?.speeds || []).some((sp) => (sp.clips || []).some(Boolean));
+          const name = typeof s.name === "string" && s.name.startsWith("$") && anim?.name ? anim.name : s.name;
+          scenes[s.id] = Object.assign({}, s, { name, preview });
         }
-      } catch (e) { if (e.data?.snapshot) throw e; console.warn("no scene list:", e.message); }
+      } catch (e) { if (e.data?.snapshot) throw e; console.warn("Could not read the scene list. Check the game source and scan in Settings.", e.message); }
       S.state.sceneAssets = await S.api("../../data/scene-assets.json").catch((e) => {
         // generated per machine, never shipped: without it the checker skips the prop and furniture warnings
         console.warn("no scene asset index (scene-assets.json in the installed OStim VN mod or the core checkout): prop and furniture warnings are off.", e.message);

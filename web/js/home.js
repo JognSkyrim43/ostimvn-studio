@@ -1,6 +1,5 @@
 /* The home page (Studio mode "home", shown on every launch): create a mod, start from an example, your mods, how a
-   mod is made up, the scene scan and the AI link. Also the first-launch choice (with an AI / by hand / skip, kept in
-   Prefs "guide"), the Guide window and Mod settings. window.Home: init(Store, el), show(), render(), chooseGuide(),
+   mod is made up, the scene scan, the AI link, the Guide window and Mod settings. window.Home: init(Store, el), show(), render(),
    openGuide(), createMod(), modSettings(). Words: a "pack" is a "mod" on screen (the folders keep their names). */
 (function () {
   "use strict";
@@ -200,26 +199,18 @@
 
   const say = (t) => { const s = document.getElementById("status"); if (s) s.textContent = t; };
 
-  // ---------------------------------------------------------------- the first-launch choice and the Guide window
-  /** inStudio: from the Guide button, where "Skip, just open the Studio" makes no sense */
-  function guideChoices(close, inStudio) {
-    const pick = (v) => { close(); Prefs.set({ guide: v }); if (v !== "skip") start(v); render(); };
+  // ---------------------------------------------------------------- the Guide window
+  function guideChoices(close) {
+    const pick = (v) => { close(); Prefs.set({ guide: v }); start(v); render(); };
     return h("div", { class: "hm-choose" },
       h("button", { class: "hm-choice", "data-guide": "ai", onclick: () => pick("ai") },
         h("span", { class: "hm-ico", "aria-hidden": "true", text: "✦" }), h("b", { text: "With an AI assistant" }),
         h("span", { text: "Your AI app writes the stories and quests; you watch them appear here, play-test and fix by hand." })),
       h("button", { class: "hm-choice", "data-guide": "hand", onclick: () => pick("hand") },
         h("span", { class: "hm-ico", "aria-hidden": "true", text: "✎" }), h("b", { text: "By hand" }),
-        h("span", { text: "You build everything in the editor, step by step." })),
-      inStudio ? null : h("button", { class: "link hm-skip", "data-guide": "skip", onclick: () => pick("skip"), text: "Skip, just open the Studio" }));
+        h("span", { text: "You build everything in the editor, step by step." })));
   }
   function start(path) { Store.setMode("home"); if (window.Tour) Tour.start(path); }
-  /** asked once (the desktop app's setup page asks it too; whichever comes first is kept) */
-  function chooseGuide() {
-    const d = U().dialog("How do you want to make your mod?", guideChoices(() => d.close()), []);
-    d.box.classList.add("md-guide");
-    return d;
-  }
   /** "Continue the By hand guide (step 3 of 9)": which guide, since the choices below start either one again */
   function continueText(saved, act) {
     const path = (act && act.path) || (saved && saved.path), i = (act ? act.i : saved && saved.step) || 0;
@@ -232,7 +223,7 @@
     const d = U().dialog("Guide", h("div", { class: "md-col" },
       saved || act ? h("button", { class: "primary", "data-tour": "continue", text: continueText(saved, act), onclick: () => { d.close(); Tour.resume(); } }) : null,
       h("p", { class: "dim", text: saved || act ? "Or start again:" : "The guide builds a real mod with you, step by step." }),
-      guideChoices(() => d.close(), true)), [h("span", { class: "grow" }), h("button", { text: "Close", onclick: () => d.close() })]);
+      guideChoices(() => d.close())), [h("span", { class: "grow" }), h("button", { text: "Close", onclick: () => d.close() })]);
     d.box.classList.add("md-guide");
   }
 
@@ -271,7 +262,7 @@
     const w = window.OsvMcpBridge ? OsvMcpBridge.words() : { cls: "off", text: "No AI assistant connected" };
     aiWords = w.text;
     const saved = window.Tour && !Tour.active() && Tour.saved();
-    const rescan = Store.app ? h("a", { class: "button", href: "/app/setup.html?settings=1", text: "Rescan", title: "Look for your OStim scenes again (the app's settings)" })
+    const rescan = Store.app ? h("a", { class: "button", href: "/app/setup.html?settings=1&step=scan", text: "Rescan", title: "Look for your OStim scenes again" })
       : h("button", { text: "Rescan", title: "Read the scene list again", onclick: async () => { await Store.loadScenes(); render(); } });
     root.append(h("div", { class: "hm" },
       h("header", { class: "hm-head" }, h("h1", { text: "Make a mod" }),
@@ -306,6 +297,6 @@
       if (window.OsvMcpBridge) OsvMcpBridge.onStatus(() => { const t = OsvMcpBridge.words().text; if (t !== aiWords && Store.state.mode === "home") render(); });
       if (window.Tour) Tour.onChange(() => { if (Store.state.mode === "home") render(); });
     },
-    show, render, chooseGuide, openGuide, createMod, modSettings, begin, chooseExample,
+    show, render, openGuide, createMod, modSettings, begin, chooseExample,
   };
 })();

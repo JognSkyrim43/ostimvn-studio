@@ -102,23 +102,13 @@
       checkOptions: (S) => SC.checkOptions(S, window.CheckCore),
       notInstalled: SC.notInstalled,
       actorTypes: () => Object.assign({ npc: "npc" }, Store.state.typeSpelling || {}),
-      async characters(q, limit) {
-        const list = await Store.api(`/api/characters?q=${encodeURIComponent(q || "")}&limit=${limit || 50}`).catch((e) => {
-          if (e.data?.snapshot) throw new UserError(e.message);
-          return [];
-        });
-        return { source: Store.state.snapshot?.source || "the Studio's character list (the game's when it runs, else a small fixture list)", list: Array.isArray(list) ? list : [] };
-      },
       /** the load order's characters ("npc"), places, quests or dialogue, read offline by the server (its plugins) */
       async gameIndex(kind, a) {
         a = a || {};
         const qs = new URLSearchParams({ kind, q: a.query || "", limit: String(a.limit || 30) });
         for (const k of ["npc", "quest", "first"]) if (a[k]) qs.set(k, a[k]);
         try { return await Store.api("/api/studio/gamedata?" + qs); }
-        catch (e) {
-          if (e.data?.snapshot) throw new UserError(e.message);
-          return { source: "no offline index on this server (" + e.message + ")", list: [], lines: [], total: 0 };
-        }
+        catch (e) { throw new UserError(e.message); }
       },
       relOf: (dir) => dir,
       newPackDir: (p) => (p.includes("/") ? p : packsRoot() + "/" + p),

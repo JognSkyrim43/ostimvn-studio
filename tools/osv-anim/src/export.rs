@@ -36,6 +36,7 @@ pub trait Sink {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Summary {
     pub scenes: usize,
+    pub preview_scenes: usize,
     pub clips: usize,
     pub failed_clips: usize,
 }
@@ -332,6 +333,11 @@ pub fn export(opts: &ExportOptions, sink: &mut dyn Sink) -> Result<Summary> {
             skeletons.insert(key.clone(), json!({ "name": s.name, "bones": bones }));
         }
     }
+    let preview_scenes = out_scenes.values().filter(|s| {
+        s["speeds"].as_array().into_iter().flatten().any(|speed| {
+            speed["clips"].as_array().into_iter().flatten().any(Value::is_string)
+        })
+    }).count();
     let index = json!({
         "version": 1,
         "generated": utc_now(),
@@ -344,7 +350,7 @@ pub fn export(opts: &ExportOptions, sink: &mut dyn Sink) -> Result<Summary> {
     sink.progress(total, total);
     sink.log(&format!("wrote {written} scenes to {}", args.out.display()));
     let failed = done.values().filter(|r| r.is_err()).count();
-    Ok(Summary { scenes: written, clips: clips_written, failed_clips: failed })
+    Ok(Summary { scenes: written, preview_scenes, clips: clips_written, failed_clips: failed })
 }
 
 /// `YYYY-MM-DDTHH:MM:SSZ` for now, without a date crate.

@@ -24,6 +24,19 @@
   U.placeName = (f) => (f === false ? "No furniture" : f && typeof f === "object" && f.type ? `A ${U.furnitureName(f.type)} nearby` + (f.required ? " (required)" : "") : "OStim decides");
   U.sceneFurniture = (id) => { const sc = Store.state.scenes[id]; return sc && typeof sc.furniture === "string" ? sc.furniture.toLowerCase() : ""; };
 
+  // The DLL ignores unknown names and counts aliases of the player as one actor.
+  U.positionRoles = (s, includeUnassigned = false) => {
+    const roles = (s.watch ? [] : ["player"]).concat(CheckCore.castRoles(s));
+    const positions = Array.isArray(s.setup?.positions) ? s.setup.positions : [];
+    const order = new Map();
+    for (const role of positions) {
+      const actor = s.cast?.[role]?.id === "player" ? "player" : role;
+      if (roles.includes(actor) && !order.has(actor)) order.set(actor, role);
+    }
+    if (includeUnassigned) for (const role of roles) if (!order.has(role)) order.set(role, role);
+    return [...order.values()];
+  };
+
   // h("div", { class: "x", onclick: fn, title: "t" }, child, ...) ; children: node | string | array | null
   U.h = function h(tag, props, ...kids) {
     const el = document.createElement(tag);
@@ -103,7 +116,7 @@
 
   // Scenes
   // any letter case, as OStim looks ids up (the checker says which spelling to use)
-  U.isBase = (id) => { const f = CheckCore.findScene(Store.state.scenes, id), s = f && f[1]; return s ? /^OStim Standalone$/i.test(s.pack || "") : /^OStim/i.test(id); };
+  U.isBase = (id) => { const f = CheckCore.findScene(Store.state.scenes, id), s = f && f[1]; return s ? (s.base ?? /^OStim Standalone$/i.test(s.pack || "")) : /^OStim/i.test(id); };
   // Scene ids the scene list doesn't have, asked of the server (GET /api/studio/scene-ids): id -> { base, near, scene }.
   // A base OStim scene joins Store.state.scenes (so the checks and play mode know it); an "OStim..." id that base OStim
   // doesn't have gets its closest base ids (a likely typo, C2). The functions in U.onAsked run when answers arrive.
@@ -222,18 +235,51 @@
     input.addEventListener("input", clearIt);
   };
   // the screen's words for the files' terms: a beat is a "scene step" (checks, reports)
-  U.words = (t) => String(t == null ? "" : t).replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
+  U.words = (t) => String(t == null ? "" : t)
+    .replace("Declare it in pack.json requires.", "Use the scene picker to choose scenes that play without it.")
+    .replace(/Declare ([^.]+?) in pack\.json requires/g, "List $1 as a mod requirement")
+    .replace("give the beat a fallback without it", "pick a stand-in without it")
+    .replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
   // an in-page window (the .md styles of studio.css): U.dialog(title, body, foot) -> { box, close }; Esc closes
+  const dialogs = [];
   U.dialog = function (title, body, foot, onClose) {
     const last = document.activeElement;
-    const close = () => { back.remove(); removeEventListener("keydown", key, true); if (onClose) onClose(); if (last && last.isConnected) last.focus(); };
-    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
-    const box = h("div", { class: "md md-small", role: "dialog", "aria-modal": "true", "aria-label": title },
+    const close = () => {
+      const i = dialogs.indexOf(box);
+      if (i === -1) return;
+      const top = i === dialogs.length - 1;
+      dialogs.splice(i, 1);
+      back.remove();
+      removeEventListener("keydown", key, true);
+      if (top) {
+        const parent = dialogs.at(-1);
+        if (last?.isConnected && (!parent || parent.contains(last))) last.focus();
+        else parent?.focus();
+      }
+      if (onClose) onClose();
+    };
+    const key = (e) => {
+      if (dialogs.at(-1) !== box) return;
+      if (e.key === "Escape" && !askEl) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      if (e.key !== "Tab") return;
+      const scope = askEl || box;
+      const tabbable = [...scope.querySelectorAll("a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]")]
+        .filter((node) => node.tabIndex >= 0 && !node.matches(":disabled") && node.getClientRects().length && getComputedStyle(node).visibility === "visible");
+      const target = e.shiftKey ? tabbable.at(-1) : tabbable[0];
+      const edge = e.shiftKey ? tabbable[0] : tabbable.at(-1);
+      if (document.activeElement === edge || !tabbable.includes(document.activeElement)) {
+        e.preventDefault();
+        (target || box).focus();
+      }
+    };
+    const box = h("div", { class: "md md-small", role: "dialog", "aria-modal": "true", "aria-label": title, tabindex: "-1" },
       h("div", { class: "md-head" }, h("h2", { text: title }), h("button", { class: "x", text: "×", title: "Close (Esc)", "aria-label": "Close", onclick: () => close() })),
       h("div", { class: "md-body" }, body), h("div", { class: "md-foot" }, foot));
     const back = h("div", { class: "md-back" }, box);
     document.body.append(back);
+    dialogs.push(box);
     addEventListener("keydown", key, true);
+    box.querySelector("[autofocus], .x").focus();
     return { box, close };
   };
   // yes / no in an in-page window (for the top bar: switching packs with unsaved changes) -> Promise<boolean>

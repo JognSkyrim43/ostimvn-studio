@@ -60,6 +60,10 @@ impl Settings {
 /// repo root before the split): mods, modlist and the base OStim scenes folder.
 #[derive(Clone, Debug, Default)]
 pub struct DevConfig {
+    /// Explicit demo data for tools/studio-mock.js.
+    pub fixture_index: bool,
+    /// The DLL's character fixtures for the overlay harness (tools/ui-serve.ps1).
+    pub mock_characters: bool,
     pub mods: Option<PathBuf>,
     pub modlist: Option<PathBuf>,
     pub ostim_scenes: Option<PathBuf>,
@@ -106,7 +110,9 @@ impl DevConfig {
         let snapshot = pick("OSV_SNAPSHOT", "snapshot").filter(|_| !live).map(|p| repo.join(p));
         let install_mod = Some(pick("OSV_INSTALL_MOD", "installMod").map_or_else(|| "OStim VN".to_owned(), |p| p.to_string_lossy().into_owned()));
         let core_repo = pick("OSV_CORE_REPO", "coreRepo").map(|p| repo.join(p));
-        DevConfig { mods, modlist, ostim_scenes, skeleton, snapshot, install_mod, core_repo }
+        let fixture_index = std::env::var("OSV_INDEX").is_ok_and(|v| v == "fixture");
+        let mock_characters = std::env::var("OSV_MOCK_CHARACTERS").is_ok_and(|v| v == "1");
+        DevConfig { fixture_index, mock_characters, mods, modlist, ostim_scenes, skeleton, snapshot, install_mod, core_repo }
     }
 
     pub fn source(&self) -> Option<Source> {

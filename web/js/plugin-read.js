@@ -3,7 +3,7 @@
    Read only. Plain JS on top of js/esp.js's parser, shared by the Studio (browser: window.PluginRead) and node
    (require: the tests, the MCP).
 
-   await PluginRead.read(bytes, { inflate }) -> {
+   await PluginRead.read(bytes, { inflate, strings }) -> {
      plugin, masters, localized, counts: { TYPE: n },
      quests:   [{ id, edid, title, stages: [{ stage, journal: [text], fragment?: { script, fn } }], objectives: [{ index, text }] }],
      npcs:     [{ id, edid, name, female }],
@@ -12,6 +12,7 @@
      topics:   [{ id, edid, text, quest, speakers: [id], stages: [{ quest, op, value }], infos }] }
    Ids are "<plugin>|<6 hex>" with the plugin that defines the form (a master's name for forms the plugin only
    points at), as quests.json writes them. Only the forms the plugin itself defines are listed (not its overrides).
+   strings: the localized string tables in STRINGS, DLSTRINGS, ILSTRINGS order.
    inflate(Uint8Array) -> Uint8Array | Promise<Uint8Array>: zlib for compressed records (NPC_ often are); without it
    their names are left out. */
 (function (root, factory) {
@@ -95,7 +96,16 @@
     const plugin = opts.name || "";
     const idOf = (fid) => { const mi = fid >>> 24; const name = mi < own ? masters[mi] : plugin; return `${name}|${hex6(fid)}`; };
     const mine = (r) => r.fid >>> 24 === own;
-    const text = (subs, t) => { const s = subs && subs.find((x) => x.type === t); if (!s) return ""; return localized ? `(localized string ${dv(s.data).getUint32(0, true)})` : zstr(s.data); };
+    const readText = (s, table = 0) => {
+      if (!s) return "";
+      if (!localized) return zstr(s.data);
+      if (s.data.length < 4) return "";
+      const id = dv(s.data).getUint32(0, true);
+      if (!id) return "";
+      const strings = opts.strings || [];
+      return strings[table]?.[id] ?? strings[0]?.[id] ?? strings[1]?.[id] ?? strings[2]?.[id] ?? "";
+    };
+    const text = (subs, t) => readText(subs && subs.find((x) => x.type === t));
     const edid = (subs) => { const s = subs && subs.find((x) => x.type === "EDID"); return s ? zstr(s.data) : ""; };
     const counts = {};
     for (const r of p.records) if (r !== p.tes4) counts[r.type] = (counts[r.type] || 0) + 1;
@@ -108,9 +118,9 @@
         let stage = null, obj = null, section = 0;
         for (const s of r.subs) {
           if (s.type === "INDX" && s.data.length >= 2) { stage = { stage: dv(s.data).getUint16(0, true), journal: [] }; q.stages.push(stage); section = 2; }
-          else if (s.type === "CNAM" && stage && section === 2) { const t = localized ? "(localized)" : zstr(s.data); if (t.trim()) stage.journal.push(t); }
+          else if (s.type === "CNAM" && stage && section === 2) { const t = readText(s, 1); if (t.trim()) stage.journal.push(t); }
           else if (s.type === "QOBJ" && s.data.length >= 2) { obj = { index: dv(s.data).getUint16(0, true), text: "" }; q.objectives.push(obj); section = 3; }
-          else if (s.type === "NNAM" && obj && section === 3) obj.text = localized ? "(localized)" : zstr(s.data);
+          else if (s.type === "NNAM" && obj && section === 3) obj.text = readText(s);
           else if (s.type === "ANAM" || s.type === "ALST") section = 5;
         }
         const vmad = r.subs.find((x) => x.type === "VMAD");

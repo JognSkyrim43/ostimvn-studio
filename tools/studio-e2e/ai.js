@@ -35,11 +35,13 @@ async function aiPath(B, stamp) {
   const dir = await B.eval("Store.state.pack.dir");
   log("  shot " + path.relative(ROOT, await B.shot("13-ai-connect")));
   ok(await B.eval(`document.querySelector(".tour-card .cn-code pre").textContent.includes('"type": "remote"')`), "the OpenCode config is offered");
-  ok(await B.eval(`/Content filters/.test(document.querySelector(".tour-card .cn-note").textContent) && !!document.querySelector(".tour-card .cn-get a[href^='https://opencode.ai']")`), "the content note and a link to get the app are on the Connect step");
+  ok(await B.eval(`!!document.querySelector(".tour-card .cn-note a[href$='/docs/make-a-mod-with-an-agent.md']") && !!document.querySelector(".tour-card .cn-get a[href^='https://opencode.ai']")`), "links to the agent guide and the app are on the Connect step");
   ok(await B.eval(`!!document.querySelector('.tour-card [data-tour="no-ai"]')`), "\"I don't have an AI app\" is offered");
   await B.click('.tour-card [data-client="claude-code"]');
   ok(await B.eval(`(() => { const t = document.querySelector(".tour-card .cn-code pre").textContent; return t.startsWith("claude mcp add --scope user --transport http ostimvn http") && t.endsWith("/mcp"); })()`), "Claude Code's command adds the link for every folder (--scope user)",
     await B.eval(`document.querySelector(".tour-card .cn-code pre").textContent`));
+  await B.click('.tour-card [data-client="other"]');
+  ok(await B.eval(`[...document.querySelectorAll(".tour-card .cn-code pre")].some(e => /^& ".+" --mcp$/.test(e.textContent))`), "the stdio command uses PowerShell's call operator");
   await B.click('.tour-card [data-client="opencode"]');
 
   // this script is the AI app from here on
@@ -147,6 +149,7 @@ async function aiPath(B, stamp) {
   await B.click(".md .md-foot .primary");   // "Export", or "Save and export" while an autosave is still on its way
   await atStep(B, "Done! Your mod is exported.", 15000);
   log("  shot " + path.relative(ROOT, await B.shot("17-ai-done")));
+  await B.click(".md .md-foot button", "Close");
   await B.click(".tour-foot .primary", "Finish");
 
   // a file changed on disk while the Studio is open is taken over (nothing unsaved in it)

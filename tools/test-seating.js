@@ -49,6 +49,23 @@ const rolesOfWould = (c) => (c.order ? c.order.map((a) => a.role) : null);
 const LYDIA = "Skyrim.esm|0A2C8E", AELA = "Skyrim.esm|01A696";
 const beat = (scene, extra) => Object.assign({ scene, say: [{ who: "narrator", text: "..." }], end: true }, extra || {});
 
+{
+  const scenes = { TestOpening: { actors: [slot("M"), slot("F"), slot("M", { dominant: true })] } };
+  const story = { title: "Three travelers", cast: { guide: {}, scout: {}, hero: { id: "player" } },
+    start: "a", beats: { a: beat("TestOpening") } };
+  const check = (setup) => CC.check({ travelers: { ...story, setup } }, { scenes }).items;
+  const seatingErrors = (setup) => check(setup).filter((i) => i.level === "error" && /Actor positions|Dom actors/.test(i.where));
+  eq("invalid seating lists report both fields", seatingErrors({ positions: "player", dominant: "guide" }).map((i) => i.where),
+    ["script 'travelers' Actor positions", "script 'travelers' Dom actors"]);
+  eq("seating lists require strings", seatingErrors({ positions: [false], dominant: [42] }).length, 2);
+  eq("seating rejects unbound speech aliases", seatingErrors({ positions: ["partner"], dominant: ["narrator", "partner2"] })
+    .map((i) => i.msg.match(/'([^']+)'/)[1]), ["partner", "narrator", "partner2"]);
+  eq("seating takes the player and named cast roles", seatingErrors({ positions: ["hero", "guide", "scout"], dominant: ["player"] }), []);
+  const fitWarnings = (dominant) => check({ dominant }).filter((i) => i.level === "warn" && i.msg.includes("cannot match the opening scene"));
+  eq("two distinct Dom actors cannot fill one dominant slot", fitWarnings(["guide", "scout"]).length, 1);
+  eq("two names for the player count as one Dom actor", fitWarnings(["hero", "player"]).length, 0);
+}
+
 // ---------------------------------------------------------------- 1. FF with dom, the player as sub
 {
   const scenes = { TestStandFF: { actors: [slot("F"), slot("F")] } };

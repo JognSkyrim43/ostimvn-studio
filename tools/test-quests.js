@@ -496,6 +496,23 @@ async function extendTests() {
   ok(PR.forms(theirs).get(FAKE.lover.toLowerCase()).label.includes("Mock Lovers"), "plugin-read: the forms map names a faction");
   ok(tq.stages[2].fragment && tq.stages[2].fragment.script === "MockRomanceQuestFragments" && tq.stages[2].fragment.fn === "Fragment_2" && !tq.stages[0].fragment,
     "plugin-read: the quest's VMAD: stage 50 runs a script fragment", JSON.stringify(tq.stages));
+  const Esp = require(path.join(ROOT, "web/js/esp.js"));
+  const localized = Esp.parse(fakePlugin());
+  localized.tes4.flags |= 0x80;
+  let stringId = 0;
+  const tables = [{}, {}, {}];
+  for (const rec of localized.records) {
+    for (const field of rec.subs.filter((s) => ["FULL", "NNAM", "CNAM"].includes(s.type))) {
+      tables[field.type === "CNAM" ? 1 : 0][++stringId] = Esp.decode(field.data).replace(/\0+$/, "");
+      field.data = Uint8Array.of(stringId, 0, 0, 0);
+    }
+  }
+  const translated = await PR.read(Esp.serialize(localized), { name: FAKE.plugin, strings: tables });
+  ok(translated.localized && JSON.stringify(translated.quests) === JSON.stringify(theirs.quests)
+    && JSON.stringify(translated.npcs) === JSON.stringify(theirs.npcs)
+    && JSON.stringify(translated.factions) === JSON.stringify(theirs.factions)
+    && JSON.stringify(translated.topics) === JSON.stringify(theirs.topics),
+    "plugin-read: localized names, journal entries, objectives and topics use the right string table");
   // their scene at that stage: the fragment's calls, followed through their scripts (js/pex-read.js)
   const Pex = require(path.join(ROOT, "vendor/ostimvn-core/lib/pex-read.js"));
   const pexes = fakeScripts();

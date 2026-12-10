@@ -18,20 +18,17 @@
     let rows = [];          // [{ label, role, type, sex, dom }] while the panel is open (role: the cast role the row stands for;
                             // dom: "dom", "sub" or "" for either, saved as setup.dominant)
     let setMain = true;     // "new" with a main story for any pair: also give the main story the suggested pairing
+    let originalPairing, originalCount, placement;
 
     const all = () => Store.scripts();
     const eff = (id) => CheckCore.effective(all(), all()[id]);
     const name = (p) => BuildUtil.pairingName(p);
     const key = (p) => CheckCore.pairingKey(p);
 
-    // the actors of a story, one row per actor, each role once: setup.positions' roles first, then the player and the
-    // other cast roles (CheckCore.positionedRoles, as play mode's H.order); a partner as the second when n asks for two
-    // or more (n = 1: a solo story, the player alone)
+    // A pairing row can describe an unnamed actor. Only named roles can be saved as Dom.
     function actorRoles(id, n) {
-      const s = eff(id) || {};
-      const pos = CheckCore.castRoles(s).length ? CheckCore.positionedRoles(s) : ["player"];
-      if (pos.length < Math.min(2, n || 2)) pos.push("partner");
-      return Array.from({ length: Math.max(n || 0, pos.length) }, (_, i) => (typeof pos[i] === "string" ? pos[i] : null));
+      const pos = BuildUtil.positionRoles(eff(id) || {}, true);
+      return Array.from({ length: n }, (_, i) => pos[i] || null);
     }
     const roleLabel = (r, i) => (!r ? `Actor ${i + 1}` : r === "player" ? "Player" : r === "partner" ? "Partner" : r[0].toUpperCase() + r.slice(1));
     function actorLabels(id, n) { return actorRoles(id, n).map(roleLabel); }
@@ -68,7 +65,8 @@
       const own = (k, v) => { if (v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length && target.versionOf == null) delete target[k]; else target[k] = v; };
       const cast = Object.assign({}, e.cast); gone.forEach((r) => delete cast[r]);
       own("cast", cast);
-      const setup = clone(target.setup || e.setup);
+      const priorSetup = target.setup || e.setup;
+      const setup = priorSetup && clone(priorSetup);
       if (setup) {
         for (const k of ["positions", "dominant"]) if (Array.isArray(setup[k])) { setup[k] = setup[k].filter((r) => !gone.includes(r)); if (!setup[k].length) delete setup[k]; }
         own("setup", setup);
@@ -124,13 +122,18 @@
       const sid = Store.state.scriptId, mainId = ctx.mainOf(sid);
       if (!all()[sid]) return;
       mode = m; setMain = true;
-      const cur = CheckCore.pairingSlots(eff(m === "new" ? mainId : sid).pairing);
-      const n = cur ? cur.length : 2;
+      const source = eff(m === "new" ? mainId : sid);
+      const cur = CheckCore.pairingSlots(source.pairing);
+      const first = m === "edit" ? CheckCore.firstScene(source, Store.state.scenes) : null;
+      const n = cur?.length || first?.[1].actors?.length || 2;
       const slots = m === "edit" ? (cur || Array.from({ length: n }, () => ({ type: "npc", sex: "*" }))) : guessNew(mainId, n);
       const src = m === "edit" ? sid : mainId, roles = actorRoles(src, slots.length);
       rows = slots.map((x, i) => ({ label: roleLabel(roles[i], i), role: roles[i], type: x.type, sex: x.sex, dom: domOf(src, roles[i]) }));
+      originalPairing = key(CheckCore.pairingValue(slots));
+      originalCount = slots.length;
+      placement = { cast: {}, order: null, dom: null };
       ctx.rerender();
-      setTimeout(() => { const f = document.querySelector(".vpanel .vp-kind .on"); if (f) f.focus(); }, 0);
+      setTimeout(() => document.querySelector(m === "edit" ? ".vp-placement h4" : ".vpanel .vp-kind .on")?.focus(), 0);
     }
     function close() { if (!mode) return; mode = ""; rows = []; ctx.rerender(); }
 
@@ -150,9 +153,10 @@
       const editing = mode === "edit", isMain = sid === mainId;
       const sp = Store.state.typeSpelling || {};
       const value = () => CheckCore.pairingValue(rows.map((r) => ({ type: r.type, sex: r.sex })));
+      const pairingChanged = () => key(value()) !== originalPairing;
       const known = new Set(["npc"].concat(Store.state.actorTypes || []));
       const others = ctx.members(mainId).filter((id) => !(editing && id === sid));
-      const clash = () => others.find((id) => key(eff(id).pairing) === key(value()));
+      const clash = () => editing && !pairingChanged() ? null : others.find((id) => key(eff(id).pairing) === key(value()));
       const mainAny = !editing && eff(mainId).pairing == null;
       const mainGuess = () => { const n = rows.length; const p = ["M", "F", "MF", "FM", "MM", "FF"].find((x) => x.length === n && key(x) !== key(value()) && !others.some((id) => id !== mainId && key(eff(id).pairing) === key(x))); return p || null; };
 
@@ -163,7 +167,7 @@
       const mainRow = h("label", { class: "vp-main" }, mainBox, h("span"));
       function refresh() {
         const v = value(), c = clash();
-        nameEl.textContent = name(v);
+        nameEl.textContent = editing && !pairingChanged() && eff(sid).pairing == null ? "Any compatible actors" : name(v);
         note.textContent = "";
         note.className = "vp-note";
         if (c) { note.textContent = `This story already has a ${name(v)} version.`; note.classList.add("bad"); }
@@ -174,6 +178,85 @@
           mainRow.hidden = !g;
           if (g) mainRow.lastChild.textContent = `Make the main story for ${name(g)}. It is for any pair now, so it would always play first and this version never would.`;
         }
+        if (editing) drawPlacement();
+      }
+      const positionList = h("ol", { class: "vp-positions" });
+      const positionTools = h("div", { class: "vp-position-tools" });
+      const openingLabel = h("p", { class: "dim" });
+      const current = editing ? eff(sid) : null;
+      const positionPanel = editing ? h("section", { class: "vp-placement" },
+        h("h4", { text: "Actor positions and Dom", tabIndex: -1 }), openingLabel,
+        h("p", { class: "dim", text: "Move roles to the slots you want. OStim fits actors to the scene first, then gives Dom actors priority for dominant slots before using your order." }),
+        positionList, positionTools) : null;
+      function drawPlacement(focusRole, focusControl) {
+        const pairing = pairingChanged() ? value() : current.pairing;
+        const draft = { ...current, pairing, cast: { ...current.cast, ...placement.cast } };
+        if (placement.order) draft.setup = { ...draft.setup, positions: placement.order };
+        const opening = CheckCore.firstScene(draft, Store.state.scenes);
+        const slots = opening ? CheckCore.sceneSlots(opening[1]) : CheckCore.pairingSlots(pairing) || [];
+        const roles = BuildUtil.positionRoles(draft, true);
+        const actorCount = slots.length || Math.max(rows.length, roles.length);
+        const dom = placement.dom || (Array.isArray(current.setup?.dominant) ? current.setup.dominant : []);
+        const actor = (r) => draft.cast[r]?.id === "player" ? "player" : r;
+        const isDom = (r) => dom.some((d) => actor(d) === actor(r));
+        const needNames = roles.length < actorCount;
+        openingLabel.textContent = opening ? "Opening scene · " + BuildUtil.sceneName(opening[0]) : "Pick an opening scene to see its slot types.";
+        positionList.textContent = "";
+        for (let i = 0; i < actorCount; i++) {
+          const role = roles[i];
+          const move = (delta, direction) => h("button", { text: direction, disabled: !role || !roles[i + delta] || i + delta >= actorCount,
+            "aria-label": `Move ${roleLabel(role, i)} ${direction.toLowerCase()}`, onclick: () => {
+              [roles[i], roles[i + delta]] = [roles[i + delta], roles[i]];
+              placement.order = roles.slice(0, actorCount);
+              drawPlacement(role, direction);
+            } });
+          const domBox = h("input", { type: "checkbox", checked: !!role && isDom(role), disabled: !role, "aria-label": `Dom for ${roleLabel(role, i)}`,
+            onchange: (e) => {
+              placement.dom = roles.slice(0, actorCount).filter((r) => r === role ? e.target.checked : isDom(r));
+              drawPlacement(role, "Dom");
+            } });
+          const up = move(-1, "Up"), down = move(1, "Down");
+          positionList.append(h("li", {},
+            h("span", { text: `Slot ${i + 1} · ${CheckCore.slotName(slots[i], sp)} → ${role || "OStim chooses"}` }),
+            opening && slots[i]?.dom ? h("span", { class: "dim", text: "Dominant slot" }) : null,
+            h("span", { class: "vp-position-actions" }, h("label", { class: "chk" }, domBox, "Dom"), up, down)));
+          if (role && role === focusRole) {
+            const buttons = focusControl === "Up" ? [up, down] : [down, up];
+            (focusControl === "Dom" ? domBox : buttons.find((b) => !b.disabled))?.focus();
+          }
+        }
+        positionTools.textContent = "";
+        if (needNames) positionTools.append(
+          h("p", { class: "dim", text: "Partner and Partner 2 can speak using those names. To place them or set Dom, give the actors cast roles." }),
+          h("button", { class: "add", text: "Add cast roles for open slots", onclick: () => {
+            let number = 1;
+            for (let i = roles.length; i < actorCount; i++) {
+              while (Object.hasOwn(draft.cast, "actor" + number)) number++;
+              placement.cast["actor" + number++] = {};
+            }
+            drawPlacement();
+            positionList.querySelector("input:not(:disabled)")?.focus();
+          } }));
+        const pinned = placement.order || BuildUtil.positionRoles(current);
+        if (pinned.length || (placement.order === null && current.setup?.positions !== undefined))
+          positionTools.append(h("button", { text: "Reset to automatic order", onclick: () => { placement.order = []; drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
+        if (pinned.length < Math.min(roles.length, actorCount))
+          positionTools.append(h("button", { text: "Use this order", onclick: () => { placement.order = roles.slice(0, actorCount); drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
+        if (dom.length || (placement.dom === null && current.setup?.dominant !== undefined))
+          positionTools.append(h("button", { text: "Clear Dom selections", onclick: () => { placement.dom = []; drawPlacement(); positionPanel.querySelector("h4").focus(); } }));
+      }
+
+      function savePlacement(s) {
+        if (Object.keys(placement.cast).length) s.cast = { ...current.cast, ...placement.cast };
+        if (placement.order === null && placement.dom === null) return;
+        const setup = { ...(s.setup ?? current.setup) };
+        for (const [key, roles] of [["positions", placement.order], ["dominant", placement.dom]]) {
+          if (roles === null) continue;
+          if (roles.length) setup[key] = roles;
+          else delete setup[key];
+        }
+        if (Object.keys(setup).length || s.versionOf != null) s.setup = setup;
+        else delete s.setup;
       }
       const list = h("div", { class: "vp-rows" });
       function drawRows() {
@@ -213,7 +296,7 @@
             h("span", { class: "vp-actor", text: r.label }),
             h("div", { class: "vp-who" }, kind, who, count, other),
             h("div", { class: "vp-sexwrap" }, h("span", { class: "dim", text: "Sex" }), seg),
-            rows.length > 1 ? h("div", { class: "vp-sexwrap" }, h("span", { class: "dim", text: "Role" }), doms) : null,
+            !editing && rows.length > 1 ? h("div", { class: "vp-sexwrap" }, h("span", { class: "dim", text: "Role" }), doms) : null,
             rows.length > 1 ? h("button", { class: "x", text: "Remove", title: "Leave this actor out", onclick: () => {
               rows.splice(i, 1);
               // one actor left: a solo story, and in game that actor is always the player (OStim VN needs the player in the scene)
@@ -233,15 +316,17 @@
         const v = value();
         if (editing) {
           const s = all()[sid], was = s.pairing;
-          if (isMain && rows.length < (CheckCore.pairingSlots(was) || []).length) keepInherited(sid);
-          s.pairing = v;
-          saveDominant(s, sid);
-          dropLeftOut(s, sid);
+          const changedPairing = pairingChanged();
+          const reduced = changedPairing && rows.length < originalCount;
+          if (isMain && reduced) keepInherited(sid);
+          if (changedPairing) s.pairing = v;
+          savePlacement(s);
+          if (reduced) dropLeftOut(s, sid);
           ctx.changed(sid);
           // a version whose id was made from its old name follows the new name
           const slugOf = (p) => name(p).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
           const oldId = mainId + "-" + slugOf(was);
-          if (!isMain && (sid === oldId || sid === ctx.scopedId(oldId))) {
+          if (changedPairing && !isMain && slugOf(was) !== slugOf(v) && (sid === oldId || sid === ctx.scopedId(oldId))) {
             const to = ctx.freeId(mainId + "-" + slugOf(v));
             if (!ctx.renameScript(sid, to)) Store.select(to);
           }
@@ -261,6 +346,7 @@
           return;
         }
         mode = ""; rows = []; ctx.rerender();
+        ctx.refreshStory();
       };
       const anyBtn = editing && isMain && eff(sid).pairing != null
         ? h("button", { class: "link", text: "Make it for anyone (no check)", title: "Remove the pairing: the story plays with any actors, any number",
@@ -268,9 +354,10 @@
 
       const box = h("section", { class: "vpanel", "aria-label": editing ? "Who this is for" : "New version" },
         h("h3", { text: editing ? (isMain ? "Who the main story is for" : "Who this version is for") : "New version: who is it for?" }),
-        h("p", { class: "dim", text: "One row per actor, in any order: OStim VN puts each actor in the scene slot that fits them, and Dom actors in the scene's dominant slot." +
-          (editing ? "" : " The new version starts as a copy of the main story's scene steps and lines.") }),
-        list, addRow,
+        editing ? h("p", { class: "dim", text: "Choose who can play this story, who goes in each animation slot, and which actors are Dom." })
+          : h("p", { class: "dim", text: "The new version starts as a copy of the main story's scene steps and lines. OStim VN fits actors to the scene and gives Dom actors priority for dominant slots." }),
+        positionPanel,
+        editing ? h("details", { class: "vp-pairing" }, h("summary", { text: "Pairing · who can play" }), list, addRow) : [list, addRow],
         mainAny ? mainRow : null,
         h("div", { class: "vp-foot" }, h("span", { class: "dim", text: editing ? "Name: " : "This version: " }), nameEl, note, h("span", { class: "grow" }), anyBtn, go,
           h("button", { text: "Cancel", onclick: close })));

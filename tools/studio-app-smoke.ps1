@@ -107,7 +107,8 @@ try {
 	Check (@($types) -contains "Wolf") "/api/actor-types lists the Data folder's actor type"
 	$det = Get-Json "http://127.0.0.1:8778/api/app/detect"
 	$found = @($det.instances | Where-Object { $_.name -eq "OSV Smoke Instance" })
-	Check ($found.Count -eq 1 -and $found[0].ostim -eq $true -and $found[0].selectedProfile -eq "Default") "the fake global MO2 instance is found, with OStim and its profile"
+	Check ($found.Count -eq 1 -and $found[0].selectedProfile -eq "Default" -and
+		$found[0].profileReadiness.Default.scenes -eq $true -and $found[0].profileReadiness.Default.ostimVn -eq $false) "the fake global MO2 instance reports readiness for its Default profile"
 	try {
 		Invoke-WebRequest -UseBasicParsing -Method Post -ContentType "application/json" -Headers @{ Origin = "https://evil.example" } -Body '{"dir":"x"}' "http://127.0.0.1:8778/api/studio/new" | Out-Null
 		Check $false "a write from another origin is refused"

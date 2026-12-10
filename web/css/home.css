@@ -75,7 +75,6 @@ button.big { padding: 9px 18px; font-size: 14px; font-weight: 600; }
 .hm-choice span:last-child { color: var(--dim); line-height: 1.4; }
 .hm-choice:hover, .hm-choice:focus-visible { border-color: var(--acc); }
 button.link { background: transparent; border: 0; color: var(--dim); text-decoration: underline; padding: 4px 0; align-self: flex-start; }
-.hm-skip { margin-top: 2px; }
 
 /* ---------------------------------------------------------------- the guide's coach marks */
 .tour-ring { position: fixed; z-index: 45; pointer-events: none; border: 2px solid var(--acc); border-radius: 8px;

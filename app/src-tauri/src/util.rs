@@ -113,6 +113,17 @@ pub fn path_ci(d: &Path, parts: &[&str]) -> Option<PathBuf> {
     Some(cur)
 }
 
+/// Find a file in a directory, ignoring its name's case.
+pub fn file_ci(dir: &Path, name: &str) -> Option<PathBuf> {
+    let exact = dir.join(name);
+    if exact.is_file() {
+        return Some(exact);
+    }
+    std::fs::read_dir(dir).ok()?.flatten().find_map(|e| {
+        (e.file_name().to_string_lossy().eq_ignore_ascii_case(name) && e.path().is_file()).then(|| e.path())
+    })
+}
+
 /// Every file below `dir` (sorted per folder), recursively.
 pub fn walk_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
