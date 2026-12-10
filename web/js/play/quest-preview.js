@@ -41,29 +41,32 @@
     if (!QC.storiesOf(st).length) { state = QC.talk(m, state, a.quest, a.start, "end"); syncOut(); render(); return; }
     const c = choice || (a.choices && a.choices[0]);
     if (!c || !c.id) { state = QC.talk(m, state, a.quest, a.start, "refused"); render(); return; }
-    // the story plays for the player and this actor, the version that fits them now
+    // The quest speaker and the other required named actors enter together.
     const npc = m.npcs[st.npc] || {};
-    pending = { quest: a.quest, start: a.start, story: c.id, picked: c.story };
-    H.sexes = c.solo ? [{ type: "npc", sex: opts.playerSex }] : slotsFor(a, npc, c.id);
-    H.pairingFor = c.id;   // the play page keeps this pick (it sets its own only for a story it is not set for)
-    // the actor of the start plays the story's partner: its cast roles, or "partner" for a story with no cast
-    if (H.names && npc.name) {
-      const s = Store.scripts()[c.id] || {}, cast = isObj(s.cast) ? Object.keys(s.cast).filter((r) => r !== "player" && !(isObj(s.cast[r]) && s.cast[r].id === "player")) : [];
-      for (const r of cast.length ? cast : ["partner"]) H.names[r] = npc.name;
+    const story = CheckCore.effective(Store.scripts(), Store.scripts()[c.id]);
+    const order = H.order(story);
+    const cast = [{ player: true, type: "npc", sex: opts.playerSex }, {
+      ...BuildUtil.characterSlot(npc), id: npc.id, name: npc.name, type: a.npcType || QC.actorType(npc),
+    }];
+    for (const role of CheckCore.castRoles(story)) {
+      const binding = story.cast[role];
+      if (!binding?.id || binding.optional || cast.length >= 5 || cast.some((x) => x.id?.toLowerCase() === binding.id.toLowerCase())) continue;
+      const actor = Store.npc(binding.id);
+      cast.push({ ...BuildUtil.characterSlot(actor), id: binding.id, name: actor?.name });
     }
+    const bound = CheckCore.bindCast(story, cast);
+    const unmatched = cast.map((_, i) => i).filter((i) => i && !Object.values(bound.roles).includes(i));
+    pending = { quest: a.quest, start: a.start, story: c.id, picked: c.story };
+    const pairing = CheckCore.pairingSlots(story.pairing);
+    H.names = {};
+    H.sexes = c.solo ? [cast[0]] : order.map((role, i) => {
+      const actor = cast[role === "player" ? 0 : bound.roles[role] ?? unmatched.shift()];
+      if (actor?.name && !story.cast?.[role]?.id) H.names[role] = actor.name;
+      return { type: actor?.type || pairing?.[i]?.type || "npc", sex: actor?.sex || pairing?.[i]?.sex || "*" };
+    });
+    H.pairingFor = c.id;   // the play page keeps this pick (it sets its own only for a story it is not set for)
     render();
     Store.play(c.id, "");
-  }
-  /** the play host's pairing switch for the player and the actor: a human pair is [player, actor]; with a creature,
-      the slots of the version that plays, the creature in its type's slot (the DLL seats it there) */
-  function slotsFor(a, npc, id) {
-    const type = a.npcType || QC.actorType(npc), sex = npc.female === false ? "M" : npc.female === true ? "F" : type === "npc" ? "F" : "*";
-    const player = { type: "npc", sex: opts.playerSex }, actor = { type, sex };
-    if (type === "npc") return [player, actor];
-    const s = Store.scripts()[id];
-    const sl = s && window.CheckCore ? CheckCore.pairingSlots(CheckCore.effective(Store.scripts(), s).pairing) : null;
-    if (!sl || sl.length !== 2) return [player, actor];
-    return sl[0].type === type && sl[1].type !== type ? [actor, player] : [player, actor];
   }
   /** the story on screen ended: completed (its end beat) or not (the scene ended first) */
   function ended(completed, beat) {

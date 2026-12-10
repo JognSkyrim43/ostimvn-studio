@@ -53,13 +53,18 @@
   /** the creature type a found character likely has (QuestCore.guessType); "" when it looks human or nothing matches
       (the author picks the kind in Actors) */
   const guessType = (c) => QC.guessType(c && c.race, Store.state.actorTypes || []);
-  /** Find a character in the load order by name or base NPC id. Returns the actor key or "". */
-  function pickActor() {
+  /** Find a character in the load order by name or base NPC id. */
+  let characterPicker;
+  function pickCharacter(exclude = new Set()) {
+    if (characterPicker) return characterPicker;
+    characterPicker = searchCharacters(exclude).finally(() => { characterPicker = null; });
+    return characterPicker;
+  }
+  function searchCharacters(exclude) {
     return new Promise((resolve) => {
-      const m = Store.quests(true);
       const q = h("input", { placeholder: "Name or NPC id", "aria-label": "Character name" });
       const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim", "aria-live": "polite" });
-      let result = "", timer = 0, searching = null, shown = null, request = 0;
+      let result = null, timer = 0, searching = null, shown = null, request = 0;
       const d = U().dialog("Add an actor", h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => resolve(result));
       const search = () => (searching = (async () => {
         const asked = q.value.trim();
@@ -80,27 +85,16 @@
           return;
         }
         if (token !== request || asked !== q.value.trim()) return;
-        const found = data.list.filter((c) => QC.CHAR.test(c.id));
+        const found = data.list.filter((c) => QC.CHAR.test(c.id) && !exclude.has(c.id.toLowerCase()));
         if (!found.length && isId) q.setAttribute("aria-invalid", "true");
         note.textContent = (data.source.startsWith("Demo data") ? "Demo data. " : "") + (found.length
           ? "Pick an actor, or press Enter for the first result."
           : "No match in your load order. Check the spelling or type the NPC id.");
         for (const c of found) {
-          const b = h("button", { class: "qm-pick", role: "listitem" }, h("b", { text: c.name || c.id }), h("span", { class: "dim", text: " " + c.id }));
+          const b = h("button", { class: "qm-pick", role: "listitem", title: c.id }, h("b", { text: c.name || c.id }),
+            h("span", { class: "dim", text: " · " + U().npcDetails(c) }));
           b.onclick = () => {
-            const same = Object.keys(m.npcs).find((k) => (m.npcs[k].id || "").toLowerCase() === c.id.toLowerCase());
-            if (same) result = same;
-            else {
-              result = slug(c.name || "npc", (k) => !!m.npcs[k], "npc");
-              const n = { id: c.id, name: c.name || c.id };
-              if (typeof c.ref === "string" && QC.CHAR.test(c.ref)) n.ref = c.ref;
-              if (typeof c.female === "boolean") n.female = c.female;
-              if (typeof c.unique === "boolean") n.unique = c.unique;
-              const t = c.creature ? guessType(c) : "";
-              if (t) n.type = t;
-              m.npcs[result] = n;
-              Store.questsChanged({ structural: true });
-            }
+            result = c;
             d.close();
           };
           list.append(b);
@@ -127,6 +121,24 @@
       });
       q.focus(); search();
     });
+  }
+  /** Add the selected character to the quest's actor list. Returns its key or "". */
+  async function pickActor() {
+    const m = Store.quests(true);
+    const c = await pickCharacter();
+    if (!c) return "";
+    const same = Object.keys(m.npcs).find((k) => (m.npcs[k].id || "").toLowerCase() === c.id.toLowerCase());
+    if (same) return same;
+    const key = slug(c.name || "npc", (k) => !!m.npcs[k], "npc");
+    const n = { id: c.id, name: c.name || c.id };
+    if (typeof c.ref === "string" && QC.CHAR.test(c.ref)) n.ref = c.ref;
+    if (typeof c.female === "boolean") n.female = c.female;
+    if (typeof c.unique === "boolean") n.unique = c.unique;
+    const t = c.creature ? guessType(c) : "";
+    if (t) n.type = t;
+    m.npcs[key] = n;
+    Store.questsChanged({ structural: true });
+    return key;
   }
   function actorSelect(value, onchange, none) {
     const m = model();
@@ -232,7 +244,12 @@
     }
     if (!Object.keys(m.npcs).length) actors.append(h("p", { class: "dim pad", text: "Add the actors your quests use: humans, creatures, or someone in a creature form." }));
     const addQ = h("button", { class: "add", text: "+ New quest", onclick: newQuest });
-    const addP = h("button", { class: "add", text: "+ Add actor", onclick: async () => { await pickActor(); render(); } });
+    const addP = h("button", { class: "add", text: "+ Add actor", onclick: async () => {
+      const key = await pickActor();
+      const st = extendCtx(m).current().st;
+      if (key && st && !st.npc) { st.npc = key; fitStart(m, st); changedStart(st); }
+      else render();
+    } });
     const addG = h("button", { class: "add", text: "+ Anyone of a kind", title: "Any flame atronach, any troll: an actor that is anyone of some races or keywords (no map marker)", onclick: () => groupDialog("") });
     const checks = h("div", { class: "qm-checks", "aria-live": "polite" });
     fillChecks(checks, check);
@@ -410,8 +427,9 @@
       b.onclick = () => { if (p === "any") delete w.pairing; else w.pairing = p; changed(true); };
       seg.append(b);
     }
-    const label = creature ? `Who (the player, with ${QC.actorLabel(m, st.npc)})` : "Who (the player and the actor)";
-    return h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: label }), seg);
+    const label = creature ? `Who can start with ${QC.actorLabel(m, st.npc)}` : "Who can start this conversation";
+    return h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: label }), seg,
+      QC.storiesOf(st).length ? h("span", { class: "qm-help", text: "Set the full cast in Stories → Actor positions and Dom. Other required named actors must be nearby when the story starts." }) : null);
   }
   /** rows of { name: value } for flags: conditions (op + number) or changes (set / add / subtract) */
   function flagRows(obj, kind, onSet) {
@@ -1058,6 +1076,7 @@
   }
 
   window.QuestMode = {
+    pickCharacter,
     init(store, el) {
       Store = store; root = el;
       el.classList.add("qm");

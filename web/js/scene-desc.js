@@ -690,12 +690,12 @@ function matches(rec, N, q) {
 const POSE = [["allfours", "is on all fours"], ["handstanding", "does a handstand"], ["upsidedown", "is upside down"], ["suspended", "is held up off the ground"],
   ["lyingback", "lies on the back"], ["layingback", "lies on the back"], ["lyingfront", "lies face down"], ["lyingside", "lies on the side"],
   ["bendover", "bends over"], ["squatting", "squats"], ["kneeling", "kneels"], ["sitting", "sits"], ["standing", "stands"]];
-function roles(rec, full) {
+function roles(rec, full, poseNames) {
   const acts = rec.actors || [], n = acts.length;
   const tagsOf = (i) => new Set(((rec.actorTags || [])[i] || []).map((t) => String(t).toLowerCase()));
   const actions = (rec.actions || []).filter((a) => a && Number.isInteger(a.actor) && a.actor >= 0 && a.actor < n);
   if (!n || (!(rec.actorTags || []).some((l) => l && l.length) && !actions.length)) return [];
-  const names = namesFor(rec), lbl = (i) => "actor " + i;
+  const names = namesFor(rec), lbl = (i) => poseNames?.[i] || "actor " + i;
   const T = acts.map((_, i) => tagsOf(i));
   const tops = [], bottoms = [];
   T.forEach((t, i) => { if (t.has("ontop")) tops.push(i); if (t.has("onbottom")) bottoms.push(i); });
@@ -717,6 +717,7 @@ function roles(rec, full) {
     if (p) parts.push(p);
     if (t.has("facingaway")) parts.push(n === 2 ? `facing away from ${lbl(1 - i)}` : "facing away");
     if (t.has("spreadlegs")) parts.push("legs spread");
+    if (poseNames) return parts.join(", ");
     const words = [];
     // who moves: the performer when OStim names one (cowgirl: the woman on top), else the action's actor
     const leads = [...new Set(actions.filter((a) => sexual.has(a.type) && (Number.isInteger(a.performer) ? a.performer : a.actor) === i && a.target !== a.actor).map((a) => a.type))];

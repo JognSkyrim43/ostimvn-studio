@@ -28,17 +28,23 @@ function eq(name, got, want) {
 function loadBrowser(file, extra, source = (filename) => fs.readFileSync(path.join(root, filename), "utf8")) {
   const standIns = require("../vendor/ostimvn-core/overlay/js/stand-ins.js");
   const window = Object.assign({ CheckCore: CC, OsvStandIns: standIns, OsvSpec: require("../web/js/spec.js"), OsvCheckScenes: require("../web/js/check-scenes.js"), addEventListener() {} }, extra || {});
-  const ctx = vm.createContext({ window, self: window, CheckCore: window.CheckCore, BuildUtil: { mainLang: () => "en" }, OsvStandIns: require("../vendor/ostimvn-core/overlay/js/stand-ins.js"),
+  const ctx = vm.createContext({ window, self: window, CheckCore: window.CheckCore, Store: window.Store, OsvStandIns: standIns,
+    ScriptText: require("../web/js/script-text.js"),
     location: { origin: "http://x", search: "" }, console, setTimeout, clearTimeout, setInterval, clearInterval });
+  vm.runInContext(source("web/js/build/util.js"), ctx);
+  ctx.BuildUtil = window.BuildUtil;
   vm.runInContext(source(file), ctx);
   return window;
 }
 function studio(scripts, scenes) {
-  const Store = { state: { scenes, pack: null }, scripts: () => scripts };
-  const w = loadBrowser("web/js/play/host.js");
+  const Store = previewStore(scripts, scenes);
+  const w = loadBrowser("web/js/play/host.js", { Store });
   w.PlayHost.init(Store, null);
   const wp = loadBrowser("web/js/play/wouldplay.js").WouldPlay;
   return { H: w.PlayHost, W: wp };
+}
+function previewStore(scripts, scenes) {
+  return { state: { scenes, pack: null }, scripts: () => scripts, quests: () => null, npc: () => null, loadCastNpcs: async () => {} };
 }
 const slot = (sex, extra) => Object.assign({ intendedSex: sex === "M" ? "male" : sex === "F" ? "female" : null }, extra || {});
 // the role names in slot order of a host pick
@@ -371,6 +377,23 @@ async function testPreviewOpenings() {
   }
 }
 
+async function testNamedSeats() {
+  const scenes = { Opening: { actors: [slot("F", { dominant: true }), slot("M"), slot("F")] } };
+  const scripts = { s: { title: "At the table", start: "a", beats: { a: beat("Opening") },
+    cast: { first: { id: AELA }, second: { id: LYDIA } }, setup: { positions: ["first", "player", "second"], dominant: ["first"] } } };
+  const Store = previewStore(scripts, scenes);
+  Store.npc = (id) => ({ name: id === AELA ? "Aela" : "Lydia" });
+  const { PlayHost: host } = loadBrowser("web/js/play/host.js", { Store });
+  host.init(Store, null);
+  try {
+    const state = await host.start("s", "", false, undefined, [{ sex: "F" }, { sex: "M" }, { sex: "F" }]);
+    eq("the preview keeps bound names and roles after seating", state?.actors.map((a) => a.name), ["Aela", "Player", "Lydia"]);
+    eq("the overlay receives the named role bindings", state?.roles, { first: state?.actors[0].formId, second: state?.actors[2].formId });
+  } finally {
+    host.drop();
+  }
+}
+
 async function testOrdinaryStarts() {
   const compareAt = process.argv.indexOf("--compare-start-base");
   const base = process.argv[compareAt + 1];
@@ -387,8 +410,8 @@ async function testOrdinaryStarts() {
   }
 
   async function previewStory(script, core, read) {
-    const Store = { state: { scenes, pack: null }, scripts: () => ({ start: script }) };
-    const { PlayHost: host } = loadBrowser("web/js/play/host.js", { CheckCore: core }, read);
+    const Store = previewStore({ start: script }, scenes);
+    const { PlayHost: host } = loadBrowser("web/js/play/host.js", { CheckCore: core, Store }, read);
     host.init(Store, null);
     host.sexes = "MF";  // the male player is supplied first, paired with a woman
     try {
@@ -416,7 +439,7 @@ async function testOrdinaryStarts() {
   }
 }
 
-testPreviewOpenings().then(testOrdinaryStarts).then(() => {
+testPreviewOpenings().then(testOrdinaryStarts).then(testNamedSeats).then(() => {
   console.log(failed ? `${failed} failed, ${passed} passed` : `OK (${passed} passed)`);
   process.exitCode = failed ? 1 : 0;
 }).catch((error) => { console.error(error); process.exitCode = 1; });

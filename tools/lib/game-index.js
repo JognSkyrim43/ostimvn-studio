@@ -15,7 +15,7 @@
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const { configured } = require("./snapshot.js");
 
-const VERSION = 1;
+const VERSION = 3;
 const OFFICIAL = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm"];
 const WANT = new Set(["NPC_", "LCTN", "QUST"]);
 const hex6 = (n) => (n & 0xffffff).toString(16).toUpperCase().padStart(6, "0");
@@ -321,7 +321,10 @@ function readPlugin(file, name, layers, language, dialogue) {
         if (type === "NPC_") {
           const acbs = first(subs, "ACBS"), rn = first(subs, "RNAM");
           const fl = acbs && acbs.data.length >= 4 ? acbs.data.readUInt32LE(0) : 0;
-          npcs.push({ id, edid, name: lstr(first(subs, "FULL"), "strings"), female: !!(fl & 1), unique: !!(fl & 0x20), race: rn && rn.data.length >= 4 ? idOf(rn.data.readUInt32LE(0)) : "", override });
+          const follower = subs.some((s) => s.type === "SNAM" && s.data.length >= 5 && s.data.readInt8(4) >= 0 &&
+            idOf(s.data.readUInt32LE(0)).toLowerCase() === "skyrim.esm|05c84d");
+          npcs.push({ id, edid, name: lstr(first(subs, "FULL"), "strings"), female: !!(fl & 1), unique: !!(fl & 0x20),
+            race: rn && rn.data.length >= 4 ? idOf(rn.data.readUInt32LE(0)) : "", follower, override });
         } else if (type === "LCTN") {
           places.push({ id, edid, name: lstr(first(subs, "FULL"), "strings"), override });
         } else if (type === "QUST") {

@@ -53,9 +53,9 @@
         const demo = result.source.startsWith("Demo data") ? " (demo data)" : "";
         if (exact.length === 1 && (isId || commit)) {
           if (commit) { id.value = exact[0].id; save(exact[0].id); }
-          note(exact[0].name + demo);
+          note(exact[0].name + " · " + BuildUtil.npcDetails(exact[0]) + demo);
         } else if (hits.length && !isId) {
-          for (const npc of hits) list.append(h("option", { value: npc.id, label: npc.name + demo }));
+          for (const npc of hits) list.append(h("option", { value: npc.id, label: [npc.name, BuildUtil.npcDetails(npc)].join(" · ") + demo }));
           note("Choose a match" + demo, commit);
         } else {
           note("No match in load order" + demo + ". Check the spelling or type the NPC id.", true);
@@ -91,7 +91,7 @@
     out.push(["Plays", tr.map((t) => ({ scene: "with its start scene", manual: anyone ? "from the panel, with any partner" : "from the panel", quest: "from a quest", test: "as a dev test" }[t] || t)).join(", ")]);
     if (s.public === true || hasAudience(s)) out.push(["Audience", "Public"]);
     const roles = Object.keys(s.cast || {});
-    if (roles.length) out.push(["Cast", roles.join(", ")]);
+    if (roles.length) out.push(["Cast", roles.map((r) => BuildUtil.roleName(s, r, Store.state.scriptId)).join(", ")]);
     const rq = Object.keys(s.requires || {});
     if (rq.length) out.push(["Only if", rq.join(", ")]);
     if (s.priority != null) out.push(["Priority", String(s.priority)]);
@@ -245,7 +245,7 @@
     // the whole story: moans, and where a climax leads (view/js/actions.js, docs/reference.md section 9d)
     function during() {
       const who = ["everyone", "player"].concat(Object.keys(s.cast || {}).filter((r) => r !== "player"), ["partner", "partner2"]);
-      const name = (w) => (w === "everyone" ? "Anyone" : w === "player" ? "Player" : w === "partner" ? "Partner" : w === "partner2" ? "Partner 2" : w);
+      const name = (w) => w === "everyone" ? "Anyone" : BuildUtil.roleName(s, w, Store.state.scriptId);
       const m = s.mute, custom = m != null && typeof m === "object";
       const msel = h("select", { "aria-label": "Moans", disabled: custom, onchange: () => { if (msel.value === "") delete s.mute; else s.mute = true; ch(); } },
         [["", "as OStim plays them"], ["true", "muted for everyone"]].map(([v, t]) => h("option", { value: v, text: t, selected: String(m === true ? true : "") === v })));

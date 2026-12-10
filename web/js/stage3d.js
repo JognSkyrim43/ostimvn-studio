@@ -158,18 +158,18 @@ export async function createStage(el, opts = {}) {
     recolor();
   }
   const extras = [];
-  /** the type labels over creature slots: one sprite per rig actor (a.label), and a line in the placeholder card */
+  /** Labels above the rigs and a slot list when clips are unavailable. */
   function relabel() {
     P.rig.forEach((a, ai) => {
-      const x = slots[ai], want = isCreature(x) ? x.label : "";
+      const want = slots[ai]?.label || "";
       if (a.label && a.label.userData.text === want) return;
       if (a.label) { scene.remove(a.label); a.label.material.map.dispose(); a.label.material.dispose(); a.label = null; }
       if (!want) return;
       a.label = labelSprite(want, "#cfe3c8", 64); a.label.renderOrder = 10; scene.add(a.label);
     });
     placeLabels();
-    const cl = slots.map((x, i) => (isCreature(x) ? `actor ${i + 1}: ${x.label}` : "")).filter(Boolean);
-    phSlots.textContent = cl.length ? "Creature slots · " + cl.join(", ") : "";
+    const cl = slots.map((x, i) => x.label ? `Slot ${i + 1} · ${x.label}` : "").filter(Boolean);
+    phSlots.textContent = cl.join("  /  ");
     phSlots.hidden = !cl.length;
   }
   const lv = new THREE.Vector3();
