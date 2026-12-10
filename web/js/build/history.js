@@ -51,6 +51,19 @@
     if (window.BuildScenePick && BuildScenePick.isOpen()) BuildScenePick.close();   // its last edits become an entry
     if (pending) commit();
   }
+
+  function snapshot() {
+    flush();
+    return { at, stack: stack.map((entry) => ({ ...entry, typing: null })) };
+  }
+
+  function resume(saved) {
+    // A settings trip can outlast an edit from another Studio window or tool.
+    if (!saved?.stack?.[saved.at] || saved.stack[saved.at].files !== Store.snapshot()) return;
+    ({ stack, at } = saved);
+    lastSel = sel();
+    emit();
+  }
   function apply(files, want) {
     const ae = document.activeElement, key = ae && ae.dataset ? ae.dataset.key || "" : "";
     restoring = true;
@@ -106,7 +119,7 @@
       addEventListener("keydown", onKey);
       reset();
     },
-    undo, redo, canUndo, canRedo, reset, flush, labels,
+    undo, redo, canUndo, canRedo, reset, flush, labels, snapshot, resume,
     /** names the newest entry (the live MCP: one entry per AI action) */
     labelTop(label) { flush(); if (at > 0) { stack[at].label = label; emit(); } },
     onState(fn) { listeners.push(fn); },
