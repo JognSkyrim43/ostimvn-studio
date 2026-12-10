@@ -209,7 +209,7 @@
           if (!made()) return ai ? "Your AI app hasn't made a quest with a story yet. Ask it again, or make it by hand." : "Some steps were skipped: the mod has no quest start that plays a story yet.";
           const [, st] = lib.storyStarts()[0];
           const how = st.interact != null ? `look at ${lib.npcName(st)} and press ${lib.txt(st.interact) || "the prompt"}` : st.spell != null ? `cast ${lib.txt(st.spell) || "your spell"} at ${lib.npcName(st)}` : `talk to ${lib.npcName(st)} and pick ${q(lib.txt(st.say))}`;
-          return `In game, ${how}.` + (!ctx.data.did.export ? " Export it from the Mod menu when you are ready." : ctx.data.did.installed || !(S().app && S().app.mo2Mods) ? "" : " Install into MO2 in the Export window puts it in Mod Organizer 2.") + " Guide at the top starts this again.";
+          return `In game, ${how}.` + (!ctx.data.did.export ? " Export it from the Mod menu when you are ready." : ctx.data.did.installed || !(S().app && S().app.mo2Mods) ? "" : " Install into MO2 in the Export window puts it in Mod Organizer 2.") + " Open Guide at the top to run the tutorial again.";
         },
         get action() { return made() ? null : ai ? { label: "Make it by hand", run: () => window.Tour && Tour.switchTo("hand") } : { label: "Go to what's missing", run: () => window.Tour && Tour.recover(true) }; },
         done: () => false,
@@ -270,7 +270,7 @@
       },
       done: (ctx) => {
         const s = lib.story(ctx);
-        return lib.onMod(ctx) && !!s && (s.pairing != null || ctx.data.anyPair || lib.sceneBeats(s).length > 0);
+        return lib.onMod(ctx) && !!s && (s.pairing != null || Object.keys(s.cast || {}).length > 0 || ctx.data.anyPair || lib.sceneBeats(s).length > 0);
       },
       // Any pair is a fine answer too: once a story is there, this step's result stays
       kept: (ctx) => lib.onMod(ctx) && Object.keys(lib.stories()).length > 0,

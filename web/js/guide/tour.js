@@ -123,7 +123,6 @@
   function next() {
     if (!cur) return;
     enter(cur.i + 1);
-    if (cur?.path === "hand" && cur.already) advanceAfter(1200);
   }
   function advanceAfter(delay) {
     const active = cur, at = cur.i;
@@ -221,8 +220,8 @@
     const total = list.filter((s) => !s.final).length;
     // the last card offers a way on when the mod isn't finished: then it isn't "All done"
     const n = step.final ? (step.action ? "End of the guide" : "All done") : `Step ${cur.i + 1} of ${total}`, title = val(step.title, ctx);
-    const text = a ? a.text : val(step.text, ctx);
     const done = ctx.justDone || cur.already;
+    const text = a ? a.text : done ? "" : val(step.text, ctx);
     const state = done ? h("p", { class: "tour-ok", text: ctx.justDone ? "✓ Done" : "✓ Already done" }) : null;
     const foot = h("div", { class: "tour-foot" });
     if (a) foot.append(h("button", { class: "primary", text: a.label, onclick: act(() => Promise.resolve(a.run()).then(check)) }));
@@ -250,7 +249,7 @@
       h("h3", { text: title }),
       cur.note && !a ? h("p", { class: "tour-note-back", text: cur.note }) : null,
       text ? h("p", { class: "tour-text", text }) : null,
-      !a && step.body ? step.body(ctx) : null,
+      !a && !done && step.body ? step.body(ctx) : null,
       state, foot].filter(Boolean));
     pill.textContent = "";
     pill.append(h("span", { class: "tour-n", text: step.final ? "Guide" : `${cur.i + 1}/${total}` }), " " + title, h("span", { class: "tour-open", "aria-hidden": "true", text: " ▴" }));
@@ -305,7 +304,6 @@
     cur = { path: t.path, i: at, hidden: false, ctx: { Store, data, base: {}, events: {} } };
     const j = firstMissing(at);
     enter(j >= 0 ? j : at, j >= 0 && j < at ? GONE : "");
-    if (cur?.path === "hand" && cur.already) advanceAfter(1200);
     // and to the step's place in the Studio
     const st = cur && steps(cur.path)[cur.i];
     if (st && st.go && !cur.already && !staying(st) && !away(st)) { try { st.go(cur.ctx); } catch (e) { console.error(e); } }

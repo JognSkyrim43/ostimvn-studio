@@ -428,7 +428,7 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
             let ids: Vec<String> = qget("ids").split(',').filter(|i| !i.is_empty() && i.chars().count() <= 120).take(200).map(str::to_owned).collect();
             return json_resp(200, &app.with_game(|g| g.scene_ids(&ids)));
         }
-        ("/api/studio/export", "POST") => return reply(studio::export(l, &body!())),
+        ("/api/studio/export", "POST") => return reply(studio::export(l, &body!(), app.scene_assets().as_deref())),
         ("/api/studio/mod-file", "POST") => return reply(studio::mod_file(l, &body!())),
         ("/api/scripts", _) => return json_resp(200, &studio::all_scripts(l)),
         ("/mcp", "POST") => {

@@ -141,6 +141,10 @@ async function carelessPath(B, stamp) {
   // The template already links the story to the quest. Show that completed step before moving on to Play.
   await atStep(B, "Back to Quests: play the story");
   ok(await B.eval("Tour.active().already"), "step 7 explains that the template already linked the story");
+  await sleep(1300);
+  ok((await B.step()).title === "Back to Quests: play the story" && !/Click Quests/.test(await text(B)),
+    "an already completed step stays put and omits the completed instruction");
+  await B.mouse('.tour-foot [data-tour="next"]');
   await atStep(B, "Play: try it as in game");
 
   // a reload (saved first), and Back out of the Studio and Forward again: the guide reopens its mod at the same step

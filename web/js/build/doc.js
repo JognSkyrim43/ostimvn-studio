@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const { h, clear, textIn, putText } = BuildUtil;
-  const EMOTIONS = ["default", "happy", "sad", "shy", "surprised", "angry", "aroused", "pleasure", "flustered", "pout", "tired", "thinking", "laugh"];
+  const EMOTIONS = ["default", "happy", "sad", "shy", "surprised", "angry", "aroused", "pleasure", "flustered", "pout", "tired", "thinking", "laugh", "smug"];
 
   window.BuildDoc = function (el, ctx) {
     let settingsOpen = false;
@@ -26,6 +26,8 @@
         putText(owner, key, L, multi ? inp.value.replace(/\r\n?/g, "\n") : inp.value, { optional: o.optional });
         if (o.dialogue) ReviewKey.assignId(owner);
         if (multi) grow(inp);
+        const section = o.dialogue && inp.closest("section.beat");
+        if (section) section.querySelector(".step-label").textContent = BuildUtil.beatLabel(script(), section.dataset.beat);
         ctx.changed(o.texty !== false);
       });
       const wrap = h("div", { class: "tf" + (o.wrapCls ? " " + o.wrapCls : "") },
@@ -71,7 +73,7 @@
       const order = BuildUtil.storyOrder(s).order;
       const sel = h("select", { class: "bsel", "aria-label": "Scene step" },
         !value || s.beats[value] ? null : h("option", { value, text: value + " (missing)", selected: true }),
-        order.map((id) => h("option", { value: id, selected: id === value, text: id + (id === selfId ? " (this scene step)" : "") + (s.beats[id].scene ? "  (" + BuildUtil.sceneName(s.beats[id].scene) + ")" : "") })),
+        order.map((id) => h("option", { value: id, selected: id === value, text: BuildUtil.beatLabel(s, id, order) + (id === selfId ? " (this scene step)" : "") })),
         h("option", { value: "\u0000new", text: "New scene step…" }));
       sel.onchange = () => {
         if (sel.value === "\u0000new") { const id = ctx.newBeat(selfId); onpick(id); ctx.structural(id); return; }
@@ -104,7 +106,7 @@
           text: (df ? "on a " + BuildUtil.furnitureName(df) : "no furniture") + (mis ? ": doesn't fit the place" : "") }));
         const r = BuildUtil.reach(prev && prev.scene, b.scene);
         if (r.label && r.kind !== "same") tags.push(h("span", { class: "tag r-" + r.kind, title: r.tip || "", text: r.label }));
-        if (b.fallback != null) { const n = [].concat(b.fallback).length; tags.push(h("span", { class: "tag", title: [].concat(b.fallback).join("\n"), text: n + " stand-in" + (n > 1 ? "s" : "") })); }
+        for (const id of [].concat(b.fallback || [])) tags.push(h("span", { class: "tag", title: id, text: "Stand-in: " + BuildUtil.sceneName(id) }));
       } else name = prev ? "Stays in " + BuildUtil.sceneName(prev.scene) : "No scene";
       if (b.speed != null) tags.push(h("span", { class: "tag", text: "speed " + b.speed }));
       const own = !!b.scene;
@@ -197,10 +199,18 @@
           else if (e.key === "ArrowUp" && atStart && i > 0) { e.preventDefault(); ctx.focusKey(bid + ":line:" + (i - 1), "end"); }
           else if (e.key === "ArrowDown" && atEnd && i < b.say.length - 1) { e.preventDefault(); ctx.focusKey(bid + ":line:" + (i + 1), "start"); }
         });
-        const emo = h("input", { class: "emo" + (line.emotion ? " set" : ""), placeholder: "Emotion", list: "bl-emotions", value: line.emotion || "", "aria-label": "Emotion of line " + (i + 1),
-          title: "The speaker's portrait shows this emotion from this line on" });
-        emo.oninput = () => { if (emo.value.trim()) line.emotion = emo.value.trim(); else delete line.emotion; emo.classList.toggle("set", !!emo.value); ReviewKey.assignId(line); ctx.changed(); };
-        const face = h("input", { class: "emo face" + (line.expression ? " set" : ""), placeholder: "Face", list: "bl-faces", value: line.expression || "", "aria-label": "Face of line " + (i + 1),
+        const emo = h("select", { class: "emo" + (line.emotion ? " set" : ""), "aria-label": "Emotion of line " + (i + 1),
+          title: "The speaker's portrait shows this emotion from this line on" }, new Option("Portrait emotion", ""),
+          [...new Set([...EMOTIONS, line.emotion].filter(Boolean))].map((e) => new Option(e, e)), new Option("Custom emotion…", "!custom"));
+        emo.value = line.emotion || "";
+        emo.onchange = () => {
+          const value = emo.value === "!custom" ? window.prompt("Portrait emotion name", line.emotion || "")?.trim() : emo.value;
+          if (value) line.emotion = value;
+          else if (value === "") delete line.emotion;
+          if (line.emotion && ![...emo.options].some((o) => o.value === line.emotion)) emo.add(new Option(line.emotion, line.emotion), emo.options.length - 1);
+          emo.value = line.emotion || ""; emo.classList.toggle("set", !!emo.value); ReviewKey.assignId(line); ctx.changed();
+        };
+        const face = h("input", { class: "emo face" + (line.expression ? " set" : ""), placeholder: "OStim expression", list: "bl-faces", value: line.expression || "", "aria-label": "OStim expression of line " + (i + 1),
           title: "In game the speaker's face plays this OStim expression when the line shows (kiss, moan, spank, climax)" });
         face.oninput = () => { if (face.value.trim()) line.expression = face.value.trim(); else delete line.expression; face.classList.toggle("set", !!face.value); ReviewKey.assignId(line); ctx.changed(); };
         const grip = h("span", { class: "grip", draggable: true, title: "Drag to reorder (or Alt+Up / Alt+Down)", "aria-hidden": "true" });
@@ -384,7 +394,7 @@
         if (b.undress != null) bits.push("take off: " + C.describe(b.undress, name));
         return bits.length ? "Clothes: " + bits.join(" · ") : "Clothes: as they are";
       };
-      const sum = h("summary", { text: summary() });
+      const sum = h("h4", { class: "clothes-title", text: summary() });
       const body = h("div", { class: "clothes" });
       function field(k, label, help) {
         const box = h("div", { class: "cl-field" });
@@ -419,17 +429,17 @@
         return box;
       }
       body.append(...[
-        h("p", { class: "help", text: "When this scene step shows, OStim takes clothes off or puts them back on. It only takes off what its own settings allow, and puts everything back on when the scene ends. Going Back doesn't undo it." }),
+        h("p", { class: "help", text: "OStim applies its undressing settings to these changes and restores the outfit when the scene ends." }),
         field("undress", "Take off", "OStim's undressing: everything, or only some parts"),
         field("dress", "Put back on", "Puts back on what OStim took off in this scene"),
         (s.setup && s.setup.undress === false) ? h("p", { class: "help bad", text: "Clothes at the start is \"keep them on\": OStim then takes nothing off. Set it to OStim's setting in the story card." }) : null].filter(Boolean));
-      return h("details", { class: "bopts bclothes", open: b.undress != null || b.dress != null }, sum, body);
+      return h("div", { class: "bopts bclothes" }, sum, body);
     }
 
     // ------------------------------------------------------------ actors (faces, excitement, climax, objects, moans,
     // onClimax, sequence: view/js/actions.js, docs/reference.md section 9d)
     const ACTOR_KINDS = [
-      ["expression", "Face", "kiss"], ["excitement", "Excitement", 50], ["climax", "Climax", "hold"],
+      ["expression", "OStim expression", "kiss"], ["excitement", "Excitement", 50], ["climax", "Climax", "hold"],
       ["equip", "Puts on", ["strapon"]], ["unequip", "Takes off", ["strapon"]], ["mute", "Moans", true]];
     function actorsBlock(s, bid, b) {
       const A = window.OsvActions;
@@ -497,7 +507,7 @@
           box.append(h("div", { class: "row pp-row" }, wsel, ksel, valueControl(r, rows),
             h("button", { class: "x", text: "×", title: "Remove", "aria-label": "Remove", onclick: () => { rows.splice(i, 1); writeAll(rows); upd(); render(); } })));
         });
-        box.append(h("button", { class: "add", text: "+ Face, excitement, climax, object or moans", onclick: () => {
+        box.append(h("button", { class: "add", text: "+ OStim expression, excitement, climax, object or moans", onclick: () => {
           // the first field and person not set yet (one value per person and field)
           const rows2 = rowsNow();
           let pick = null;
@@ -549,11 +559,12 @@
       const only = Object.keys(s.beats).length < 2;
       const menu = h("details", { class: "bmenu" }, h("summary", { "aria-label": "More actions for scene step " + bid }, "More ", h("span", { class: "caret", "aria-hidden": "true", text: "▾" })),
         h("div", { class: "menu" },
+          h("label", { class: "bid-wrap" }, h("span", { class: "bid-k", text: "Step ID" }), idIn),
           h("button", { text: "Make this the start", disabled: s.start === bid, title: s.start === bid ? "This scene step is the start" : "", onclick: () => { menu.open = false; s.start = bid; ctx.structural(); } }),
           h("button", { text: "Add a scene step after this one", onclick: () => { menu.open = false; const id = ctx.addAfter(bid); ctx.structural(id); } }),
           h("button", { class: "danger", text: "Delete scene step", disabled: only, title: only ? "A story needs at least one scene step" : "", onclick: () => { menu.open = false; ctx.deleteBeat(bid, menu.querySelector("summary")); } })));
       sec.append(
-        h("div", { class: "bh" }, h("label", { class: "bid-wrap", title: "The scene step's name: other scene steps and choices go to it by this name" }, h("span", { class: "bid-k", text: "Scene step" }), idIn), s.start === bid ? h("span", { class: "start", title: "The story starts with this scene step", text: "Start" }) : null, sceneChip(s, bid, b),
+        h("div", { class: "bh" }, h("span", { class: "step-label", text: BuildUtil.beatLabel(s, bid) }), s.start === bid ? h("span", { class: "start", title: "The story starts with this scene step", text: "Start" }) : null, sceneChip(s, bid, b),
           h("span", { class: "grow" }),
           h("button", { class: "play", text: "Play from here", title: "Play mode, from this scene step (unsaved edits included)", onclick: () => Store.play(Store.state.scriptId, bid) }), menu),
         ...[actorPositions(s, bid, b), BuildScenePick.standInButton(s, bid, b, () => ctx.structural(bid))].filter(Boolean),
@@ -576,7 +587,7 @@
         onclick: () => { settingsOpen = !settingsOpen; ctx.refreshHead(); } });
       const card = h("header", { class: "card" + (settingsOpen ? " open" : "") }, title,
         forRow(s, "This story is for", h("span", { class: "grow" }),
-          h("button", { text: "Duplicate", title: "A copy as a new story", onclick: ctx.dupScript }), h("button", { class: "danger", text: "Delete story", onclick: (e) => ctx.delScript(e.currentTarget) })),
+          h("button", { text: "Duplicate", title: "A copy as a new story", onclick: ctx.dupScript }), h("button", { class: "danger", text: "Delete story", onclick: () => ctx.delScript() })),
         placeRow(s),
         h("div", { class: "sums" }, chips, toggle),
         h("div", { class: "sprobs" }),
@@ -641,7 +652,7 @@
           h("span", { class: "dim", text: ": the " + BuildUtil.pairingName(eff.pairing) + " version" })),
         h("div", { class: "for place" }, h("span", { class: "dim", text: "Place:" }), h("span", { class: "place-ro", text: BuildUtil.placeName(BuildUtil.storyFurniture(s)) }), h("span", { class: "dim", text: "(from the main story)" })),
         forRow(s, "This version is for", h("span", { class: "grow" }),
-          h("button", { text: "Duplicate", title: "A copy as a story of its own", onclick: ctx.dupScript }), h("button", { class: "danger", text: "Delete version", onclick: (e) => ctx.delScript(e.currentTarget) })),
+          h("button", { text: "Duplicate", title: "A copy as a story of its own", onclick: ctx.dupScript }), h("button", { class: "danger", text: "Delete version", onclick: () => ctx.delScript() })),
         h("div", { class: "meta" }, h("span", { class: "dim", text: "Version id" }), idField(id), h("span", { class: "dim", text: "in " + Store.fileOf(id) })),
         h("div", { class: "sums" }, chips),
         BuildSettings.audience(s, () => { ctx.changed(); ctx.refreshHead(); }, true),

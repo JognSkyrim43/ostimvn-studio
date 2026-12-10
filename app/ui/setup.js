@@ -231,7 +231,10 @@
       try { s = await api("/api/app/scan"); } catch (e) { poll = setTimeout(checkScan, 500); return; }
       $("step").textContent = s.total ? `${s.step}: ${s.done} / ${s.total}` : s.step;
       $("bar").style.width = s.total ? Math.round((100 * s.done) / s.total) + "%" : (s.running ? "5%" : "100%");
-      if (s.log && s.log.length) { $("log").hidden = false; $("log").textContent = s.log.join("\n"); $("log").scrollTop = 1e9; }
+      const log = (s.log || []).filter((line) => !/^clip .+: \d+ frames @ [\d.]+ fps, \d+ tracks$/.test(line));
+      $("log").hidden = !log.length;
+      $("log").textContent = log.join("\n");
+      $("log").scrollTop = $("log").scrollHeight;
       if (s.running) { poll = setTimeout(checkScan, 500); return; }
       scanUi(false);
       try {

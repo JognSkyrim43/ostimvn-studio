@@ -223,7 +223,15 @@
     const saved = window.Tour && Tour.saved(), act = window.Tour && Tour.active();
     const d = U().dialog("Guide", h("div", { class: "md-col" },
       saved || act ? h("button", { class: "primary", "data-tour": "continue", text: continueText(saved, act), onclick: () => { d.close(); Tour.resume(); } }) : null,
-      h("p", { class: "dim", text: saved || act ? "Or start again:" : "The guide builds a real mod with you, step by step." }),
+      h("nav", { class: "md-row", "aria-label": "Reference" },
+        ...[["Quests", "quests.md"], ["Writing stories", "writing-stories.md"], ["Story format", "reference.md"], ["Using an AI assistant", "mcp.md"]]
+          .map(([label, file]) => h("a", { text: label, href: "https://github.com/JognSkyrim43/ostimvn-studio/blob/main/docs/" + file, target: "_blank", rel: "noopener" }))),
+      h("section", { class: "md-col" },
+        h("h3", { text: "Studio reference" }),
+        h("p", { text: "Quests sets up who starts a story, how it starts, and what changes in the journal." }),
+        h("p", { text: "Stories edits scene steps, cast, lines and choices. In dialogue, a tag such as {lydia} shows the name of the actor filling that cast role." }),
+        h("p", { text: "Play rehearses a story or a quest start. Mod → Export as mod makes the folder and any quest plugin you can share." })),
+      h("h3", { text: "Tutorials" }),
       guideChoices(() => d.close())), [h("span", { class: "grow" }), h("button", { text: "Close", onclick: () => d.close() })]);
     d.box.classList.add("md-guide");
   }

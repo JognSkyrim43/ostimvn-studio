@@ -25,12 +25,12 @@ async function scenePicker(B) {
 /** a scene step's Clothes row (docs/reference.md section 9c): Take off, some of it, the top; then removed again */
 async function clothesRow(B) {
   const sec = `document.querySelector("section.beat .bclothes")`;
-  ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Clothes: as they are/.test(d.querySelector("summary").textContent); })()`), "a scene step has a Clothes row: as they are");
-  await B.eval(`(() => { const d = ${sec}; d.open = true; [...d.querySelectorAll("button.add")].find((x) => x.textContent === "+ Take off").click(); return true; })()`);
+  ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Clothes: as they are/.test(d.querySelector(".clothes-title").textContent); })()`), "a scene step has a Clothes row: as they are");
+  await B.eval(`(() => { const d = ${sec}; [...d.querySelectorAll("button.add")].find((x) => x.textContent === "+ Take off").click(); return true; })()`);
   await B.eval(`(() => { const m = ${sec}.querySelector('select[aria-label="Take off: what"]'); m.value = "some"; m.dispatchEvent(new Event("change")); return true; })()`);
   const u = await B.eval(`JSON.stringify(Store.script().beats[Store.script().start].undress)`);
   ok(u === JSON.stringify(["top"]), "Take off > some of it writes undress: [\"top\"] for everyone", u);
-  ok(await B.eval(`/take off: everyone: top/.test(${sec}.querySelector("summary").textContent)`), "the row's summary says it in words", await B.eval(`${sec}.querySelector("summary").textContent`));
+  ok(await B.eval(`/take off: everyone: top/.test(${sec}.querySelector(".clothes-title").textContent)`), "the row's summary says it in words", await B.eval(`${sec}.querySelector(".clothes-title").textContent`));
   await B.eval(`(() => { ${sec}.scrollIntoView({ block: "start" }); return true; })()`);
   log("  shot " + path.relative(ROOT, await B.shot("06c-clothes")));
   ok(!(await B.eval(`/null/.test(${sec}.textContent)`)), "no stray text in the row");
@@ -42,7 +42,7 @@ async function clothesRow(B) {
 async function actorsRow(B) {
   const sec = `document.querySelector("section.beat .bactors")`;
   ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Actors: as they are/.test(d.querySelector("summary").textContent); })()`), "a scene step has an Actors row: as they are");
-  await B.eval(`(() => { const d = ${sec}; d.open = true; [...d.querySelectorAll("button.add")].find((x) => /Face, excitement/.test(x.textContent)).click(); return true; })()`);
+  await B.eval(`(() => { const d = ${sec}; d.open = true; [...d.querySelectorAll("button.add")].find((x) => /expression, excitement/i.test(x.textContent)).click(); return true; })()`);
   ok(await B.eval(`Store.script().beats[Store.script().start].expression === "kiss"`), "+ adds a face for everyone (kiss)", await B.eval(`JSON.stringify(Store.script().beats[Store.script().start])`));
   await B.eval(`(() => { const k = ${sec}.querySelector('select[aria-label="Actors: what"]'); k.value = "excitement"; k.dispatchEvent(new Event("change")); return true; })()`);
   await B.eval(`(() => { const n = ${sec}.querySelector('input[aria-label="Excitement (0-100)"]'); n.value = "60"; n.dispatchEvent(new Event("input")); return true; })()`);
@@ -57,7 +57,7 @@ async function actorsRow(B) {
   await B.eval(`(() => { [...${sec}.querySelectorAll(".pp-row button.x")].forEach((x) => x.click()); return true; })()`);
   await B.eval(`(() => { [...${sec}.querySelectorAll(".pp-row button.x")].forEach((x) => x.click()); return true; })()`);
   ok(await B.eval(`(() => { const b = Store.script().beats[Store.script().start]; return b.excitement === undefined && b.onClimax === undefined; })()`), "× removes them again");
-  ok(await B.eval(`!!document.querySelector('section.beat input[aria-label="Face of line 1"]')`), "each line has a Face field");
+  ok(await B.eval(`!!document.querySelector('section.beat input[aria-label="OStim expression of line 1"]')`), "each line has a Face field");
   const options = `document.querySelector("section.beat .bopts:last-child")`;
   await B.eval(`(() => { const d = ${options}; d.open = true; d.querySelector('input[type="checkbox"]').click(); return true; })()`);
   ok(await B.eval(`Store.script().beats[Store.script().start].noBack === true && /Back stops here/.test(${options}.querySelector("summary").textContent)`), "Back stops here sets noBack and appears in the scene step summary");

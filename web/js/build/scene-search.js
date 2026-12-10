@@ -10,6 +10,17 @@
   const furniture = (scene) => String(scene.furniture || "none").toLowerCase();
   const intentIs = (scene, mood) => (scene.intent || "").split(",").some((x) => x.trim() === mood || (mood === "dom" && x.trim() === "femdom"));
 
+  // Groups use OStim action IDs and aliases, including action tags on older scenes.
+  const GROUPS = {
+    vaginal: ["Vaginal", /^vaginal(?:sex|tailsex)$/],
+    oral: ["Oral", /blowjob|fellatio|deepthroat|vulvaleating|vulvallicking|cunnilingus|lickingvagina|anallicking|anilingus|rimjob|penilelicking|lickingpenis|testicularlicking|lickingtesticles/],
+    hands: ["Hands", /^handjob$|fingering|fisting|malemasturbation|femalemasturbation|fingerinmouthmasturbation|groping|vulvalrubbing|rubbingclitoris/],
+    anal: ["Anal", /^(?:analsex|analtailsex)$/],
+    contact: ["Body contact", /^tribbing$|grinding|footjob|boobjob|thighjob|buttjob|tailjob|breastslapping|lickingnipple|suckingnipple/],
+    toys: ["Toys", /toying/],
+  };
+  const LABELS = { affection: "Affection", ...Object.fromEntries(Object.entries(GROUPS).map(([id, [label]]) => [id, label])) };
+
   function catalog(scenes, notes, isBase) {
     const table = notes?.actions || {};
     const aliases = new Map();
@@ -34,9 +45,17 @@
         typesOf(type).some((t) => name.includes(t) || idWords.includes(t)))).map(([k]) => k));
       const kinds = new Set([...named, ...Object.keys(activities).filter((k) => activities[k].some(has))]);
       if (sexual) kinds.add("sex");
-      return { id, scene, slots, base: isBase(id), name, idWords, actions, tags, sexual, kinds, named,
+      const groups = new Set();
+      if (!sexual && kinds.size) groups.add("affection");
+      const terms = [...actions, ...[...tags].map(canonical)];
+      for (const [id, [, matches]] of Object.entries(GROUPS)) if (terms.some((word) => matches.test(word))) groups.add(id);
+      return { id, scene, slots, base: isBase(id), name, idWords, actions, tags, sexual, kinds, groups, named,
         allHuman: slots.length > 0 && slots.every((s) => s.type === "npc") };
     });
+    const activityCounts = Object.entries(LABELS).map(([id, label]) => ({
+      id, label, count: entries.filter((r) => r.groups.has(id)).length,
+    }));
+    const affectionate = (id) => id === "affection" || Object.hasOwn(activities, id);
     const creatureWords = new Set(entries.flatMap((r) => r.slots.filter((s) => s.type !== "npc").flatMap((s) => words(s.type))));
     function relevance(row, query, terms) {
       if (!query) return 0;
@@ -58,7 +77,7 @@
       const terms = words(q);
       const preferHumans = !terms.some((t) => creatureWords.has(t));
       const typedMix = /^[mf]{2,}$/.test(q) ? q.toUpperCase() : "";
-      const gentle = activity && activity !== "sex" || terms.some((t) => Object.values(activities).some((types) => types.includes(canonical(t))));
+      const gentle = affectionate(activity) || terms.some((t) => Object.values(activities).some((types) => types.includes(canonical(t))));
       const preferredCount = +count || layout?.length || mix.length || typedMix.length || 2;
       const rows = [];
       for (const row of entries) {
@@ -68,7 +87,7 @@
         if (lead.startsWith("=")) {
           if (row.slots.flatMap((slot, i) => slot.dom ? [i + 1] : []).join(",") !== lead.slice(1)) continue;
         } else if (lead && !row.slots.some((s, i) => s.dom && (String(i + 1) === lead || s.sex === lead))) continue;
-        if (activity && (!row.kinds.has(activity) || activity !== "sex" && row.sexual)) continue;
+        if (activity && (!(row.groups.has(activity) || row.kinds.has(activity)) || affectionate(activity) && row.sexual)) continue;
         if (mood && !intentIs(row.scene, mood)) continue;
         if (row.scene.destination && !transition?.(row.id) || fit && !fit(row.id) || place && !place(row.id)) continue;
         const score = typedMix ? 0 : relevance(row, q, terms);
@@ -84,7 +103,7 @@
         (gentle ? a.name.length - b.name.length : 0) ||
         (a.scene.name || a.id).localeCompare(b.scene.name || b.id) || a.id.localeCompare(b.id));
     }
-    return { entries, search };
+    return { entries, search, activityCounts };
   }
 
   // Keep each actor in their slot. A stand-in must take every actor the primary scene allows there,
