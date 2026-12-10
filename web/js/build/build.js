@@ -59,7 +59,7 @@
         for (const sc of Object.values(Store.scripts())) for (const b of Object.values((sc && sc.beats) || {})) if (b) ids.push(b.scene, ...[].concat(b.fallback == null ? [] : b.fallback));
         BuildUtil.askScenes(ids);
         result = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
-          sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires });
+          sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
         // an empty line or choice is work in progress, not a fault: a warning that says what to do (a new story starts with one)
         for (const i of result.items) if (i.level === "error" && i.msg === "no text" && / (line|choice) \d+$/.test(i.where)) {
           i.level = "warn"; i.msg = / line \d+$/.test(i.where) ? "is empty: type what is said, or remove the line" : "is empty: type what the player picks";
@@ -381,10 +381,13 @@
       // ---------------------------------------------------------------- events
       function all() { renderList(); renderOutline(); renderBar(); renderWho(); doc.render(); if (view === "map") map.render(); recheck(); }
       async function loadNames() {
-        const script = Store.script(), cast = CheckCore.effective(Store.scripts(), script)?.cast;
-        if (!cast || Object.values(cast).every((c) => !c?.id || c.id === "player" || Store.npc(c.id))) return;
-        await Store.loadCastNpcs([{ cast }]);
+        const script = Store.script(), stories = Store.scripts();
+        const effective = Object.values(stories).map((s) => CheckCore.effective(stories, s));
+        const needed = effective.filter((s) => s?.requires?.follower != null);
+        needed.push(CheckCore.effective(stories, script));
+        if (!(await Store.loadCastNpcs(needed))) return;
         if (Store.script() === script && !versions.isOpen() && !docEl.contains(document.activeElement)) all();
+        else recheckSoon();
       }
       BuildMode.refresh = all;
       BuildMode.newStory = newScript;

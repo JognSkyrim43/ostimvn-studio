@@ -10,7 +10,7 @@
   // the pack's files as the server last gave them ({ file: hash }), so the disk watcher (watch) sees outside changes
   let saving = 0, queue = Promise.resolve(), lastConflicts = [];
   const normalized = new WeakSet();
-  const npcIndex = new Map();
+  const npcIndex = new Map(), npcLookups = new Map();
   const placeNames = new Map(), placeLookups = new Map();
   const S = window.Store = {
     state: { packs: [], pack: null, scriptId: "", beatId: "", lang: "en", mode: "home", dirty: false, scenes: {}, actorTypes: [], typeSpelling: {} },
@@ -135,10 +135,22 @@
       const indexed = npcIndex.get(key);
       return indexed && actor ? { ...indexed, ...actor } : indexed || actor || null;
     },
-    async loadCastNpcs(stories) {
-      const ids = new Set(stories.flatMap((s) => Object.values(s?.cast || {}).map((c) => c?.id))
-        .filter((id) => typeof id === "string" && id !== "player" && window.CheckCore.CHAR_ID.test(id) && !npcIndex.has(id.toLowerCase())));
-      await Promise.allSettled([...ids].map((id) => S.findNpcs(id, 1)));
+    async loadCastNpcs(stories, actors = []) {
+      const ids = stories.flatMap((s) => Object.values(s?.cast || {})).concat(actors)
+        .map((c) => c?.id).filter((id) => typeof id === "string" && window.CheckCore.CHAR_ID.test(id));
+      const results = await Promise.allSettled([...new Set(ids.map((id) => id.toLowerCase()))].map((id) => {
+        if (npcIndex.has(id)) return false;
+        if (!npcLookups.has(id)) {
+          const lookup = S.findNpcs(id, 1).then(() => {
+            if (npcIndex.has(id)) return true;
+            npcIndex.set(id, null);
+            return false;
+          }).finally(() => npcLookups.delete(id));
+          npcLookups.set(id, lookup);
+        }
+        return npcLookups.get(id);
+      }));
+      return results.some((r) => r.status === "fulfilled" && r.value);
     },
     async findPlaces(query, limit = 30) {
       const data = await S.api("/api/studio/gamedata?" + new URLSearchParams({ kind: "place", q: query, limit }));

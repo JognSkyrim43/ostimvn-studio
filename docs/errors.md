@@ -73,8 +73,8 @@ Field rules: `docs/reference.md`. Short rules: `docs/rules.md`.
 | `ERROR script '<id>' pairing: slot <i>: sex <s> is not "M", "F" or "*"` | Wrong sex value | `"M"`, `"F"` or `"*"` |
 | `ERROR script '<id>' pairing: slot <i>: a person slot needs "sex" ("M", "F" or "*")` | An `npc` slot without `sex` | `{ "sex": "*" }` |
 | `ERROR script '<id>' pairing: not a pairing` | Any other broken pairing | Rewrite it as in `docs/reference.md` section 7 |
-| `ERROR script '<id>' pairing: the cast needs <n> actors (the player and <m> roles); the pairing '<p>' has <k>` | More non-optional roles than the pairing has slots minus the player | Add a slot to the pairing, or mark a role `"optional": true`, or remove it |
-| `ERROR script '<id>' cast: the cast needs <n> actors (the player and <m> roles); the start scene '<s>' has <k>` | No pairing, and the start scene has fewer actors than the cast needs | Pick a start scene with enough actors, or add a pairing |
+| `ERROR script '<id>' pairing: the cast needs <n> actors. The pairing '<p>' has <k>` | More required actors than the pairing has slots | Remove a person from Who, make them optional, or choose a pairing and scene with enough slots |
+| `ERROR script '<id>' cast: the cast needs <n> actors. The opening scene '<s>' has <k>` | The opening scene has fewer slots than the cast needs | Remove a person from Who, make them optional, or choose a scene with enough slots |
 | `ERROR script '<id>' setup: positions names <n> actors; the pairing '<p>' has <k>` | `positions` lists more people than the pairing | Remove names from `positions` |
 | `ERROR script '<id>' pairing: '<other>' of the same story is for the same actors (<words>)` | Two members of one story have the same pairing | Change one pairing, or delete the duplicate version |
 | `warn  script '<id>' pairing: never plays: '<other>' comes first in the story '<main>' and takes every '<words>' it takes` | An earlier member's pairing covers this one (for example `"F*"` before `"FF"`) | Make the earlier pairing narrower, or move the narrow version up in the file (main script first, then file order) |
@@ -88,8 +88,8 @@ command line knows only base OStim's folder, or just the `OStim` prefix.
 | Message | Why | Fix |
 |---|---|---|
 | `ERROR ... beat '<b>': scene '<s>' is a transition (OStim moves on by itself to <d>): use the scene it leads to` | Transition scenes can't be a beat's scene | Use the scene named after "to" |
-| `ERROR ... beat '<b>': scene '<s>' has <n> actors; the pairing '<p>' needs <k>: OStim can't move a thread to it` | Actor count differs from the pairing | Pick a scene with the pairing's count |
-| `ERROR ... beat '<b>': scene '<s>' has <n> actors; the start scene has <k>: OStim can't move a thread to it` | No pairing; actor count differs from the start scene | Same count in every beat |
+| `ERROR ... beat '<b>': scene '<s>' has <n> actors. The pairing '<p>' needs <k>` | Actor count differs from the pairing | Pick a scene with the pairing's count or make a version for the scene's count |
+| `ERROR ... beat '<b>': scene '<s>' has <n> actors. The opening scene has <k>` | The scenes have different actor counts | Pick scenes with the same count or make a version for the other count |
 | `ERROR ... beat '<b>': scene '<s>' is for <words>; the pairing '<p>' is for <words>` | The scene's slots don't fit the pairing's people (for example an MF scene in an FF version) | Pick a scene for those people. Example: FF versions use `OStim2PStandingCloseFF`, `OStim2PSittingFF` |
 | `ERROR ... beat '<b>': scene '<s>' puts the people in other slots than the story's first scene '<f>' (...). OStim keeps each actor in their slot for the whole scene: pick a scene with the same slot order` | Same people, other slot order than the first scene | Pick a scene with the same slot order as the first scene |
 | `warn  ... beat '<b>': scene '<s>' wants a male actor in slot <i>; the pairing allows any sex there` | The pairing has `*` where the scene needs a sex | Set that slot's sex in the pairing, or accept that some actors won't fit |
@@ -195,6 +195,7 @@ placeholders in them are the error above.
 | `ERROR script '<id>' requires.nearby: '<r>' is not a cast role` | Unknown role | Use a role from `cast` |
 | `ERROR script '<id>' requires.nearby: the radius must be a number` | `"2000"` | `2000` |
 | `ERROR script '<id>' requires.follower: names a role that is not in the cast` | Unknown role | Use a role from `cast` |
+| `warn ... Only if: “Following you” requires <name> to follow the player` | The current load order doesn't list that character as a follower or someone the player can recruit | Change **Following you** in Story Settings or choose another character |
 | `ERROR script '<id>' requires.hour: use two numbers 0-24 [from, to], e.g. [18, 4]` | Wrong `hour` | `[18, 4]` |
 | `ERROR script '<id>' requires.flags: '<k>': '<c>' is not a comparison` | Wrong comparison (decimals count as wrong) | `1`, `">=1"` |
 | `ERROR script '<id>' requires.condition: use "<plugin>|<6 hex>" of a perk with conditions` | Wrong form id | `"MyStory.esp|000D80"` |
