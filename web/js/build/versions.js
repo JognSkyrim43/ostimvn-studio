@@ -240,7 +240,11 @@
           ctx.changed(sid);
           // a version whose id was made from its old name follows the new name
           const slugOf = (p) => name(p).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-          if (!isMain && sid === mainId + "-" + slugOf(was)) { const to = ctx.freeId(mainId + "-" + slugOf(v)); if (!ctx.renameScript(sid, to)) Store.select(to); }
+          const oldId = mainId + "-" + slugOf(was);
+          if (!isMain && (sid === oldId || sid === ctx.scopedId(oldId))) {
+            const to = ctx.freeId(mainId + "-" + slugOf(v));
+            if (!ctx.renameScript(sid, to)) Store.select(to);
+          }
         } else {
           const vs = clone(main);
           CheckCore.INHERITED.forEach((k) => delete vs[k]);

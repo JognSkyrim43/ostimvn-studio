@@ -38,6 +38,7 @@
     const go = h("button", { class: "primary", text: "Copy" });
     const d = BuildUtil.dialog("Copy to my mods", h("div", { class: "md-col" },
       h("p", { text: `An editable copy of "${(p.meta && p.meta.name) || p.dir}" in your mods (${packsRoot()}/). The original stays as it is.` }),
+      p.meta?.storiesOnly ? h("p", { class: "dim", text: "Stories only. The example's quest plugin and scripts stay with the example." }) : null,
       h("label", { class: "md-field" }, h("span", { text: "Folder" }), id), err),
       [h("span", { class: "grow" }), go, h("button", { text: "Cancel", onclick: () => d.close() })]);
     go.onclick = async () => {
@@ -49,7 +50,7 @@
         await Store.loadPack(r.dir);
         Store.emit("mod-created", { dir: r.dir, example: p.dir });
         $("status").textContent = `Made "${copyName}".`;
-      } catch (e) { go.disabled = false; err.textContent = e.status === 409 ? "That folder exists. Pick another name." : e.message; }
+      } catch (e) { go.disabled = false; err.textContent = e.status === 409 ? "That mod ID is already in use. Pick another folder name." : e.message; }
     };
     id.focus(); id.select();
   }

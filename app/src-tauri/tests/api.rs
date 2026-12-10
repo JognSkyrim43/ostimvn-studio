@@ -220,6 +220,89 @@ fn export_mod_file_and_install() {
 }
 
 #[test]
+fn reexport_and_update_replace_the_managed_manifest() {
+    let f = fixture();
+    let dir = "examples/demo/OStimVN/scripts/demo";
+    let pack = f.root.join("bundle").join(dir);
+    let export = |quest_files| call(&f.app, "POST", "/api/studio/export",
+        Some(json!({"dir": dir, "name": "Demo", "questFiles": quest_files})));
+    let artifacts = |stem| json!([
+        {"path": format!("{stem}.esp"), "base64": "AA=="},
+        {"path": format!("SEQ/{stem}.seq"), "base64": "AA=="}
+    ]);
+    write(&pack.join("quests.json"), r#"{"plugin":"First.esp"}"#);
+    let (s, v) = export(artifacts("First"));
+    assert_eq!((s, v["plugin"].as_str()), (200, Some("First.esp")), "{v}");
+    let output = PathBuf::from(v["path"].as_str().unwrap());
+    assert!(std::fs::read_to_string(output.join("README.txt")).unwrap().contains("First.esp"));
+    write(&output.join("OStimVN/scripts/demo/by-hand.txt"), "export notes");
+    write(&output.join("Manual.esp"), "my plugin");
+    let mo2 = f.root.join("MO2");
+    assert_eq!(call(&f.app, "POST", "/api/app/source", Some(json!({"kind": "mo2", "instance": mo2}))).0, 200);
+    let install = |update| call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Demo", "update": update, "mods": mo2.join("mods")})));
+    assert_eq!(install(false).0, 200);
+    let installed = mo2.join("mods/Demo");
+    assert!(installed.join("First.esp").exists());
+    assert!(!installed.join("Manual.esp").exists());
+    write(&installed.join("OStimVN/scripts/demo/by-hand.txt"), "install notes");
+
+    write(&pack.join("quests.json"), r#"{"plugin":"Second.esp"}"#);
+    assert_eq!(export(json!([{"path":"Second.esp","base64":"!"}])).0, 400);
+    assert!(output.join("First.esp").exists());
+    assert!(!output.join("Second.esp").exists());
+    assert_eq!(export(artifacts("Second")).0, 200);
+    assert!(!output.join("First.esp").exists());
+    assert!(!output.join("SEQ/First.seq").exists());
+    assert_eq!(install(true).0, 200);
+    assert!(!installed.join("First.esp").exists());
+    assert!(!installed.join("SEQ/First.seq").exists());
+    assert!(installed.join("Second.esp").exists());
+    assert!(installed.join("SEQ/Second.seq").exists());
+
+    let (s, v) = export(json!([]));
+    assert_eq!((s, v["plugin"].as_str()), (200, Some("")));
+    let readme = std::fs::read_to_string(output.join("README.txt")).unwrap();
+    assert!(readme.contains("It has no plugin") && !readme.contains("Second.esp"));
+    assert_eq!(install(true).0, 200);
+    for folder in [&output, &installed] {
+        assert!(!folder.join("Second.esp").exists());
+        assert!(!folder.join("SEQ/Second.seq").exists());
+    }
+    assert_eq!(std::fs::read_to_string(output.join("OStimVN/scripts/demo/by-hand.txt")).unwrap(), "export notes");
+    assert_eq!(std::fs::read_to_string(installed.join("OStimVN/scripts/demo/by-hand.txt")).unwrap(), "install notes");
+
+    write(&pack.join("quests.json"), r#"{"plugin":"Manual.esp"}"#);
+    assert_eq!(export(artifacts("Manual")).0, 409);
+    assert_eq!(std::fs::read_to_string(output.join("Manual.esp")).unwrap(), "my plugin");
+    assert_eq!(std::fs::read_to_string(output.join("README.txt")).unwrap(), readme);
+}
+
+#[test]
+fn copy_remaps_story_and_plugin_references() {
+    let f = fixture();
+    let dir = "examples/demo/OStimVN/scripts/demo";
+    let pack = f.root.join("bundle").join(dir);
+    write(&pack.join("other.json"), r#"{"demo-2":{"versionOf":"demo-1","beats":{"end":{"then":{"story":"demo-1","fallback":"other-pack-story","ref":"old.esp|000800"}}}}}"#);
+    write(&pack.join("quests.json"), r#"{"plugin":"Old.esp","extends":{"plugin":"Other.esp"},"quests":{"meeting":{"starts":[{"story":"demo-1"},{"stories":["demo-2","other-pack-story"],"when":{"globals":{"OLD.ESP|000800":">0"}}}]}}}"#);
+    let (s, v) = call(&f.app, "POST", "/api/studio/copy", Some(json!({"dir": dir, "to": "my-demo"})));
+    assert_eq!(s, 200, "{v}");
+    let (_, p) = call(&f.app, "GET", "/api/studio/pack?dir=my-packs/my-demo", None);
+    assert_eq!(p["meta"]["id"], "my-demo");
+    assert!(p["files"]["scripts.json"]["my-demo-demo-1"].is_object());
+    let story = &p["files"]["other.json"]["my-demo-demo-2"];
+    assert_eq!(story["versionOf"], "my-demo-demo-1");
+    let plugin = p["quests"]["plugin"].as_str().unwrap();
+    assert_ne!(plugin, "Old.esp");
+    assert_eq!(p["quests"]["extends"]["plugin"], "Other.esp");
+    let form = format!("{plugin}|000800");
+    assert_eq!(story["beats"]["end"]["then"], json!({"story":"my-demo-demo-1","fallback":"other-pack-story","ref":form}));
+    let starts = &p["quests"]["quests"]["meeting"]["starts"];
+    assert_eq!(starts[0]["story"], "my-demo-demo-1");
+    assert_eq!(starts[1]["stories"], json!(["my-demo-demo-2", "other-pack-story"]));
+    assert_eq!(starts[1]["when"]["globals"][&form], ">0");
+}
+
+#[test]
 fn game_data_from_data_folder_and_mo2() {
     let f = fixture();
     let (_, types) = call(&f.app, "GET", "/api/actor-types", None);

@@ -21,7 +21,7 @@
   const firstStep = (dir) => { const s = stats[dir]; return s && s.stories && !s.quests ? "build" : "quest"; };
   /** a folder name nobody has: name, name-2, name-3… */
   function freeDir(base) {
-    const taken = new Set((Store.state.packs || []).map((p) => p.dir.split("/").pop()));
+    const taken = new Set((Store.state.packs || []).flatMap((p) => [p.dir.split("/").pop(), String(p.id).toLowerCase()]));
     base = base || "my-mod";
     if (!taken.has(base)) return base;
     let n = 2; while (taken.has(`${base}-${n}`)) n++;
@@ -139,7 +139,8 @@
       const note = (CATEGORIES.find((x) => x[0] === c) || [])[1];
       body.append(h("section", { class: "hm-excat" }, h("h3", {}, c, note ? h("span", { class: "dim", text: " " + note }) : null),
         ...list.map((p) => h("div", { class: "hm-exrow" },
-          h("div", { class: "hm-exwhat" }, h("b", { text: p.name || p.id }), h("span", { class: "dim", text: p.summary || p.description || "" }), needs(p)),
+          h("div", { class: "hm-exwhat" }, h("b", { text: p.name || p.id }), h("span", { class: "dim", text: p.summary || p.description || "" }), needs(p),
+            p.storiesOnly ? h("span", { class: "dim", text: "Stories only. The example's quest plugin and scripts stay with the example." }) : null),
           h("button", { text: "Copy to my mods", title: `An editable copy of ${p.dir} in ${packsRoot()}/`, onclick: () => { d.close(); copyExample(p); } })))));
     }
     if (!ex.length) body.append(h("p", { class: "dim", text: "No example mods here." }));

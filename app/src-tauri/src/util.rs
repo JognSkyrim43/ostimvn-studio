@@ -63,7 +63,7 @@ pub fn safe_pack_dir(n: &str) -> bool {
 /// separated, no empty, `.` or `..` part, no drive letter or `:`, none of `<>"|?*` or control characters, no part
 /// ending in a dot or space (Windows drops them), at most 16 parts. The parts, or None.
 pub fn safe_rel_path(p: &str) -> Option<Vec<String>> {
-    if p.is_empty() || p.len() > 400 || p.starts_with('/') || p.starts_with('\\') {
+    if p.is_empty() || p.encode_utf16().count() > 400 || p.starts_with('/') || p.starts_with('\\') {
         return None;
     }
     let parts: Vec<&str> = p.split(['/', '\\']).collect();
