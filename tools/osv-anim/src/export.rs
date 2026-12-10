@@ -33,12 +33,12 @@ pub trait Sink {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Summary {
     pub scenes: usize,
     pub preview_scenes: usize,
     pub clips: usize,
-    pub failed_clips: usize,
+    pub failed_clips: Vec<String>,
 }
 
 fn read_scene(path: &Path) -> Result<Value> {
@@ -349,7 +349,10 @@ pub fn export(opts: &ExportOptions, sink: &mut dyn Sink) -> Result<Summary> {
     let written = index["scenes"].as_object().map_or(0, Map::len);
     sink.progress(total, total);
     sink.log(&format!("wrote {written} scenes to {}", args.out.display()));
-    let failed = done.values().filter(|r| r.is_err()).count();
+    let mut failed: Vec<_> = done.into_iter().filter_map(|(stem, result)| {
+        result.err().map(|reason| format!("{stem}.hkx: {reason}"))
+    }).collect();
+    failed.sort();
     Ok(Summary { scenes: written, preview_scenes, clips: clips_written, failed_clips: failed })
 }
 

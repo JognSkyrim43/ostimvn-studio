@@ -97,7 +97,10 @@
         "aria-haspopup": "dialog", "data-key": bid + ":scene" },
         h("span", { class: "chip-k", text: "Scene" }), own || prev ? h("span", { class: "chip-n", text: name }) : null, tags,
         h("span", { class: "chip-act", text: own ? "Change" : "Pick a scene" }));
-      btn.onclick = () => BuildScenePick.open(btn, { script: s, beatId: bid, beat: b, changed: () => ctx.changed(), done: () => ctx.structural() });
+      btn.onclick = () => BuildScenePick.open(btn, { script: s, beatId: bid, beat: b, changed: () => ctx.changed(), done: () => {
+        ctx.structural();
+        window.Autosave?.flush();
+      } });
       return btn;
     }
 
@@ -542,7 +545,7 @@
         h("div", { class: "bh" }, h("label", { class: "bid-wrap", title: "The scene step's name: other scene steps and choices go to it by this name" }, h("span", { class: "bid-k", text: "Scene step" }), idIn), s.start === bid ? h("span", { class: "start", title: "The story starts with this scene step", text: "Start" }) : null, sceneChip(s, bid, b),
           h("span", { class: "grow" }),
           h("button", { class: "play", text: "Play from here", title: "Play mode, from this scene step (unsaved edits included)", onclick: () => Store.play(Store.state.scriptId, bid) }), menu),
-        actorPositions(s, bid, b), h("div", { class: "bprobs" }),
+        ...[actorPositions(s, bid, b)].filter(Boolean), h("div", { class: "bprobs" }),
         linesBlock(s, bid, b), endingBlock(s, bid, b), clothesBlock(s, bid, b), actorsBlock(s, bid, b), optionsBlock(b));
       sec.addEventListener("focusin", () => ctx.selectBeat(bid));
       sec.addEventListener("pointerdown", () => ctx.selectBeat(bid));
@@ -553,7 +556,7 @@
     function headCard(s) {
       const id = Store.state.scriptId;
       if (s.versionOf != null) return versionCard(s, id);
-      const title = textField(s, "title", { key: "title", label: "Story title", ph: "Story title", multi: false, wrapCls: "title" });
+      const title = textField(s, "title", { key: "title", label: "Story title", lead: "Story title", ph: "Story title", multi: false, wrapCls: "title" });
       title.input.addEventListener("input", () => ctx.titleChanged());
       const idIn = idField(id);
       const chips = BuildSettings.summary(s).map(([k, v]) => h("span", { class: "sum" }, h("span", { class: "dim", text: k + " " }), v));

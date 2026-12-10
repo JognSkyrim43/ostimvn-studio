@@ -54,13 +54,16 @@
       (the author picks the kind in Actors) */
   const guessType = (c) => QC.guessType(c && c.race, Store.state.actorTypes || []);
   /** Find a character in the load order by name or base NPC id. Returns the actor key or "". */
+  let pickingActor = false;
   function pickActor() {
+    if (pickingActor) return Promise.resolve("");
+    pickingActor = true;
     return new Promise((resolve) => {
       const m = Store.quests(true);
       const q = h("input", { placeholder: "Name or NPC id", "aria-label": "Character name" });
       const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim", "aria-live": "polite" });
       let result = "", timer = 0, searching = null, shown = null, request = 0;
-      const d = U().dialog("Add an actor", h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => resolve(result));
+      const d = U().dialog("Add an actor", h("div", { class: "md-col" }, q, note, list), [h("span", { class: "grow" }), h("button", { text: "Cancel", onclick: () => d.close() })], () => { pickingActor = false; resolve(result); });
       const search = () => (searching = (async () => {
         const asked = q.value.trim();
         const token = ++request;
@@ -272,7 +275,8 @@
     U().clear(box);
     if (!check.items.length) { box.append(h("p", { class: "okc pad", text: "No problems found." })); return; }
     for (const i of check.items) {
-      const li = h("button", { class: "qm-chk " + (i.level === "error" ? "bad" : "wn"), title: i.quest ? "Show it" : "" }, h("b", { text: i.level === "error" ? "Error" : "Note" }), ` ${BuildUtil.words(niceWhere(i.where))}: ${BuildUtil.words(i.msg)}`);
+      const error = i.level === "error" && !i.todo;
+      const li = h("button", { class: "qm-chk " + (error ? "bad" : "wn"), title: i.quest ? "Show it" : "" }, h("b", { text: i.todo ? "To do" : error ? "Error" : "Note" }), ` ${BuildUtil.words(niceWhere(i.where))}: ${BuildUtil.words(i.msg)}`);
       // a click shows the place: the start's card, or the quest
       li.onclick = () => {
         if (!i.quest) return;

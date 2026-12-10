@@ -168,11 +168,12 @@
     modStep(ai) {
       return {
         id: "mod", title: "Create your mod", required: true, noMod: true, mode: "home",
-        text: (ctx) => ctx.data.pack && lib.onMod(ctx) ? `Your mod is ${q(lib.modName())}.` : (S().state.mode !== "home" ? "Go to the home page and click Create a mod." : "Click Create a mod and give it a name.") +
+        text: (ctx) => ctx.data.pack && lib.onMod(ctx) ? `Your mod is ${q(lib.modName())}.` : document.querySelector(".md-create")
+          ? "Enter the name players will see, then choose Create mod." : (S().state.mode !== "home" ? "Go to the home page and click Create a mod." : "Click Create a mod and give it a name.") +
           (lib.pack() && !ctx.data.pack ? ` Or keep working in ${q(lib.modName())}.` : "") + (ai ? " Your AI app will write into it." : ""),
         go: () => window.Home && Home.show(),
         goLabel: "Go to the home page",
-        target: () => lib.pick("#homeCreate"),
+        target: () => lib.pick(".md-create input", "#homeCreate"),
         get action() { return lib.pack() ? lib.useOpen : null; },
         done: (ctx) => !!ctx.data.pack && lib.onMod(ctx),
       };
@@ -243,7 +244,9 @@
         const all = lib.starts(), [, st] = all.find(([, s]) => lib.startNeeds(s)) || all[0], need = lib.startNeeds(st);
         const grid = [...c.querySelectorAll(".qm-grid > *")];
         const field = need === "npc" ? null : need === "say" ? grid[0] : grid[1];
-        return need === "npc" ? c.querySelector('select[aria-label="Actor"]') : field ? field.querySelector("input, textarea") || field : null;
+        return need === "npc"
+          ? Object.keys(S().quests(false)?.npcs || {}).length ? c.querySelector('select[aria-label="Actor"]') : lib.byText(".qm-sidehead .add", "+ Add actor")
+          : field ? field.querySelector("input, textarea") || field : null;
       },
       // the actor, the line and the reply stay in view while you fill them in
       avoid: () => { const c = S().state.mode === "quest" && lib.startCard(); return c ? [c.querySelector(".qm-cardhead"), ...[...c.querySelectorAll(".qm-grid > *")].slice(0, 2)].filter(Boolean) : []; },
@@ -259,7 +262,10 @@
       target: () => S().state.mode !== "build" ? lib.step("build")
         : !Object.keys(lib.stories()).length ? lib.pick(".bl-sidehead .add") : lib.pick(".for-btn", ".bl-who .who-chip", ".bl-who"),
       get action() { return S().state.mode === "build" && Object.keys(lib.stories()).length ? { label: "Keep Any pair", run: (ctx) => { ctx.data.anyPair = true; } } : null; },
-      done: (ctx) => lib.onMod(ctx) && Object.values(lib.stories()).some((s) => s.pairing != null || ctx.data.anyPair),
+      done: (ctx) => {
+        const s = lib.story(ctx);
+        return lib.onMod(ctx) && !!s && (s.pairing != null || ctx.data.anyPair || lib.sceneBeats(s).length > 0);
+      },
       // Any pair is a fine answer too: once a story is there, this step's result stays
       kept: (ctx) => lib.onMod(ctx) && Object.keys(lib.stories()).length > 0,
       // the next steps work on this story
@@ -267,10 +273,12 @@
     },
     {
       id: "scene", title: "Pick the first scene", story: true, mode: "build",
-      text: () => S().state.mode !== "build" ? `Click ${lib.stepName("build")} at the top.` : "Click Pick a scene on the first scene step and choose an animation.",
+      text: () => S().state.mode !== "build" ? `Click ${lib.stepName("build")} at the top.`
+        : document.querySelector(".sp") ? "Search the scene list and choose an animation."
+        : "Click Pick a scene on the first scene step and choose an animation.",
       go: () => lib.toBuild(),
       goLabel: "Open Stories",
-      target: () => S().state.mode !== "build" ? lib.step("build") : lib.pick("section.beat .chip"),
+      target: () => S().state.mode !== "build" ? lib.step("build") : lib.pick(".sp input[type=search]", "section.beat .chip"),
       avoid: () => S().state.mode === "build" ? lib.all("section.beat .lines").slice(0, 1) : [],
       done: (ctx) => lib.onMod(ctx) && lib.sceneBeats(lib.story(ctx)).length > 0,
     },

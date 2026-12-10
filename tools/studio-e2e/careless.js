@@ -137,7 +137,9 @@ async function carelessPath(B, stamp) {
   await B.key("Escape");
   await B.eval(`(() => { const s = Store.script(); s.beats.beat1 = { scene: "fx_sit", say: [{ who: "partner", text: "Come here." }], end: true }; s.beats.beat2 = { say: [{ who: "partner", text: "Tell me a story." }], end: true };
     Store.changed(Store.state.scriptId); BuildMode.refresh(); return true; })()`);
-  // the quest's start already plays the story and moves the quest on ("A quest with a story"): that step is passed
+  // The template already links the story to the quest. Show that completed step before moving on to Play.
+  await atStep(B, "Back to Quests: play the story");
+  ok(await B.eval("Tour.active().already"), "step 7 explains that the template already linked the story");
   await atStep(B, "Play: try it as in game");
 
   // a reload (saved first), and Back out of the Studio and Forward again: the guide reopens its mod at the same step
