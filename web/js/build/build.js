@@ -238,7 +238,8 @@
         if (!Store.state.pack) return;
         versions.close();
         const id = freeId(storyPrefix() + "new-story");
-        putScript(id, { title: "New story", trigger, start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
+        const title = StudioNames.unique("New story", Object.values(Store.scripts()).map((story) => BuildUtil.titleOf(story)));
+        putScript(id, { title, trigger, start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
         return id;
       }
       /** "Move them to a bed": a new story on that furniture with the same actors (CheckCore.chainStory), in this story's

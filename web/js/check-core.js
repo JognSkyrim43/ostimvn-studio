@@ -704,8 +704,8 @@
       if (!s.title) warn(W, "no title");
       else if (!isVersion || s0.title != null) {
         checkText(W + " title", s.title, false);
-        if (plain(s.title).trim() === "New story" && Object.values(beats).some((b) => Array.isArray(b?.say) && b.say.some((l) => plain(l?.text).trim())))
-          warn(W + " title", 'the placeholder title "New story" appears in game. Enter the title players should see.');
+        if (/^New story(?: \(\d+\))?$/.test(plain(s.title).trim()) && Object.values(beats).some((b) => Array.isArray(b?.say) && b.say.some((l) => plain(l?.text).trim())))
+          warn(W + " title", 'the default story title appears in game. Enter the title players should see.');
       }
       for (const [, name] of unrecruitableFollowers(s, opts.npcOf)) {
         warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Clear the follower rule in Conditions or choose another actor.`);

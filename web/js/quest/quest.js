@@ -1114,19 +1114,35 @@
         tri("fighting", "Fighting", "In a fight", "Not in a fight")));
   }
   function storyPicker(m, st) {
-    const list = QC.storiesOf(st);
-    const opts = [["", QC.isPrompt(st) || QC.isEvent(st) ? "No story (only the end applies)" : "No story (the reply is all)"]].concat(mainStories().map((s) => [s.id, s.title]));
+    const list = QC.storiesOf(st), create = ":create";
+    const stories = mainStories().map((s) => [s.id, s.title]);
+    const none = QC.isPrompt(st) || QC.isEvent(st) ? "No story (only the end applies)" : "No story (the reply is all)";
     const write = (ids) => {
       delete st.story; delete st.stories;
       if (ids.length === 1) { st.story = ids[0]; delete st.pick; } else if (ids.length > 1) st.stories = ids; else delete st.pick;
       for (const id of ids) if (!list.includes(id)) useFromQuest(id);
       changedStart(st);
     };
-    const rows = (list.length ? list : [""]).map((id, i) => {
-      const s = select(opts, id, (v) => { const ids = list.slice(); if (v) ids[i] = v; else ids.splice(i, 1); write(ids.filter(Boolean)); }, "Story");
-      return h("div", { class: "qm-row" }, list.length > 1 ? h("span", { class: "dim", text: `${i + 1}.` }) : null, s);
-    });
-    const more = list.length ? h("button", { class: "add", text: "+ Another story", title: "Several stories: the first that can play, or the player picks", onclick: () => { const free = mainStories().find((x) => !list.includes(x.id)); if (free) write(list.concat([free.id])); } }) : null;
+    const row = (id, i, adding = false) => {
+      const opts = [["", adding ? "Choose or create a story" : none], [create, "Create a story"],
+        ...stories.filter(([key]) => key === id || !list.includes(key))];
+      const s = select(opts, id, (v) => {
+        if (adding && !v) return;
+        const ids = list.slice(), chosen = v === create ? BuildMode.newStory("quest") : v;
+        if (chosen) ids[i] = chosen;
+        else if (!v) ids.splice(i, 1);
+        else return;
+        write(ids.filter(Boolean));
+      }, "Story");
+      return h("div", { class: "qm-row" }, adding || list.length > 1 ? h("span", { class: "dim", text: `${i + 1}.` }) : null, s);
+    };
+    const choices = h("div", { class: "md-col" }, (list.length ? list : [""]).map((id, i) => row(id, i)));
+    if (list.length) choices.append(h("button", { class: "add", text: "+ Another story",
+      title: "Several stories: the first that can play, or the player picks", onclick: (event) => {
+        const next = row("", list.length, true);
+        event.currentTarget.replaceWith(next);
+        next.querySelector("select").focus();
+      } }));
     let pick = null;
     if (list.length > 1) {
       pick = h("div", { class: "qm-seg", role: "radiogroup", "aria-label": "Which story plays" });
@@ -1140,7 +1156,7 @@
     const help = list.length > 1 ? (QC.pickOf(st) === "menu" ? "A menu lists the stories that can play now (their titles); the player picks one." : "Tried in order: the first that can play now plays, so the last one is the fallback.")
       : scripts()[list[0]]?.watch ? "The player watches the other actors in this story."
         : list.length && storyGroups(st).length > 1 ? "The story version that fits the actors plays." : null;
-    return field("Then the story", h("div", { class: "md-col" }, ...rows, more, pick), help);
+    return field("Then the story", h("div", { class: "md-col" }, choices, pick), help);
   }
 
   function topicPriorityField(st) {
