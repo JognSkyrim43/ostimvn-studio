@@ -136,12 +136,12 @@
   }
   /** Find a character in the load order by name or base NPC id. */
   let pickingCharacter = false;
-  function pickCharacter(exclude = new Set(), title = "Add an actor", creaturesOnly = false) {
+  function pickCharacter(exclude = new Set(), title = "Add an actor", creaturesOnly = false, questActors = []) {
     if (pickingCharacter) return Promise.resolve(null);
     pickingCharacter = true;
-    return searchCharacters(exclude, title, creaturesOnly).finally(() => { pickingCharacter = false; });
+    return searchCharacters(exclude, title, creaturesOnly, questActors).finally(() => { pickingCharacter = false; });
   }
-  function searchCharacters(exclude, title, creaturesOnly) {
+  function searchCharacters(exclude, title, creaturesOnly, questActors) {
     return new Promise((resolve) => {
       const q = h("input", { placeholder: creaturesOnly ? "Creature name or NPC id" : "Name or NPC id", "aria-label": "Character name" });
       const list = h("div", { class: "qm-found", role: "list" }), note = h("p", { class: "dim", "aria-live": "polite" });
@@ -161,6 +161,14 @@
         U().clear(list); note.textContent = "Searching…";
         q.setAttribute("aria-invalid", "false");
         shown = asked;
+        const needle = asked.toLowerCase();
+        const linked = [...new Map(questActors.map((actor) => [actor.id.toLowerCase(), actor])).values()]
+          .filter((actor) => actor.id.toLowerCase() === needle || (actor.name || "").toLowerCase().includes(needle));
+        for (const actor of linked) list.append(h("div", { role: "listitem" }, pick(actor, actor.name, "Used by this quest summon · " + U().npcDetails(actor))));
+        if (!asked && (creaturesOnly || linked.length)) {
+          note.textContent = linked.length ? "Choose the quest summon or search for another actor." : "Type a creature name or NPC id.";
+          return;
+        }
         const isId = asked.includes("|");
         if (isId && !QC.CHAR.test(asked)) {
           q.setAttribute("aria-invalid", "true");
@@ -175,8 +183,8 @@
         }
         if (token !== request || asked !== q.value.trim()) return;
         const found = data.list.filter((c) => QC.CHAR.test(c.id) && !exclude.has(c.id.toLowerCase()) && (!creaturesOnly || pickerKind(c)));
-        if (!found.length && isId) q.setAttribute("aria-invalid", "true");
-        note.textContent = (data.source.startsWith("Demo data") ? "Demo data. " : "") + (found.length
+        if (!found.length && !linked.length && isId) q.setAttribute("aria-invalid", "true");
+        note.textContent = (data.source.startsWith("Demo data") ? "Demo data. " : "") + (found.length || linked.length
           ? "Pick an actor, or press Enter for the first result."
           : "No match in your load order. Check the spelling or type the NPC id.");
         const groups = new Map();
@@ -189,13 +197,16 @@
           return [c, kind];
         });
         for (const [c, kind] of hits) {
+          if (linked.some((actor) => actor.id.toLowerCase() === c.id.toLowerCase())) continue;
           const group = kind && groups.get(kind.type);
           if (!group || (!creaturesOnly && group.length === 1)) list.append(record(c));
           else if (group[0] === c) {
             const { name, type } = kind;
             const vanilla = (n, prefix) => n.name.toLowerCase() === name.toLowerCase() && /^Skyrim\.esm\|/i.test(n.id) &&
               n.edid?.toLowerCase() === prefix + type;
-            const typical = (creaturesOnly && group.find((n) => vanilla(n, "mag_summon"))) || group.find((n) => vanilla(n, "enc")) || c;
+            const typical = linked.find((actor) => pickerKind(actor)?.type === type)
+              || (creaturesOnly && group.find((n) => vanilla(n, "mag_summon"))) || group.find((n) => vanilla(n, "enc")) || c;
+            if (linked.includes(typical)) continue;
             list.append(h("div", { role: "listitem" },
               pick(typical, name),
               creaturesOnly ? null : h("details", {}, h("summary", { text: `More · ${group.length} records` }),
@@ -708,7 +719,13 @@
           text(o.text, (v) => { o.text = v; changed(false); }, { placeholder: "What the player should do, e.g. Talk to Lydia", aria: "Objective" }),
           h("span", { class: "dim", text: "marker on" }), actorSelect(o.target || "", (v) => { if (v) o.target = v; else delete o.target; changed(true); }), rm));
       });
-      const addO = h("button", { class: "add", text: "+ Objective", onclick: () => { moreOpen.get(s).set("Stage", true); s.objectives.push({ text: "" }); changed(true); } });
+      const addO = h("button", { class: "add", text: "+ Objective", onclick: () => {
+        moreOpen.get(s).set("Stage", true);
+        s.objectives.push({ text: "" });
+        changed(true);
+        const fields = root.querySelectorAll(`.qm-stage[data-stage="${s.stage}"] [aria-label="Objective"]`);
+        U().reveal(fields[fields.length - 1]);
+      } });
       const rm = h("button", { class: "x", text: "Remove stage", title: "Remove this stage" });
       rm.onclick = () => { q.stages.splice(q.stages.indexOf(s), 1); changed(true); };
       const first = QC.firstStage(q) === s.stage;
@@ -1166,6 +1183,7 @@
       if (cb.checked && num.value !== "") w.affection = op.value + Math.max(0, Math.min(QC.AFFECTION_MAX, parseInt(num.value, 10)));
       else delete w.affection;
       changed(false);
+      refreshConditions();
     }
     cb.onchange = () => { threshold.hidden = !cb.checked; if (cb.checked) num.focus(); else { num.value = ""; save(); } };
     num.onchange = () => {
@@ -1267,6 +1285,7 @@
     // Talk to (a dialogue line), Cast a spell (a power the player casts at the actor) or Interact (a prompt on the
     // actor); a creature has no dialogue menu
     const how = h("div", { class: "qm-seg qm-how", role: "radiogroup", "aria-label": "How the player starts it" });
+    const otherKinds = h("div", { class: "qm-seg" });
     for (const [v, t] of [["talk", "Talk to"], ["spell", "Cast a spell"], ["interact", "Interact"], ["event", "On its own"]]) {
       const on = v === kind;
       const b = h("button", { class: on ? "on" : "", role: "radio", "aria-checked": String(on), text: t });
@@ -1274,8 +1293,9 @@
       if (v === "interact") b.title = "A prompt on the actor in place of Talk. Other mods that add prompts (petting mods, say) can clash with it: Cast a spell can't";
       if (v === "event") b.title = "No click: it starts when the player arrives somewhere, wakes up, or at an hour";
       b.onclick = () => { if (on) return; if (v === "interact") toInteract(st); else if (v === "spell") toSpell(st); else if (v === "event") toEvent(st); else toTalk(st); changedStart(st); };
-      how.append(b);
+      (on || v === "talk" || v === "spell" && creature ? how : otherKinds).append(b);
     }
+    how.append(more(st, "More start types", false, otherKinds));
     const who = QC.npcName(m, st.npc) || "the actor";
     const words = kind === "event"
       ? [eventPicker(st)]
@@ -1344,13 +1364,13 @@
               formRows(ownQuests(m, e.quests, false), "+ Set another mod's quest stage", (v) => { const o = Object.assign({}, ownQuests(m, e.quests, true), v || {}); setObj(e, "quests")(Object.keys(o).length ? o : null); }, { set: true, def: "10", placeholder: "50" }),
               h("p", { class: "qm-help", text: "Their quest moves to that stage once the scene is over. If that stage plays their own scene, it plays then." })),
             endingsField(m, st),
-            transformEnd(m, st)),
+            more(e, "More · Change the actor’s form", !!e.transform || e.turnBack != null, transformEnd(m, st))),
           QC.storiesOf(st).length ? h("p", { class: "qm-help", text: `A story that stops early (the scene ends first) changes nothing: ${kind === "event" ? "it can happen again" : `the ${interact ? "prompt" : "line"} shows again`}.` }) : null));
     conditions.append(h("div", { class: "qm-col qm-show-conditions" },
       h("h4", { text: kind === "event" ? "Run this start when" : kind === "spell" ? "Use this spell when" : interact ? "Show this prompt when" : "Show this line when" }),
       stageCond(m, qk, q, st), whereCond(m, st),
       kind === "event" && st.on === "hour" ? null : hourCond(st),
-      more(st, "Game and mod conditions", moreConditions,
+      more(st, "More · Game and mod conditions", false,
             formCond(m, st),
             pairingCond(m, st),
             affectionCond(m, st),
@@ -1454,10 +1474,11 @@
       : QC.isInteract(s) ? `[${s.interact || "no word yet"}]`
         : QC.isSpell(s) ? `cast ${s.spell || "(no name yet)"}`
           : s.say ? `"${s.say}"` : "(no line yet)";
-    const startName = (s) => (QC.isEvent(s) ? what(s) : `${who(s) || "(nobody yet)"}: ${what(s)}`);
+    const startName = (s) => QC.isEvent(s) ? what(s)
+      : `${QC.kindOf(s) === "talk" ? "You" : who(s) || "Choose an actor"}: ${what(s)}`;
     const startCell = (s, at) => {
       const sub = QC.isEvent(s) ? (s.npc ? `${who(s)} near` : "on its own") : QC.isInteract(s) ? "a prompt on the actor"
-        : QC.isSpell(s) ? "a spell at the actor" : s.reply ? `"${s.reply}"` : "";
+        : QC.isSpell(s) ? "a spell at the actor" : s.reply ? `${who(s) || "Reply"}: "${s.reply}"` : "";
       const el = press(cell("start", startName(s), sub, U().readable(QC.describe(m, qk, s)) + "\n\nClick to edit."), open(s));
       if (spanOf(at)) el.append(h("div", { class: "qm-falso", text: spanOf(at) }));
       return el;

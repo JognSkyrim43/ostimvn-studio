@@ -40,7 +40,10 @@
   U.npcDetails = (npc) => {
     const [plugin] = String(npc.id || "").split("|");
     const official = /^(Skyrim|Update|Dawnguard|HearthFires|Dragonborn)\.esm$/i.test(plugin);
-    return [official ? "Base game" : plugin && "From " + plugin, npc.follower ? "Potential follower" : "",
+    const winner = npc.by || npc.overrides?.at(-1);
+    return [official ? `Base game · ${plugin}` : plugin && "Record from " + plugin,
+      winner && winner.toLowerCase() !== plugin.toLowerCase() ? "Winning override · " + winner : "",
+      npc.follower ? "Potential follower" : "",
       typeof npc.location === "string" ? npc.location : ""].filter(Boolean).join(" · ");
   };
   U.npcTechnicalDetails = (npc) => {
@@ -49,17 +52,24 @@
     return [npc.id, overrides.length ? "Changed by " + overrides.slice().reverse().join(", ") : ""].filter(Boolean).join(" · ");
   };
   U.characterType = (npc) => npc?.type?.toLowerCase() || QuestCore.guessType(npc?.raceEditorId || npc?.race, Store.state.actorTypes) || "npc";
-  // A single named quest speaker is the preview partner even for older stories with no explicit cast.
-  U.questSpeaker = (story, sid) => {
-    const all = Store.scripts();
-    const id = sid || Object.keys(all).find((key) => all[key] === story);
-    const m = Store.quests(false);
+  U.questStartsFor = (story, sid) => {
+    const id = sid || Object.entries(Store.scripts()).find(([, entry]) => entry === story)?.[0];
+    if (!id) return [];
     const main = story?.versionOf || id;
-    const actors = new Set();
-    for (const q of Object.values(m?.quests || {})) for (const start of q.starts || []) {
-      if (QuestCore.storiesOf(start).some((key) => key === id || key === main)) actors.add(start.npc);
-    }
-    return id && actors.size === 1 ? m?.npcs[[...actors][0]] : null;
+    return Object.values(Store.quests(false)?.quests || {}).flatMap((quest) => (quest.starts || [])
+      .filter((start) => QuestCore.storiesOf(start).some((key) => key === id || key === main)));
+  };
+  U.questSpeaker = (story, sid) => {
+    const actors = new Set(U.questStartsFor(story, sid).map((start) => start.npc));
+    return actors.size === 1 ? Store.quests(false)?.npcs[[...actors][0]] : null;
+  };
+  U.questSummons = (story, sid) => {
+    const results = new Map();
+    for (const start of U.questStartsFor(story, sid))
+      for (const summon of QuestCore.summonList(start.summon))
+        if (typeof summon?.as === "string" && CheckCore.ROLE.test(summon.as) && QuestCore.CHAR.test(summon.base))
+          results.set(JSON.stringify([summon.as, summon.base.toLowerCase()]), summon);
+    return [...results.values()];
   };
   const roleLabels = { player: "Player", partner: "Partner", partner2: "Partner 2", partner3: "Partner 3", narrator: "Narrator" };
   U.partnerRole = (story, role) => {
@@ -87,10 +97,13 @@
     while (role === "actor" || CheckCore.WHO.test(role) || Object.hasOwn(cast, role)) role = base + ++i;
     return role;
   };
-  U.characterSlot = (npc) => npc ? {
-    type: U.characterType(npc),
-    sex: npc.female === true ? "F" : npc.female === false ? "M" : "*",
-  } : null;
+  U.characterSlot = (npc) => {
+    if (!npc) return null;
+    const type = U.characterType(npc);
+    return { type, sex: type !== "npc" || npc.female == null ? "*" : npc.female ? "F" : "M" };
+  };
+  U.authoredPairing = (slots) => CheckCore.pairingValue(slots.map((slot) =>
+    slot.type === "npc" ? slot : { type: slot.type }));
   U.castSeating = (s, roles, slots, speaker) => {
     const pairing = CheckCore.seatedSlots(Store.scripts(), s, Store.state.scenes);
     const template = slots.length === roles.length ? slots : pairing || [];
@@ -218,7 +231,7 @@
     const index = (order || U.storyOrder(s).order).indexOf(id);
     if (index < 0) return "Missing step";
     const short = label && (label.length > 54 ? label.slice(0, 53) + "…" : label);
-    return line ? short : "Step " + (index + 1) + (short ? " · " + short : "");
+    return "Step " + (index + 1) + (short ? " · " + short : "");
   };
 
   // Story order: the start beat, then depth first along next and the choices; beats not reached from the start last.

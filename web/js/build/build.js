@@ -57,7 +57,7 @@
         const checked = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
           sceneAssets: Store.state.sceneAssets, openingScenes: true, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
         const quests = Store.quests(false);
-        if (quests) for (const item of QuestCore.check(quests, { scripts: Store.scripts(), npcOf: Store.npc }).items) {
+        if (quests) for (const item of QuestCore.check(quests, { scripts: Store.scripts(), npcOf: Store.npc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes }).items) {
           if (!item.scriptId) continue;
           checked.items.push({ ...item, beatId: "" });
           checked.warnings++;
@@ -265,7 +265,14 @@
         const cast = clone(watch.cast || {});
         const actorSlots = slots.length ? slots : CheckCore.castRoles(watch).map((role) =>
           BuildUtil.characterSlot(Store.npc(cast[role]?.id)) || { type: "npc", sex: "*" });
-        const pairing = CheckCore.pairingValue([{ type: "npc", sex: "*" }, ...actorSlots]);
+        for (const [role, binding] of Object.entries(cast)) {
+          const bases = [...new Set(BuildUtil.questSummons(watch, sid).filter((x) => x.as === role).map((x) => x.base))];
+          if (binding && bases.length === 1) {
+            const npc = Store.npc(bases[0]);
+            cast[role] = { ...binding, id: bases[0], ...(npc?.name ? { name: npc.name } : {}) };
+          }
+        }
+        const pairing = BuildUtil.authoredPairing([{ type: "npc", sex: "*" }, ...actorSlots]);
         const sc = { title: title + " · Join in", trigger: "quest", cast, pairing, start: "start",
           beats: { start: { say: [ReviewKey.assignId({ who: "narrator", text: "" })], end: true } } };
         if (watch.setup?.furniture != null) sc.setup = { furniture: clone(watch.setup.furniture) };

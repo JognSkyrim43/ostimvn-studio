@@ -125,8 +125,9 @@
         "aria-haspopup": "dialog", "data-key": bid + ":scene" },
         h("span", { class: "chip-k", text: "Scene" }), own || prev ? h("span", { class: "chip-n", text: name }) : null, tags,
         h("span", { class: "chip-act", text: own ? "Change" : "Pick a scene" }));
-      btn.onclick = () => BuildScenePick.open(btn, { script: s, beatId: bid, beat: b, changed: () => ctx.changed(), done: () => {
-        ctx.structural();
+      btn.onclick = () => BuildScenePick.open(btn, { script: s, beatId: bid, beat: b, changed: () => ctx.changed(), done: (selected) => {
+        ctx.structural(null, selected && b.say?.length ? bid + ":line:0" : bid + ":scene");
+        if (selected && !b.say?.length) document.querySelector(`#beat-${CSS.escape(bid)} .add-line`)?.focus();
         window.Autosave?.flush();
       } });
       return btn;
@@ -204,7 +205,7 @@
       lines.forEach((line, i) => {
         if (!line || typeof line !== "object") { box.append(h("div", { class: "ln bad", text: "Line " + (i + 1) + " is not { who, text }: fix it in Import text." })); return; }
         const who = h("select", { class: "who " + whoClass(s, line.who), "aria-label": "Speaker of line " + (i + 1) },
-          speakers(effective, line.who).map((w) => h("option", { value: w, text: whoLabel(w), selected: w === line.who })));
+          speakers(effective, line.who).map((w) => h("option", { value: w, text: w === "player" && effective.watch ? "Player (thought)" : whoLabel(w, s), selected: w === line.who })));
         const tf = textField(line, "text", { dialogue: true, key: bid + ":line:" + i, label: "Line " + (i + 1), ph: i === 0 && lines.length === 1 ? "What is said" : "", cls: line.who === "narrator" ? "narr" : "" });
         const condition = conditionNote(line);
         if (condition) tf.append(condition);
@@ -382,7 +383,7 @@
       if (nextChoice && ![...destination.options].some((option) => option.value === nextChoice))
         destination.add(new Option(t?.join ? "Join a story outside this list" : "Story outside this list", nextChoice));
       const here = effective.setup?.furniture?.type?.toLowerCase();
-      for (const type of BuildUtil.furnitureTypes().filter((x) => !here || !CheckCore.furnitureChildOf(x, here))) {
+      for (const type of watch ? [] : BuildUtil.furnitureTypes().filter((x) => !here || !CheckCore.furnitureChildOf(x, here))) {
         destination.add(new Option("Move to a " + BuildUtil.furnitureName(type) + " · New story", "!move:" + type));
       }
       destination.value = current ? stepChoice(current) : nextChoice;
@@ -663,15 +664,16 @@
         h("div", { class: "menu" },
           h("details", {}, h("summary", { text: "Technical details" }), h("label", { class: "bid-wrap" }, h("span", { class: "bid-k", text: "Step ID" }), idIn)),
           h("button", { text: "Make this the start", disabled: s.start === bid, title: s.start === bid ? "This scene step is the start" : "", onclick: () => { menu.open = false; s.start = bid; ctx.structural(); } }),
-          h("button", { text: "Add a scene step after this one", onclick: () => { menu.open = false; const id = ctx.addAfter(bid); ctx.structural(id); } }),
-          h("button", { class: "danger", text: "Delete scene step", disabled: only, title: only ? "A story needs at least one scene step" : "", onclick: () => { menu.open = false; ctx.deleteBeat(bid, menu.querySelector("summary")); } })));
+          h("button", { text: "Add a scene step after this one", onclick: () => { menu.open = false; const id = ctx.addAfter(bid); ctx.structural(id); } })));
+      const remove = only ? null : h("button", { class: "danger step-remove", text: "Delete step", "aria-label": "Delete scene step",
+        onclick: () => ctx.deleteBeat(bid, remove) });
       sec.append(
         h("div", { class: "bh" }, h("span", { class: "step-label", text: BuildUtil.beatLabel(s, bid) }), s.start === bid ? h("span", { class: "start", title: "The story starts with this scene step", text: "Start" }) : null, sceneChip(s, bid, b),
           h("span", { class: "grow" }),
           h("button", { class: "play", text: "Play from here", title: "Play mode, from this scene step (unsaved edits included)", onclick: () => {
             returnFromPlay = { story: s, beat: bid, scroll: el.scrollTop };
             Store.play(Store.state.scriptId, bid);
-          } }), menu),
+          } }), menu, remove),
         ...[actorPositions(s, bid, b), clothesBlock(s, bid, b)].filter(Boolean),
         h("div", { class: "bprobs" }),
         linesBlock(s, bid, b), endingBlock(s, bid, b),
@@ -748,6 +750,8 @@
       const input = h("input", { type: "checkbox", checked: s.watch === true, onchange: () => {
         const id = Store.state.scriptId, all = Store.scripts();
         const stories = [[id, s], ...Object.entries(all).filter(([, member]) => member?.versionOf === id)];
+        const speaker = input.checked && !CheckCore.castRoles(s).length && BuildUtil.questSpeaker(s, id);
+        const role = speaker?.id ? BuildUtil.newCastRole(s.cast || {}, speaker) : "";
         for (const [sid, story] of stories) {
           const current = CheckCore.effective(all, story);
           const slots = CheckCore.seatedSlots(all, story, Store.state.scenes);
@@ -760,22 +764,19 @@
               const order = seating.order;
               const index = order?.indexOf(player) ?? player;
               if (index >= 0 && index < slots.length && slots[index].type === "npc") {
-                const pairing = CheckCore.pairingValue(slots.filter((_, i) => i !== index));
+                const pairing = BuildUtil.authoredPairing(slots.filter((_, i) => i !== index));
                 if (pairing == null) delete story.pairing; else story.pairing = pairing;
               }
             } else {
-              story.pairing = CheckCore.pairingValue([{ type: "npc", sex: "*" }, ...slots]);
+              story.pairing = BuildUtil.authoredPairing([{ type: "npc", sex: "*" }, ...slots]);
             }
           }
+          if (role && (story === s || story.cast === undefined)) BuildUtil.remapRole(story, "partner", role);
           if (story !== s && Object.hasOwn(story, "watch")) delete story.watch;
           Store.changed(sid);
         }
         if (input.checked) {
-          const npc = !CheckCore.castRoles(s).length && BuildUtil.questSpeaker(s, id);
-          if (npc?.id) {
-            s.cast = { ...s.cast };
-            s.cast[BuildUtil.newCastRole(s.cast, npc)] = { id: npc.id, name: npc.name };
-          }
+          if (role) s.cast = { ...s.cast, [role]: { id: speaker.id, name: speaker.name } };
           s.watch = true;
         } else delete s.watch;
         ctx.changed();

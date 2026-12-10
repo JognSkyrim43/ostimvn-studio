@@ -249,3 +249,6 @@ details.qm-fopenrow[open] > .qm-fopen { margin-top: 4px; }
 .qm-start-actions { display: flex; flex-direction: column; gap: 8px; align-items: start; }
 .qm-condition-line + .qm-condition-line { display: block; margin-inline-start: 1em; }
 .qm-field .qm-row[hidden] { display: none; }
+
+.qm-how > details { margin-inline-start: 6px; }
+.qm-how > details > .qm-seg { margin-top: 4px; }

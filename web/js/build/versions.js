@@ -145,41 +145,58 @@
       const existing = CheckCore.castRoles(current);
       const questSpeaker = !current.watch && !existing.length ? BuildUtil.questSpeaker(current, sid) : null;
       const excluded = new Set([...Object.values(cast).map((c) => c?.id), questSpeaker?.id].filter(Boolean).map((id) => id.toLowerCase()));
-      const npc = await QuestMode.pickCharacter(excluded, "Add an actor");
+      const summons = BuildUtil.questSummons(current, sid);
+      await Store.loadCastNpcs([], summons.map(({ base }) => ({ id: base })));
+      if (Store.state.pack !== pack || all()[sid] !== target) return;
+      const choices = summons.filter(({ as, base }) => !Object.hasOwn(cast, as) && !excluded.has(base.toLowerCase()))
+        .map((summon) => ({ summon, actor: Store.npc(summon.base) })).filter(({ actor }) => actor);
+      let npc = await QuestMode.pickCharacter(excluded, "Add an actor", false, choices.map(({ actor }) => actor));
       if (!npc || Store.state.pack !== pack || all()[sid] !== target) return;
+      const matching = choices.filter(({ actor }) => BuildUtil.characterType(actor) === BuildUtil.characterType(npc));
+      const linked = choices.find(({ actor }) => actor.id.toLowerCase() === npc.id.toLowerCase())
+        || (BuildUtil.characterType(npc) !== "npc" && matching.length === 1 ? matching[0] : null);
+      if (linked) npc = linked.actor;
       function assign(character) {
         const role = BuildUtil.newCastRole(cast, character);
         cast[role] = character ? { id: character.id, name: character.name } : {};
         return role;
       }
+      if (linked) cast[linked.summon.as] = { id: linked.summon.base, name: npc.name };
       const first = CheckCore.firstScene(current, Store.state.scenes);
       const oldSlots = CheckCore.pairingSlots(current.pairing) || CheckCore.sceneSlots(first?.[1]);
       const count = current.watch && !oldSlots.length ? existing.length : castSize(current, first);
-      if (questSpeaker) assign(questSpeaker);
+      const speakerRole = questSpeaker ? assign(questSpeaker) : "";
       const nonPlayer = count - Number(!current.watch);
-      while (Object.keys(cast).filter((r) => !isPlayer(current, r)).length < nonPlayer) assign(null);
-      const added = assign(npc);
+      const fillsSlot = !!linked && oldSlots.some((slot) => slot.type === BuildUtil.characterType(npc))
+        && count >= existing.length + Number(!!questSpeaker) + Number(!current.watch) + 1;
+      const unfilled = nonPlayer + Number(!!linked && !fillsSlot);
+      while (Object.keys(cast).filter((r) => !isPlayer(current, r)).length < unfilled) assign(null);
+      const added = linked ? linked.summon.as : assign(npc);
       const paired = Array.from({ length: count }, (_, i) => {
         const slot = oldSlots[i] || (current.watch ? BuildUtil.characterSlot(Store.npc(cast[existing[i]]?.id)) : null);
         return { type: slot?.type || "npc", sex: slot?.sex || "*" };
       });
       if (!oldSlots.length && questSpeaker) paired[1] = BuildUtil.characterSlot(questSpeaker);
-      paired.push(BuildUtil.characterSlot(npc));
-      const pairing = CheckCore.pairingValue(paired);
+      const addedSlot = BuildUtil.characterSlot(npc);
+      const vacancy = fillsSlot ? paired.findLastIndex((slot) => slot.type === addedSlot.type) : -1;
+      if (vacancy < 0) paired.push(addedSlot);
+      else paired[vacancy] = addedSlot;
+      const pairing = BuildUtil.authoredPairing(paired);
       if (ctx.members(ctx.mainOf(sid)).some((id) => id !== sid && key(eff(id).pairing) === key(pairing))) {
         const d = BuildUtil.dialog("This cast already has a version",
           h("p", { text: "Open its version chip to edit the actors for " + name(pairing) + "." }),
           [h("button", { text: "Close", onclick: () => d.close() })]);
         return;
       }
-      if (sid === ctx.mainOf(sid)) keepInherited(sid, ["cast", "requires"]);
+      if (sid === ctx.mainOf(sid)) keepInherited(sid, linked ? ["cast"] : ["cast", "requires"]);
       target.cast = cast;
       target.pairing = pairing;
-      target.requires = { ...current.requires, nearby: { ...current.requires?.nearby, [added]: 600 } };
+      if (speakerRole) BuildUtil.remapRole(target, "partner", speakerRole);
+      if (!linked) target.requires = { ...current.requires, nearby: { ...current.requires?.nearby, [added]: 600 } };
       ctx.changed(sid);
       ctx.rerender();
       ctx.refreshStory();
-      document.querySelector(".cast-nearby > summary")?.focus();
+      document.querySelector(linked ? ".for-btn" : ".cast-nearby > summary")?.focus();
     }
     async function open(m) {
       const sid = Store.state.scriptId, mainId = ctx.mainOf(sid);

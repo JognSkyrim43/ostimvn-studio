@@ -237,6 +237,11 @@
     const r = String(race || "").toLowerCase(), squash = (s) => String(s).toLowerCase().replace(/[^a-z]/g, "");
     const list = (types || []).map((t) => String(t).toLowerCase()).filter((t) => t !== "npc");
     if (!r) return "";
+    const atronach = r.match(/atronach([a-z]+)race$/)?.[1];
+    if (atronach) {
+      const kind = "atronach" + atronach;
+      return list.find((t) => squash(t) === kind) || kind;
+    }
     const named = list.find((t) => squash(t).length > 2 && squash(r).includes(squash(t)));
     if (named) return named;
     if (/\b(dog|husky|hound|wolf)\b/.test(r) && list.includes("canine")) return "canine";
@@ -456,7 +461,8 @@
       fits their types and sexes, the cast (a role with an id binds only that character), the story's flag
       requirements. A story for the player alone (one slot) plays without the actor. -> { id, why, solo } */
   function storyFits(scripts, storyId, ctx) {
-    if (ctx.summoned?.length || Object.keys(ctx.keptSummons || {}).length) return summonStoryFits(scripts, storyId, ctx);
+    if (ctx.summoned?.length || Object.keys(ctx.keptSummons || {}).length || checkCore().effective(scripts, scripts?.[storyId])?.watch)
+      return summonStoryFits(scripts, storyId, ctx);
     const cc = checkCore();
     const s = scripts && scripts[storyId];
     if (!isObj(s)) return { id: "", why: "unknown-script" };
@@ -934,9 +940,9 @@
 
   function summonActor(m, item, ctx) {
     const npc = ctx.npcOf?.(item.base) || Object.values(m.npcs).find((n) => n?.id?.toLowerCase() === item.base.toLowerCase());
-    const type = npc ? npc.type || guessType(npc.raceEditorId, ctx.actorTypes) || guessType(npc.race, ctx.actorTypes) || "npc" : "";
-    return { id: item.base, summonRole: item.as, name: npc?.name || item.as, type: type.toLowerCase(),
-      sex: npc?.female === true ? "F" : npc?.female === false ? "M" : "*", dismiss: item.dismiss || "end" };
+    const type = npc ? String(npc.type || guessType(npc.raceEditorId, ctx.actorTypes) || guessType(npc.race, ctx.actorTypes) || "npc").toLowerCase() : "";
+    return { id: item.base, summonRole: item.as, name: npc?.name || item.as, type,
+      sex: type !== "npc" || npc?.female == null ? "*" : npc.female ? "F" : "M", dismiss: item.dismiss || "end" };
   }
 
   // Choose the version and the actors it actually uses before applying the quest's end effects.
@@ -968,8 +974,9 @@
         const position = s.setup?.positions?.indexOf(role);
         const types = new Set(remaining.map((sl) => sl.type));
         const type = actor.type || (slots || pairing)?.[position]?.type || (types.size === 1 ? remaining[0].type : "npc");
-        actors.push({ ...actor, type });
-        const i = remaining.findIndex((sl) => cc.actorFits(sl, { ...actor, type }));
+        const bound = { ...actor, type, sex: type === "npc" ? actor.sex : "*" };
+        actors.push(bound);
+        const i = remaining.findIndex((sl) => cc.actorFits(sl, bound));
         if (i >= 0) remaining.splice(i, 1);
       };
       if (!s.watch) add(player, "player");
