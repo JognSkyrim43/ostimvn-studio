@@ -36,6 +36,7 @@ The Studio writes nothing next to itself and keeps its files in `%LOCALAPPDATA%\
 - [Make a story mod with an AI agent](docs/make-a-mod-with-an-agent.md) and [the MCP tools](docs/mcp.md)
 - [Quests without code](docs/quests.md) and [stories for another mod's quests](docs/extend-a-mod.md)
 - [Recipes](docs/recipes.md) and [example mods](examples/)
+- [Making assets: props, wearables, skin overlays, animations](docs/assets.md)
 - [Reference](docs/reference.md)
 
 ## Development
