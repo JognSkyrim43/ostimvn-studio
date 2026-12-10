@@ -360,8 +360,8 @@
 
     // ------------------------------------------------------------ beat options (flags, Back, dev test)
     function optionsBlock(b) {
-      const n = (b.sets ? Object.keys(b.sets).length : 0) + (b.test != null ? 1 : 0) + (b.hold != null ? 1 : 0);
-      const summary = () => `Flags and Back${n ? ` (${n})` : ""}${b.noBack === true ? " · Back stops here" : ""}`;
+      const summary = () => ["Flags and Back", ...Object.entries(b.sets || {}).map(([key, value]) => `${key} ${value}`),
+        b.noBack === true && "Back stops here", (b.test != null || b.hold != null) && "Test behavior set"].filter(Boolean).join(" · ");
       const sum = h("summary", { text: summary() });
       const num = (k, step, label) => h("label", { class: "set-row" }, h("span", { class: "set-lbl", text: label }),
         h("input", { type: "number", min: 0, step, class: "num", value: b[k] == null ? "" : b[k], oninput: (e) => { if (e.target.value === "") delete b[k]; else b[k] = Number(e.target.value); ctx.changed(); } }));
@@ -373,7 +373,7 @@
           } }), "Back stops here"),
         h("div", { class: "set-lbl", text: "Flags this scene step changes" }),
         BuildUtil.mapEditor({ get: () => b.sets, make: () => (b.sets = {}), drop: () => delete b.sets, sets: true, keyPh: "flag", valPh: "+1", addLabel: "Add flag",
-          fresh: (o) => { let k = 1; while (("flag" + k) in o) k++; return ["flag" + k, "+1"]; }, onChange: () => ctx.changed() }),
+          fresh: (o) => { let k = 1; while (("flag" + k) in o) k++; return ["flag" + k, "+1"]; }, onChange: () => { sum.textContent = summary(); ctx.changed(); } }),
         h("details", {}, h("summary", { text: "Developer controls" + (b.test != null || b.hold != null ? " · Test behavior set" : "") }),
           b.choices ? num("test", 1, "Choice to take (0 = first)") : null, num("hold", 0.5, "Seconds to wait")));
     }
@@ -564,7 +564,7 @@
     function beatSection(s, bid) {
       const b = s.beats[bid];
       const sec = h("section", { class: "beat" + (bid === Store.state.beatId ? " sel" : ""), id: "beat-" + bid, "data-beat": bid });
-      if (!b || typeof b !== "object") { sec.append(h("p", { class: "bad", text: `Scene step '${bid}' is not an object: fix it in Import text.` })); return sec; }
+      if (!b || typeof b !== "object") { sec.append(h("p", { class: "bad", text: `${BuildUtil.beatLabel(s, bid)} needs repair in Import text.` })); return sec; }
       const idIn = h("input", { class: "bid", value: bid, "aria-label": "Scene step name", title: "Scene step name (used by Continues and choices)", size: Math.max(4, bid.length),
         "data-key": bid + ":id" });
       idIn.oninput = () => { idIn.size = Math.max(4, idIn.value.length); };

@@ -1659,7 +1659,9 @@
     const w = st.when || {}, who = npcName(m, st.npc) || "The actor", parts = [];
     const compares = (value, words = stageWords) => cmpList(value).map(words).join(" and ");
     if (w.stage != null) parts.push("Quest stage " + compares(w.stage));
-    if (Array.isArray(w.hour) && w.hour[0] !== w.hour[1]) parts.push(hourWords(w.hour[0]) + "–" + hourWords(w.hour[1]));
+    if (Array.isArray(w.hour)) parts.push(w.hour[0] === w.hour[1]
+      ? "Equal start and end hours" : hourWords(w.hour[0]) + "–" + hourWords(w.hour[1]));
+    if (st.on === "hour") parts.push(hourWords(st.at ?? 0));
     if (w.follower) parts.push(who + " follows the player");
     if (w.form) parts.push(who + " in " + formWords(w.form).toLowerCase() + " form");
     if (w.pairing && w.pairing !== "any") parts.push(PAIRING_WORDS[w.pairing] || w.pairing);
@@ -1685,7 +1687,7 @@
     for (const role of list(r.follower)) parts.push(nameActor(role) + " follows the player");
     const where = r.where || {};
     if (list(where.places).length) parts.push(list(where.places).map(placeWords).join(" or "));
-    for (const [key, yes, no] of [["indoors", "Indoors", "Outdoors"], ["sneaking", "While sneaking", "While standing"]]) {
+    for (const [key, yes, no] of [["indoors", "Indoors", "Outdoors"], ["sneaking", "While sneaking", "While not sneaking"]]) {
       if (where[key] != null) parts.push(where[key] ? yes : no);
     }
     for (const [key, kind] of [["quest", "Quest"], ["global", "Global"], ["flags", "Flag"], ["rank", "Relationship"],

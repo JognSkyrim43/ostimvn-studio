@@ -486,12 +486,16 @@
       li.onclick = () => {
         if (!i.quest) return;
         sel = { quest: i.quest, start: i.start || "" }; render();
-        const c = i.start ? document.getElementById("qm-start-" + i.start) : root.querySelector(/ stage /.test(i.where) ? ".qm-card + .qm-card + .qm-card, .qm-card" : ".qm-head");
+        const stage = i.where.match(/ stage (\d+)/)?.[1];
+        const c = i.start ? document.getElementById("qm-start-" + i.start)
+          : stage ? root.querySelector(`.qm-stage[data-stage="${stage}"]`) || root.querySelector(".qm-head")
+          : root.querySelector(".qm-head");
         if (c) { toCard(c); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 900); const field = /“The actor follows the player”/.test(i.msg) ? '[aria-label="The actor follows the player"]' :
-          /Must be near the player/.test(i.msg) ? '.story-conditions .set-map:has([aria-label="Nearby actor"]) select, .story-conditions .set-map:has([aria-label="Nearby actor"]) button' :
+          /Must be near the player/.test(i.msg) ? '.story-conditions [data-condition="nearby"] select, .story-conditions [data-condition="nearby"] button' :
           /story.*follower|follower.*story/i.test(i.msg) ? '.story-conditions .chks input' :
           /place condition|kind of place|location/i.test(i.msg) ? '.qm-where select' :
           /\bhour|\btime window/i.test(i.msg) ? '.qm-show-conditions [aria-label="From"]' :
+          /\bsummon/i.test(i.msg) ? ".qm-summon button, .qm-summon input" :
           /\bstage\b/i.test(i.msg) ? '[aria-label="Stage condition"], [aria-label="Stage number"]' :
           /no line|player says/.test(i.msg) ? '[aria-label="The player says"]' : '[aria-label="Story"]';
         U().reveal(c.querySelector(field) || c.querySelector("input, textarea, select")); }
@@ -707,8 +711,8 @@
       rm.onclick = () => { q.stages.splice(q.stages.indexOf(s), 1); changed(true); };
       const first = QC.firstStage(q) === s.stage;
       box.append(more(s, h("summary", { "data-section": "Stage", text:
-        [`Stage ${s.stage}`, s.complete && "completes quest", s.journal?.trim(), ...s.objectives.map((o) => o.text?.trim())].filter(Boolean).join(" · ") }), false,
-        h("div", { class: "qm-stage" },
+        [`Stage ${s.stage}`, s.complete && "completes quest", s.journal?.trim(), ...s.objectives.map((o) => [o.text?.trim(), o.target && "marker on " + QC.npcName(m, o.target)].filter(Boolean).join(" · "))].filter(Boolean).join(" · ") }), false,
+        h("div", { class: "qm-stage", "data-stage": s.stage },
         h("div", { class: "qm-row" }, h("label", { class: "qm-num" }, "Stage ", num), first ? h("span", { class: "qm-tag", text: "first stage" }) : null,
           h("label", { class: "qm-check" }, done, " Completes the quest"), h("span", { class: "grow" }), rm),
         journal, objs, addO)));
@@ -1052,7 +1056,7 @@
               : "No matching Location record. Search for the larger named location, such as Winterhold College for its courtyard."
                 + (meeting ? " Then choose Outdoors in the meeting setup." : "");
             for (const p of places) results.append(h("button", { class: "qm-pick", onclick: () => { picked = p.id; d.close(); } },
-              h("b", { text: Store.placeName(p.id) }), h("span", { class: "dim", text: ` ${p.edid || ""} · ${p.id}` })));
+              h("b", { text: Store.placeName(p.id) }), h("span", { class: "dim", text: " · " + (p.plugin || p.id.split("|")[0]) })));
           } catch (e) { if (token === request) status.textContent = e.message; }
         }, 250);
       };
@@ -1330,7 +1334,7 @@
       h("h4", { text: kind === "event" ? "Run this start when" : kind === "spell" ? "Use this spell when" : interact ? "Show this prompt when" : "Show this line when" }),
       stageCond(m, qk, q, st), whereCond(m, st),
       more(st, "More conditions", moreConditions, kind === "event" && st.on === "hour" ? null : hourCond(st),
-            h("label", { class: "qm-check" }, follower, " The actor follows the player"),
+            h("label", { class: "qm-check" }, follower, ` ${who} follows the player`),
             formCond(m, st),
             pairingCond(m, st),
             affectionCond(m, st),

@@ -278,6 +278,7 @@
   function retryBlocked(force, fit) {
     if (blockedStart) schedule(blockedStart.scriptId, blockedStart.beatId, force, fit);
   }
+  const readable = (message, id) => BuildUtil.readable(message, Store.scripts()[id], id);
   function renderCheckPanel() {
     const v = verdict, b = $.checkBody;
     // redrawn on every change: keep the focused field focused
@@ -287,12 +288,12 @@
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const head = el("p", "pl-v " + (v.ok ? "ok" : "bad"), v.ok ? `In game it plays${v.version && v.version !== v.storyId ? " (version " + versionWords(v.version) + ")" : ""}.` : `In game it doesn't play: "${v.reason}", ${reasonText(v.reason)}.`);
     b.append(head);
-    if (!v.ok && v.detail) b.append(el("p", "pl-d", v.detail + (v.routeLabel ? ` (${v.routeLabel})` : "")));
+    if (!v.ok && v.detail) b.append(el("p", "pl-d", readable(v.detail, v.version || v.storyId) + (v.routeLabel ? ` (${v.routeLabel})` : "")));
     const ul = el("ul", "pl-routes");
     v.routes.forEach((r) => {
       const li = el("li", r.on ? (r.ok ? "ok" : "bad") : "off");
       li.append(el("span", "lbl", r.label), el("span", "res", !r.on ? (r.key === "test" ? "not a test script" : "not a trigger of this script") : r.ok ? "yes" + (r.version && r.version !== v.storyId ? " (" + versionWords(r.version) + ")" : "") : `no: "${r.reason}"`));
-      if (r.on && !r.ok && r.detail && r.key !== v.route) li.title = r.detail;
+      if (r.on && !r.ok && r.detail && r.key !== v.route) li.title = readable(r.detail, r.version || v.storyId);
       ul.append(li);
     });
     b.append(ul);
@@ -303,10 +304,10 @@
     const whoP = who(ca.playerType, ca.playerSex);
     b.append(el("p", "dim", "Actors: Player" + (whoP ? " (" + whoP + ")" : "") + ca.actors.map((a) => {
       const kind = who(a.type, a.sex);
-      const w = [kind.toLowerCase() === String(a.name).toLowerCase() ? "" : kind, /^typed:|^studio:/.test(a.id) ? "" : a.id].filter(Boolean).join(", ");
+      const w = kind.toLowerCase() === String(a.name).toLowerCase() ? "" : kind;
       return `, ${a.name}${w ? " (" + w + ")" : ""}`;
     }).join("") +
-      ". Change them in the cast fields and with Pairing; clear a name to leave that actor out."));
+      ". Change them in the cast fields and with Who; clear a name to leave that actor out."));
     const row = (label, input) => { const l = el("label", "pl-gs"); l.append(input, el("span", "", label)); return l; };
     const hour = Object.assign(el("input"), { type: "number", min: 0, max: 24, step: 0.5, value: WouldPlay.game.hour, className: "num" });
     hour.dataset.fk = "hour";
@@ -320,7 +321,7 @@
       const c = Object.assign(el("input"), { type: "checkbox", checked: WouldPlay.game.pass[t.key] !== false });
       c.dataset.fk = "t:" + t.key;
       c.onchange = () => { WouldPlay.game.pass[t.key] = c.checked; check(v.storyId); };
-      b.append(row(t.label, c));
+      b.append(row(readable(t.label, v.version || v.storyId), c));
     });
     // flags: the ones the script reads, and the session's
     b.append(el("h4", "", "Flags"));
@@ -471,15 +472,16 @@
   }
   function renderBlocked(v) {
     const id = blockedStart.scriptId;
+    const title = BuildUtil.titleOf(Store.scripts()[id], Store.state.lang) || "Untitled story";
     if (blockedStart.opening) {
       $.endedText.textContent = "Opening unavailable";
-      $.endedWhy.textContent = blockedStart.opening;
+      $.endedWhy.textContent = readable(blockedStart.opening, id);
       $.endedWhy.hidden = false;
       $.restart2.hidden = false;
       return;
     }
-    $.endedText.textContent = v.ok ? `In game '${id}' would play now.` : `In game '${id}' would not play: "${v.reason}" (${reasonText(v.reason)}).`;
-    $.endedWhy.textContent = v.detail || ""; $.endedWhy.hidden = v.ok || !v.detail;
+    $.endedText.textContent = v.ok ? `In game “${title}” would play now.` : `In game “${title}” would not play: "${v.reason}" (${reasonText(v.reason)}).`;
+    $.endedWhy.textContent = readable(v.detail || "", v.version || id); $.endedWhy.hidden = v.ok || !v.detail;
     $.fitPlay.hidden = !v.changes;
     $.anyway.classList.toggle("primary", !v.changes);
     $.anyway.hidden = v.ok; $.whyBtn.hidden = v.ok; $.restart2.hidden = !v.ok;
@@ -546,7 +548,7 @@
       v = check(scriptId, beatId);
     }
     if (!force && !v.ok) {
-      log(`would not play in game: ${v.reason}: ${v.detail}`, "error");
+      log(`would not play in game: ${v.reason}: ${readable(v.detail, v.version || scriptId)}`, "error");
       blocked(scriptId, beatId, v);
       fillScripts();
       return;
@@ -600,12 +602,12 @@
     const goesOn = !!b.end || (b.next != null && b.next !== "");
     if (choices) return;
     if (!lines) {
-      $.noteText.textContent = `This scene step ("${id}") has no lines yet.`;
+      $.noteText.textContent = `${BuildUtil.beatLabel(s, id)} has no lines yet.`;
       $.noteSub.textContent = goesOn ? "In game the text box stays empty here and the player can't go on. Write a line for it, or go on to see the rest." : "In game the story stops here: the text box stays empty and nothing comes next.";
       $.noteGo.hidden = !goesOn; $.noteGo.textContent = b.end ? "Go on to the end" : "Go on";
       $.noteEdit.textContent = "Write the lines";
     } else if (!goesOn) {
-      $.noteText.textContent = `The story can't go on after "${id}".`;
+      $.noteText.textContent = `The story can’t go on after ${BuildUtil.beatLabel(s, id)}.`;
       $.noteSub.textContent = "This scene step has no next step, no choices, and doesn't end the story, so in game the player is stuck after its last line.";
       $.noteGo.hidden = true;
       $.noteEdit.textContent = "Edit the scene step";

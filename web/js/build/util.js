@@ -387,7 +387,7 @@
       })
       .replace(/\b(?:when\.|requires\.)?where\.places\b/g, "Place conditions")
       .replace(/\bactor(\d+)\b/g, (_, n) => U.roleName(s, "actor" + n, id))
-      .replace(/[\w .'-]+\.(?:esm|esl|esp)\|[0-9a-f]{6}/gi, (record) => {
+      .replace(/[\w.-]+\.(?:esm|esl|esp)\|[0-9a-f]{6}/gi, (record) => {
         const key = record.trim();
         return " " + (Store.npc(key)?.name || (QuestCore.CHAR.test(Store.placeName(key)) ? "game record" : Store.placeName(key)));
       }).trim();

@@ -167,9 +167,16 @@
       });
       if (!oldSlots.length && questSpeaker) paired[1] = BuildUtil.characterSlot(questSpeaker);
       paired.push(BuildUtil.characterSlot(npc));
+      const pairing = CheckCore.pairingValue(paired);
+      if (ctx.members(ctx.mainOf(sid)).some((id) => id !== sid && key(eff(id).pairing) === key(pairing))) {
+        const d = BuildUtil.dialog("This cast already has a version",
+          h("p", { text: "Open its version chip to edit the actors for " + name(pairing) + "." }),
+          [h("button", { text: "Close", onclick: () => d.close() })]);
+        return;
+      }
       if (sid === ctx.mainOf(sid)) keepInherited(sid, ["cast", "requires"]);
       target.cast = cast;
-      target.pairing = CheckCore.pairingValue(paired);
+      target.pairing = pairing;
       target.requires = { ...current.requires, nearby: { ...current.requires?.nearby, [added]: 600 } };
       ctx.changed(sid);
       ctx.rerender();

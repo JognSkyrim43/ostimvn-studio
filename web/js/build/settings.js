@@ -117,7 +117,7 @@
     const R = s.requires || {};
     const roles = () => ["player", ...CheckCore.castRoles(s), ...(!s.watch && !CheckCore.castRoles(s).length ? ["partner"] : [])];
     const roleKeys = () => roles().map((r) => [r, name(r)]);
-    const map = (key, label, opts) => h("div", { class: "set-map" }, h("div", { class: "set-lbl", text: label }),
+    const map = (key, label, opts) => h("div", { class: "set-map", "data-condition": key }, h("div", { class: "set-lbl", text: label }),
       mapEditor(Object.assign({ get: () => s.requires && s.requires[key], make: () => (mk()[key] = {}), drop: () => { delete s.requires[key]; }, onChange: touch, addLabel: "Add" }, opts)));
     const followers = new Set([].concat(R.follower || []));
     const followerRows = [...new Set([...roles().filter((r) => r !== "player"), ...followers])].map((role) =>
@@ -137,7 +137,7 @@
     const pick = (aria, opts, value, on) => { const e = h("select", { "aria-label": aria }, ...opts.map(([v, t]) => new Option(t, v))); e.value = value; e.onchange = () => on(e.value); return e; };
     const placeWords = { home: "the player's home", dwelling: "someone's home", store: "a shop", guild: "a guild hall", camp: "a bandit camp" };
     const places = Array.isArray(W.places) ? W.places : [];
-    const placeSel = places.length > 1 ? h("span", { class: "help", text: places.join(" or ") + " (edit in the JSON)" })
+    const placeSel = places.length > 1 ? h("span", { class: "help", text: places.map((place) => QuestCore.CHAR.test(place) ? BuildUtil.recordName(place, "Location") : QuestCore.placeWords(place)).join(" or ") })
       : pick("Place", [["", "Anywhere"]].concat(CheckCore.WHERE_PLACES.map((p) => [p, placeWords[p] || (/^[aeiou]/.test(p) ? "an " : "a ") + p])), places[0] || "", (v) => setW("places", v ? [v] : null));
     const tri = (k, aria, yes, no) => pick(aria, [["", aria + ": either"], ["true", yes], ["false", no]], W[k] == null ? "" : String(W[k]), (v) => setW(k, v === "" ? null : v === "true"));
     const form = (o) => { let n = 0; const k = () => "Plugin.esp|" + String(n).padStart(6, "0"); while (k() in o) n++; return k(); };
@@ -147,7 +147,7 @@
       map("quest", "Quest stage", { keyPh: "Plugin.esp|000D62", valPh: ">=10", fresh: (o) => [form(o), ">=10"] }),
       map("global", "Global value", { keyPh: "Plugin.esp|000D62", valPh: ">=1", fresh: (o) => [form(o), ">=1"] }),
       map("flags", "OStim VN flags", { keyPh: "lydia.trust", valPh: ">=3", fresh: (o) => { let n = 1; while (("flag" + n) in o) n++; return ["flag" + n, ">=1"]; } }),
-      map("rank", "Relationship rank", { keyPh: "role", valPh: ">=1", fresh: (o) => [roles().find((r) => !(r in o)) || "role", ">=1"] }),
+      map("rank", "Relationship rank", { keys: roleKeys, keyName: name, keyPh: "Relationship actor", valPh: ">=1", fresh: (o) => [roles().find((r) => !(r in o)) || "role", ">=1"] }),
       map("item", "Player carries", { isNum: true, keyPh: "Plugin.esp|000D62", valPh: "1", fresh: (o) => [form(o), 1] }),
       map("nearby", "Must be near the player", { isNum: true, keys: roleKeys, keyName: name, keyPh: "Nearby actor", valPh: "600", fresh: (o) => [roles().find((r) => !(r in o)) || "role", 600] }),
       row("Perk condition", one("condition", "Plugin.esp|000000")),
