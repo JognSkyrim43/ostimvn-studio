@@ -22,6 +22,7 @@
     pairingFor: "",        // the story the pairing switch was last set for (play.js sets a default for a new one)
     version: null,         // the last version pick: { id, asked, order, reason, note }
     scriptId: "", startBeat: "",
+    closingLines: true,    // whether Play shows the overlay’s built-in closing lines
     standIns: true,        // a beat whose scene is unknown plays its `fallback`, as the DLL does for a missing pack
     names: {},             // role -> display name (the play toolbar edits these)
   };
@@ -293,7 +294,7 @@
         await show(scene, { speedIdx: 0 });
         if (my !== moveTok || !st.active) return;
         setScene(scene, false);
-        st.script = id; st.offers = []; st.completed = false;
+        st.script = id; st.watch = false; st.offers = []; st.completed = false;
         st.roles = Object.fromEntries(Object.entries(fit.roles).filter(([, index]) => index >= 0)
           .map(([role, index]) => [role, actors[index].formId]));
         log("The player joins the scene.", "event");
@@ -375,7 +376,7 @@
     },
     state: () => clone(H.st),
     scripts: () => scripts(),
-    play(a) { H.st.script = a.script || ""; H.st.offers = []; H.st.roles = rolesOf(scripts()[H.st.script], H.st.actors); setTimeout(() => push("state"), 50); log("play " + H.st.script); return {}; },
+    play(a) { H.st.script = a.script || ""; H.st.watch = scripts()[H.st.script]?.watch === true; H.st.offers = []; H.st.roles = rolesOf(scripts()[H.st.script], H.st.actors); setTimeout(() => push("state"), 50); log("play " + H.st.script); return {}; },
     leave() { stop("the watcher leaves"); return {}; },
     join(a) {
       const all = scripts(), watch = all[a.script], target = watch?.beats?.[a.beat]?.then;
@@ -404,7 +405,7 @@
         if (my !== moveTok || !st.active) return;
         if (scene) setScene(scene, false);
         if (furniture) st.furniture = furniture;
-        st.script = pick.id; st.offers = []; st.roles = rolesOf(next, st.actors); st.completed = false;
+        st.script = pick.id; st.watch = next?.watch === true; st.offers = []; st.roles = rolesOf(next, st.actors); st.completed = false;
         push("node");
       }, 400);
       return {};
@@ -646,7 +647,7 @@
     }
     H.st = {
       active: true, cursor: true, ostim: true, canAuto: true, thread: 0,
-      test: "", script: script ? H.scriptId : "", offers: [],
+      test: "", script: script ? H.scriptId : "", watch: script?.watch === true, offers: [],
       player: { name: H.names.player || "Player", race: "Nord" },
       sceneId: "", furniture: info(scene)?.furniture || "", name: "", speed: 0, maxSpeed: 0, auto: false, transition: false, sequence: false, locked: false,
       actors, options: [],
@@ -680,8 +681,17 @@
   };
   H.resetFlags = function () { H.flags = {}; log("flags reset"); changed(); };
   H.stopTimers = function () { clearInterval(tickT); clearInterval(autoT); tickT = autoT = 0; moveTok++; };
+  const builtinEnd = new WeakMap();
+  H.setClosingLines = function (show) {
+    H.closingLines = show;
+    const triggers = frame?.contentWindow?.OSV_LINES?.triggers;
+    if (!triggers) return;
+    if (!builtinEnd.has(triggers)) builtinEnd.set(triggers, triggers.end);
+    triggers.end = show ? builtinEnd.get(triggers) : [];
+  };
   function stop(why) {
     if (!H.st || !H.st.active) return;
+    H.setClosingLines(H.closingLines);
     H.st.active = false;
     H.stopTimers();
     log("stop (" + why + ")");

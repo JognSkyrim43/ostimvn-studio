@@ -226,7 +226,7 @@
       const m = Store.quests(false), { quest, start } = QuestMode.selected();
       const q = m?.quests[quest];
       const st = q?.starts.find((s) => s.id === start) || q?.starts[0];
-      const items = st ? QuestCore.check(m, { scripts: Store.scripts(), npcOf: Store.npc }).items
+      const items = st ? QuestCore.check(m, { scripts: Store.scripts(), npcOf: Store.npc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes }).items
         .filter((item) => item.quest === quest && (!item.start || item.start === st.id)) : [];
       const help = U().dialog("Why doesn’t my line show?", h("div", { class: "md-col" },
         h("p", { text: "Check the quest stage, actor, location, time and follower requirements in Conditions. The story’s conditions also have to pass before it can play." }),
@@ -248,6 +248,7 @@
         answer("How do I summon an actor before a story?", "Open Summon a creature on the start. Choose the creature, where it appears, and when it leaves. If the actor joins the scene, give it the same cast role in the story."),
         answer("How can the player watch, then join or leave?", "In Stories, tick The player only watches and choose a scene for the other actors. Send a choice to an ending. Its Destination can leave the actors in the scene or join them in another story with the same actors, the player, and the same place."),
         answer("Why are scenes missing from the picker?", "Story cast filters for the actors and pairing in the story. Clear Story cast to include other casts. Use Filters to check the count, Lead and place. A filtered result can still depend on an installed animation pack."),
+        answer("Where do the closing lines come from?", "OStim VN can choose a built-in closing line after a scene ends. In Play, open More and turn off OStim VN closing lines to hide them. To change them in Skyrim, make a separate mod that overrides the overlay’s data/lines.js and edit or empty its end list."),
         answer("Which control changes the actor’s face?", "Portrait emotion changes the speaker’s portrait in the dialogue overlay. Open Line details and use In-game expression to change the actor’s face in the scene."),
         answer("How do I test and export?", "Use Try it in Play on a quest start to rehearse the conditions and the scene. Mod → Export as mod writes a shareable folder. Open Install a copy and choose the output destination if you also want a copy. Review translation warnings before sharing."),
         h("nav", { class: "md-row", "aria-label": "Further reading" },

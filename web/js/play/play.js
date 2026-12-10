@@ -51,6 +51,7 @@
             <div class="pl-more-cast"><span class="pl-more-h">Actors</span><span class="pl-cast" data-k="cast" title="The actors in the scene, by cast role. Clear a name to leave that actor out; type another character's name to test the cast check."></span></div>
             <button type="button" class="pl-verdict" data-k="check" aria-pressed="false" title="Would the game play this script with these actors and this game state? (the DLL's checks)">Would it play?</button>
             <label title="A scene step whose scene is not in the scene list plays its fallback, as the DLL does when the animation pack is missing"><input type="checkbox" data-k="standins"> Use stand-in scenes</label>
+            <label title="These default lines come from OStim VN’s overlay, after a scene ends. This switch changes Play only."><input type="checkbox" data-k="closingLines"> OStim VN closing lines</label>
             <label title="When a story would not play in this preview game state, set the flags, hour and switches it needs (preview only, never the pack) and play it"><input type="checkbox" data-k="fitState"> Always set the game state to fit</label>
             <div class="pl-more-row">
               <button type="button" data-k="flagsbtn" aria-pressed="false" title="OStim VN flags written by sets in this session; they carry over to the next play">Flags</button>
@@ -662,6 +663,12 @@
         flagsChanged: renderFlags, others: () => { $.flags.hidden = true; $.checkPanel.hidden = true; $.check.setAttribute("aria-pressed", "false"); $.flagsbtn.setAttribute("aria-pressed", "false"); } });
       else $.questbtn.hidden = true;
       $.standins.checked = H.standIns;
+      $.closingLines.checked = Prefs.get("playClosingLines", true);
+      H.setClosingLines($.closingLines.checked);
+      $.closingLines.onchange = () => {
+        H.setClosingLines($.closingLines.checked);
+        Prefs.set({ playClosingLines: $.closingLines.checked });
+      };
       stageReady = import(STAGE_URL)
         .then((m) => m.createStage($.stage, { base: "/anim/", onError: (msg) => log("stage: " + msg, "error") }))
         .then((s) => { H.setStage(s); s.setVisible(Store.state.mode === "play"); window.__playStage = s; return s; })
