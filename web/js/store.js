@@ -135,16 +135,18 @@
       const indexed = npcIndex.get(key);
       return indexed && actor ? { ...indexed, ...actor } : indexed || actor || null;
     },
+    missingNpc: (id) => npcIndex.get(id.toLowerCase()) === null,
     async loadCastNpcs(stories, actors = []) {
       const ids = stories.flatMap((s) => Object.values(s?.cast || {})).concat(actors)
         .map((c) => c?.id).filter((id) => typeof id === "string" && window.CheckCore.CHAR_ID.test(id));
       const results = await Promise.allSettled([...new Set(ids.map((id) => id.toLowerCase()))].map((id) => {
         if (npcIndex.has(id)) return false;
         if (!npcLookups.has(id)) {
-          const lookup = S.findNpcs(id, 1).then(() => {
-            if (npcIndex.has(id)) return true;
-            npcIndex.set(id, null);
-            return false;
+          const lookup = S.findNpcs(id, 1).then((data) => {
+            if (npcIndex.get(id)) return true;
+            const missing = !/^Demo data/i.test(data.source);
+            npcIndex.set(id, missing ? null : undefined);
+            return missing;
           }).finally(() => npcLookups.delete(id));
           npcLookups.set(id, lookup);
         }
@@ -338,7 +340,7 @@
         // typing that came in while the file was on its way stays unsaved
         if (p.files[f] && JSON.stringify(p.files[f]) === sent) changedFiles.delete(f);
       }
-      // quests.json, and pack.json's "api": 2 (OStim VN versions without quests leave such a pack out)
+      // Save quests.json and the minimum API needed by its quest effects.
       if (questDirty && p.quests && !S.questsBroken()) {
         const { r, sent } = await put(p, "quests.json", () => p.quests, opts.auto);
         results.push(r);
@@ -347,8 +349,9 @@
           p.stamps["quests.json"] = r.stamp;
           savedQuests = sent; questDirty = JSON.stringify(p.quests || null) !== sent;
           const meta = p.meta || {};
-          if (!(Number.isInteger(meta.api) && meta.api >= 2) && !S.broken()["pack.json"]) {
-            const m2 = Object.assign({}, meta, { api: 2 });
+          const api = window.QuestCore.summonBases(p.quests).length ? 4 : 2;
+          if (!(Number.isInteger(meta.api) && meta.api >= api) && !S.broken()["pack.json"]) {
+            const m2 = Object.assign({}, meta, { api });
             const r2 = await S.saveJson("pack.json", m2);
             results.push(r2);
             if (!r2.skipped) p.meta = m2;

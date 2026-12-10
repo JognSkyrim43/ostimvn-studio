@@ -195,6 +195,28 @@ Stage 20  ──>  Talk to Farkas at night                    ──>  story "So
   `find_dialogue`, `find_quests` and `find_places` read them from the load order (`mcp.md`).
 - Quests need **OStim VN API 2**.
 
+## Summon a creature
+
+Open **Then a creature appears…** on a start to place a creature before the story looks for its cast. Choose a
+creature by kind, choose where it appears, and set whether to play the summon effect and whether it leaves after the
+story. Use **Cast role** to match the story's role key. A role with a specific character must use the same actor base.
+Leave the creature's pairing sex at **Any** unless your scene requires a specific sex.
+
+Use the same controls under **When the story reaches its end** to place a creature for a later story. Under **More
+effects**, select an ending beat to give it its own summon. A beat's summon replaces the common ending's summon.
+An ending creature set to leave stays available until the next story that uses it or until the next load.
+
+Summon requires OStim VN API 4. Saving a quest with a summon sets the pack's minimum API to 4. In `quests.json`,
+the effect is `summon` on the start, in `onEnd`, or in `endings.<beat>`:
+
+```json
+{ "base": "Skyrim.esm|0204C0", "as": "flame", "at": "lydia", "fx": "conjure", "dismiss": "end" }
+```
+
+You can add up to four actors per effect. Give each one a unique `as` key. An actor can appear near the player, a
+quest actor, or a creature listed earlier in the same effect. The defaults are `at: "player"`, `fx: "conjure"`, and
+`dismiss: "end"`. Use `fx: "none"` to skip the effect and `dismiss: "never"` to keep the actor after completion.
+
 ## Patterns
 
 Suggestions; adapt them.

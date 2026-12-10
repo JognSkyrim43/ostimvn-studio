@@ -36,6 +36,7 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
 {
   const r = run();
   ok("a plain watch story has no errors", r.errors.length === 0 || console.log(r.errors) );
+  ok("preview seating excludes the watcher", JSON.stringify(CheckCore.positionedRoles(base())) === '["a","b"]');
 }
 {
   const r = run((s) => { s.cast.player = {}; });
@@ -86,6 +87,21 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
   ok("a type-only creature slot accepts either sex", CheckCore.pairingSlots([{ type: "atronachflame" }])?.[0]?.sex === "*");
   for (const slot of [{ type: "atronachflame" }, { type: "atronachflame", sex: "*" }, { sex: "F" }])
     ok(`no creature sex warning for ${JSON.stringify(slot)}`, !has(flat(pairing(slot)), warning));
+}
+
+{
+  const watch = base();
+  watch.pairing = [{ type: "atronachflame" }, { sex: "F" }];
+  watch.beats.e.then = { story: "joined", join: true };
+  const joined = { ...base(), watch: false, pairing: [{ type: "atronachflame" }, { sex: "F" }, { sex: "M" }],
+    beats: { s: { say: [L("narrator", "They step closer.")], end: true } } };
+  const checks = () => CheckCore.check({ watch, joined }, {}).items.filter((i) => i.where.includes("then"));
+  ok("join includes the player and allows a creature of any sex", checks().length === 0);
+  joined.pairing = "MFF";
+  ok("join catches a pairing that drops the creature", checks().some((i) => i.level === "error" && i.msg.includes("watch cast plus the player")));
+  joined.pairing = [{ type: "atronachflame" }, { sex: "F" }, { sex: "M" }];
+  joined.cast.a = { id: "Skyrim.esm|000001" };
+  ok("join catches a changed named actor", checks().some((i) => i.level === "error" && i.msg.includes("different character")));
 }
 
 // versions take watch and public from their main story (spec/script.schema.json x-inherited, as the DLL)

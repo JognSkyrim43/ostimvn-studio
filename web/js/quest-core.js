@@ -453,6 +453,7 @@
       fits their types and sexes, the cast (a role with an id binds only that character), the story's flag
       requirements. A story for the player alone (one slot) plays without the actor. -> { id, why, solo } */
   function storyFits(scripts, storyId, ctx) {
+    if (ctx.summoned?.length) return summonStoryFits(scripts, storyId, ctx);
     const cc = checkCore();
     const s = scripts && scripts[storyId];
     if (!isObj(s)) return { id: "", why: "unknown-script" };
@@ -501,7 +502,7 @@
     let why = "";
     for (const sid of storiesOf(st)) {
       const r = storyFits(scripts, sid, ctx);
-      if (r.id) out.push({ story: sid, id: r.id, solo: !!r.solo, title: txt(scripts[sid] && scripts[sid].title) || sid });
+      if (r.id) out.push({ story: sid, id: r.id, solo: !!r.solo, actors: r.actors, roles: r.roles, title: txt(scripts[sid] && scripts[sid].title) || sid });
       else if (!why) why = r.why;
     }
     return { list: out, why };
@@ -707,8 +708,15 @@
         if (st.pick != null && !["first", "menu"].includes(st.pick)) add("error", wst, `pick '${st.pick}' is not "first" (the first that can play) or "menu" (the player picks)`, qk, st.id);
         if (st.pick === "menu" && storiesOf(st).length < 2) add("warn", wst, "a menu with one story: the story plays without one", qk, st.id);
         const plays = storiesOf(st);
-        const summons = checkSummon(st.summon, (msg) => add("error", wst, msg, qk, st.id));
-        const summoned = (role, id) => summons.some((x) => x.as === role || x.base.toLowerCase() === id);
+        const summons = checkSummon(st.summon, (msg) => add("error", wst, msg, qk, st.id), m, ctx);
+        const earlier = q.starts.filter((other) => isObj(other) && other !== st).flatMap((other) =>
+          [summonList(other.summon).filter((x) => !storiesOf(other).length || x?.dismiss === "never"),
+            ...endEffects(other).map((e) => summonList(e.summon))]);
+        const matching = (x, role, id) => typeof id === "string" ? typeof x?.base === "string" && x.base.toLowerCase() === id.toLowerCase() : x?.as === role;
+        const expected = plays.flatMap((id) => Object.entries(cc?.effective(scripts, scripts[id])?.cast || {}));
+        const batches = summons.length ? [summons] : earlier
+          .filter((batch) => batch.some((x) => expected.some(([role, c]) => matching(x, role, c?.id))));
+        const summoned = (role, id) => batches.some((batch) => batch.some((x) => matching(x, role, id)));
         for (const sid of plays) {
           const s = scripts[sid];
           if (!isObj(s)) { add("error", wst, `story '${sid}' is not in this pack` + (Object.keys(scripts).length ? ` (${Object.keys(scripts).slice(0, 12).join(", ")})` : ""), qk, st.id); continue; }
@@ -721,10 +729,17 @@
           const cast = isObj(e.cast) ? e.cast : {};
           const ids = Object.values(cast).filter((r) => isObj(r) && typeof r.id === "string" && r.id !== "player" && !r.optional).map((r) => r.id.toLowerCase());
           const solo = (() => { const sl = cc.pairingSlots(e.pairing); return !!sl && sl.length === 1; })();
-          if (!summons.length && !solo && actor && ids.length && !(actor.id && ids.includes(actor.id.toLowerCase()))) {
+          if (!batches.length && !solo && actor && ids.length && !(actor.id && ids.includes(actor.id.toLowerCase()))) {
             add(plays.length === 1 ? "error" : "warn", wst, `${storyName(sid)} is written for ${ids.map(actorName).join(", ")}. This start uses ${npcName(m, st.npc)}. Change the start’s Actor or the story’s cast.`, qk, st.id);
           }
           const versions = s.versionOf ? [sid] : groups[sid] || [sid];
+          if (summons.length) {
+            for (const x of summons) {
+              const base = cast[x.as]?.id;
+              if (typeof base === "string" && base.toLowerCase() !== x.base.toLowerCase())
+                add("error", wst, `Summon casts ${x.as} as ${x.base}, but ${storyName(sid)} names ${base}. Make the actor bases match or leave the role unnamed.`, qk, st.id);
+            }
+          }
           const followers = new Map(versions.flatMap((id) => cc.unrecruitableFollowers(cc.effective(scripts, scripts[id]), ctx.npcOf)));
           if (startFollower) followers.delete(actor.id.toLowerCase());
           for (const [, name] of followers) {
@@ -737,8 +752,17 @@
           const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near) && !summoned(r, x.id.toLowerCase())).map(([, x]) => actorName(x.id));
           if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Role within (units)” in Story Settings so the player knows who needs to be there.`, qk, st.id);
         }
-        // This preview only seats a player and the trigger actor. A summon can change that cast.
-        if (!summons.length && cc && plays.length && plays.every((x) => isObj(scripts[x])) && actor) {
+        if (batches.length && cc && plays.some((id) => isObj(scripts[id]))) {
+          const casts = batches.map((batch) => batch.filter((x) => typeof x?.base === "string" && CHAR.test(x.base))
+            .map((x) => summonActor(m, x, ctx)));
+          const playerSexes = ["M", "F"].includes(w.pairing) ? [w.pairing] : ["M", "F"];
+          if (!casts.some((summoned) => playerSexes.some((playerSex) => plays.some((id) => storyFits(scripts, id, { ...ctx, summoned, playerSex,
+            npcType: type, npcId: actor?.id, npcSex: actor?.female === true ? "F" : actor?.female === false ? "M" : "*", anyFlags: true, anyWhere: true }).id)))) {
+            const names = [...new Set(casts.flat().map((a) => a.type && a.type !== "npc" ? typeWords(a.type).toLowerCase() : a.name))].join(", ");
+            add("warn", wst, `No scene fits ${names} and the rest of this cast. Choose a compatible scene or add a fallback.`, qk, st.id);
+          }
+        }
+        if (!batches.length && cc && plays.length && plays.every((x) => isObj(scripts[x])) && actor) {
           // each player the start shows for should find a story with a version for them and this actor (its form here)
           const npcSex = actor.female === true ? "F" : actor.female === false ? "M" : "";
           const sexWord = (x) => (x === "M" ? "male" : "female");
@@ -766,7 +790,7 @@
           }
         }
         checkCooldownAffection(m, st, wst, add, qk);
-        checkEnd(m, st.onEnd || {}, "onEnd", wst, add, qk, st.id, seen, setBy);
+        checkEnd(m, st.onEnd || {}, "onEnd", wst, add, qk, st.id, seen, setBy, ctx);
         if (st.endings != null) {
           if (!isObj(st.endings)) add("error", wst, 'endings is not { "<end beat>": { ...end effects } }', qk, st.id);
           else {
@@ -781,7 +805,7 @@
             }
             for (const [beat, en] of Object.entries(st.endings)) {
               if (!isObj(en)) { add("error", wst, `endings.${beat} is not an object of end effects (like onEnd)`, qk, st.id); continue; }
-              checkEnd(m, en, `endings.${beat}`, wst, add, qk, st.id, seen, setBy);
+              checkEnd(m, en, `endings.${beat}`, wst, add, qk, st.id, seen, setBy, ctx);
               if (!endIds.has(foldBeatId(beat))) add("warn", wst, `endings.${beat}: no end beat '${beat}' in the start's stories or their versions`, qk, st.id);
             }
           }
@@ -867,15 +891,103 @@
         add("warn", `quest '${qk}' start '${st.id}'`, `the opening says "${pl[1]}". This start can play anywhere the player meets the actor. Choose a place under Where or revise the opening so it fits anywhere.`, qk, st.id);
     }
   }
-  // Validate the effect's shape here. The game resolves bases and checks the actual summoned cast.
-  function checkSummon(value, error) {
+  const summonList = (value) => value === undefined ? [] : Array.isArray(value) ? value : [value];
+  function summonBases(model) {
+    const starts = Object.values(model?.quests || {}).flatMap((q) => q?.starts || []).filter(isObj);
+    return [...new Set(starts.flatMap((st) => [st, ...endEffects(st)]).flatMap((e) => summonList(e?.summon))
+      .map((item) => item?.base).filter((base) => typeof base === "string" && CHAR.test(base)))];
+  }
+  function summonWords(m, value, labelOf) {
+    return summonList(value).map((s) => {
+      const label = (labelOf?.(s?.base) || s?.as?.replace(/[-_]/g, " ") || "creature").toLowerCase();
+      const at = s?.at;
+      const anchor = at && at !== "player" ? m.npcs[at]?.name || at : "the player";
+      return `Then ${/^[aeiou]/.test(label) ? "an" : "a"} ${label} appears near ${anchor}`;
+    }).join(", ");
+  }
+
+  function summonActor(m, item, ctx) {
+    const npc = ctx.npcOf?.(item.base) || Object.values(m.npcs).find((n) => n?.id?.toLowerCase() === item.base.toLowerCase());
+    const type = npc ? npc.type || guessType(npc.raceEditorId, ctx.actorTypes) || guessType(npc.race, ctx.actorTypes) || "npc" : "";
+    return { id: item.base, summonRole: item.as, name: npc?.name || item.as, type: type.toLowerCase(),
+      sex: npc?.female === true ? "F" : npc?.female === false ? "M" : "*", dismiss: item.dismiss || "end" };
+  }
+
+  // Choose the version and the actors it actually uses before applying the quest's end effects.
+  function summonStoryFits(scripts, storyId, ctx) {
+    const cc = checkCore(), raw = scripts[storyId];
+    if (!isObj(raw)) return { id: "", why: "unknown-script" };
+    const ids = raw.versionOf ? [storyId] : cc.groups(scripts)[storyId] || [storyId];
+    const candidates = ids.concat(ids.map((id) => scripts[id]?.soloFallback).filter((id) => scripts[id]?.versionOf === (raw.versionOf || storyId)));
+    let why = "cast";
+    for (const id of new Set(candidates)) {
+      const s = cc.effective(scripts, scripts[id]);
+      if (!ctx.anyFlags && Object.entries(s.requires?.flags || {}).some(([k, c]) => {
+        const x = parseCmp(c);
+        return !compare(+ctx.flags?.[k] || 0, x.op, x.value);
+      })) { why = "flags"; continue; }
+      if (!ctx.anyWhere && s.requires?.where && !whereFits(s.requires.where, ctx.where)) { why = "where"; continue; }
+      const player = { player: true, id: "player", type: "npc", sex: ctx.playerSex || "*" };
+      const actors = [];
+      const pairing = cc.pairingSlots(s.pairing);
+      const opening = cc.firstScene(s, ctx.scenes);
+      const slots = opening ? cc.sceneSlots(opening[1]) : null;
+      const count = pairing?.length || slots?.length || Math.max(1, Number(!s.watch) + cc.castRoles(s).length);
+      const pool = ctx.summoned.concat(ctx.npcId ? [{ id: ctx.npcId, name: ctx.npcName, type: ctx.npcType, sex: ctx.npcSex }] : []);
+      const remaining = (pairing || slots || []).slice();
+      const add = (actor, role) => {
+        if (!actor) return;
+        // With no actor index, the authored slots can identify an otherwise unknown actor.
+        const position = s.setup?.positions?.indexOf(role);
+        const types = new Set(remaining.map((sl) => sl.type));
+        const type = actor.type || (slots || pairing)?.[position]?.type || (types.size === 1 ? remaining[0].type : "npc");
+        actors.push({ ...actor, type });
+        const i = remaining.findIndex((sl) => cc.actorFits(sl, { ...actor, type }));
+        if (i >= 0) remaining.splice(i, 1);
+      };
+      if (!s.watch) add(player, "player");
+      const take = (test) => {
+        const i = pool.findIndex(test);
+        return i >= 0 ? pool.splice(i, 1)[0] : null;
+      };
+      if (count > actors.length) {
+        const roles = cc.castRoles(s);
+        for (const role of roles.filter((r) => s.cast[r]?.id)) {
+          const base = s.cast[role].id.toLowerCase();
+          const actor = take((a) => a.summonRole === role && a.id.toLowerCase() === base) || take((a) => a.id.toLowerCase() === base);
+          const npc = ctx.npcOf?.(base);
+          add(actor || (!s.cast[role].optional && npc ? { id: base, name: npc.name, type: npc.type || guessType(npc.raceEditorId || npc.race, ctx.actorTypes) || "npc",
+            sex: npc.female === true ? "F" : npc.female === false ? "M" : "*" } : null), role);
+        }
+        const unnamed = roles.filter((r) => !s.cast[r]?.id);
+        for (const role of unnamed) add(take((a) => a.summonRole === role) ||
+          take((a) => !unnamed.includes(a.summonRole) && remaining.some((sl) => !a.type || cc.actorFits(sl, a))) ||
+          take((a) => !unnamed.includes(a.summonRole)), role);
+        while (actors.length < count && pool.length) add(take((a) => remaining.some((sl) => !a.type || cc.actorFits(sl, a))) || pool.shift());
+      }
+      const seat = cc.seatOrder(s, actors, { pairing: cc.seatedSlots(scripts, scripts[id], ctx.scenes), start: slots });
+      if (seat.why) { why = seat.why; continue; }
+      if (ctx.scenes && !opening) {
+        const furniture = s.setup?.furniture;
+        const type = typeof furniture === "string" ? furniture : furniture?.type;
+        const fits = [...cc.indexPerms(actors.length)].some((order) => cc.fallbackOpening(ctx.scenes, order.map((i) => actors[i]), type));
+        if (!fits) { why = "scenes"; continue; }
+      }
+      return { id, why: "", solo: !s.watch && actors.length === 1, actors, roles: seat.roles };
+    }
+    return { id: "", why };
+  }
+
+  // Validate the batch in order because each placement can use an earlier one as its anchor.
+  function checkSummon(value, error, m, ctx = {}) {
     if (value === undefined) return [];
-    const entries = Array.isArray(value) ? value : [value];
+    const entries = summonList(value);
     if (entries.length < 1 || entries.length > 4) {
       error("summon must be an object or an array of 1 to 4 summons");
       return [];
     }
     const seen = new Set();
+    const anchors = new Set(["player", ...Object.keys(m.npcs)]);
     return entries.filter((item, index) => {
       const where = Array.isArray(value) ? `summon[${index}]` : "summon";
       if (!isObj(item)) { error(`${where} must be an object`); return false; }
@@ -883,26 +995,28 @@
       const extra = Object.keys(item).filter((k) => !["base", "as", "at", "fx", "dismiss"].includes(k));
       if (extra.length) error(`${where} has unknown fields: ${extra.join(", ")}`);
       if (typeof base !== "string" || !CHAR.test(base)) {
-        error(`${where}.base must be an NPC_ form ID (plugin|6 hex digits)`);
+        error(`${where}: choose an actor base from an enabled plugin (plugin|6 hex digits).`);
         return false;
       }
+      if (ctx.missingNpc?.(base)) { error(`${where}: ${base} is not an actor base in this load order. Choose the creature again or enable its plugin.`); return false; }
       if (typeof as !== "string" || !KEY.test(as) || as === "player" || seen.has(as)) {
         error(`Summon actor key ${as} is reserved, invalid or already used in this list. Choose a unique actor key.`);
         return false;
       }
-      if (at !== undefined && (typeof at !== "string" || !KEY.test(at)))
-        error(`${where}.at must be player or an actor key`);
+      if (at !== undefined && !anchors.has(at))
+        error(`${where}: ${at} is unavailable here. Choose the player, a quest actor or an earlier summon.`);
       if (fx !== undefined && !["conjure", "none"].includes(fx)) error(`${where}.fx must be conjure or none`);
       if (dismiss !== undefined && !["end", "never"].includes(dismiss)) error(`${where}.dismiss must be end or never`);
       seen.add(as);
+      anchors.add(as);
       return true;
     });
   }
 
   /** a start's end effects (onEnd, or one of its endings): their form ids, stages and fields */
   const resultFlagOk = (value) => Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
-  function checkEnd(m, e, where, wst, add, qk, sid, seen, setBy) {
-    checkSummon(e.summon, (msg) => add("error", wst, `${where}: ${msg}`, qk, sid));
+  function checkEnd(m, e, where, wst, add, qk, sid, seen, setBy, ctx) {
+    checkSummon(e.summon, (msg) => add("error", wst, `${where}: ${msg}`, qk, sid), m, ctx);
     if (e.globals != null) {
       if (!isObj(e.globals)) add("error", wst, where + '.globals is not { "<plugin>|<6 hex>": 1 | "+1" | "days+3" }', qk, sid);
       else for (const [k, v] of Object.entries(e.globals)) {
@@ -1266,7 +1380,10 @@
         const stories = storiesOf(st);
         let version = null, choices = [];
         if (stories.length && ctx.scripts) {
-          const now = storiesNow(ctx.scripts, st, { playerSex: state.playerSex, npcSex, npcType: type, npcId: npc.id, flags: state.flags, where: state.where });
+          const spawned = checkSummon(st.summon, () => {}, m, ctx).map((x) => summonActor(m, x, ctx));
+          const summoned = Object.values({ ...state.summons?.[qk], ...Object.fromEntries(spawned.map((x) => [x.summonRole, x])) });
+          const now = storiesNow(ctx.scripts, st, { ...ctx, summoned, playerSex: state.playerSex, npcSex, npcType: type, npcId: npc.id,
+            npcName: npc.name, flags: state.flags, where: state.where });
           choices = now.list;
           version = now.list.length ? { id: now.list[0].id, story: now.list[0].story, solo: now.list[0].solo } : { id: "", why: now.why };
         }
@@ -1317,7 +1434,7 @@
       ended first), "refused" (the story can't play: the actor says `refuse`). A start without a story applies its end
       at once.
       -> the new state (a copy); state.log gets what happened */
-  function talk(model, state0, qk, startId, result, story, endBeat, titleOfStory) {
+  function talk(model, state0, qk, startId, result, story, endBeat, titleOfStory, ctx = {}, used = []) {
     const m = normalize(model), state = clone(state0);
     delete state.resultFlags;
     if (!isObj(state.forms)) state.forms = {};
@@ -1329,6 +1446,18 @@
     else if (isSpell(st)) state.log.push(`player casts ${st.spell} at ${npcName(m, st.npc)}`);
     else if (isEvent(st)) state.log.push(eventWords(st).replace(/^./, (c) => c.toUpperCase()) + (st.npc ? ` (${npcName(m, st.npc)} is near)` : ""));
     else state.log.push(`player: "${st.say}"`, `${npcName(m, st.npc)}: "${st.reply}"`);
+    if (result !== "refused") {
+      const spawned = checkSummon(st.summon, () => {}, m, ctx);
+      if (spawned.length) state.log.push(summonWords(m, spawned, (base) => ctx.npcOf?.(base)?.name));
+      if (storiesOf(st).length) {
+        for (const x of used) {
+          if (x.summonRole && x.dismiss !== "never" && state.summons?.[qk]?.[x.summonRole]?.id === x.id)
+            delete state.summons[qk][x.summonRole];
+        }
+      }
+      rememberSummons(m, state, qk, storiesOf(st).length
+        ? spawned.filter((x) => result === "end" && x.dismiss === "never") : spawned, ctx);
+    }
     if (isEvent(st) && result === "refused") { state.log.push("no story can play now: nothing happens (an event says nothing)"); return state; }
     const stories = storiesOf(st);
     if (stories.length) {
@@ -1340,7 +1469,7 @@
       state.log.push(`the story '${sid}' plays to its end`);
       turnBackAfter(m, state, st.npc);
     }
-    applyEnd(m, state, qk, st, stories.length ? endBeat : undefined);
+    applyEnd(m, state, qk, st, stories.length ? endBeat : undefined, ctx);
     return state;
   }
   /** a story with this actor is over: an actor that was to turn back after it does */
@@ -1350,14 +1479,19 @@
     state.forms[k] = actorType(m.npcs[k]);
     state.log.push(`${npcName(m, k)} turns back (${formWords(state.forms[k]).toLowerCase()})`);
   }
-  function applyEnd(m, state, qk, st, endBeat) {
+  function rememberSummons(m, state, qk, entries, ctx) {
+    if (!entries.length) return;
+    const known = ((state.summons ||= {})[qk] ||= {});
+    for (const item of entries) known[item.as] = summonActor(m, item, ctx);
+  }
+  function applyEnd(m, state, qk, st, endBeat, ctx = {}) {
     const e = { ...st.onEnd };
     if (endBeat && isObj(st.endings)) {
       // The DLL loads ending keys in JSON object sort order; exact spelling still wins.
       const keys = Object.keys(st.endings).sort();
       const id = keys.includes(endBeat) ? endBeat : keys.find((k) => foldBeatId(k) === foldBeatId(endBeat));
       if (id !== undefined && isObj(st.endings[id])) {
-        for (const [k, v] of Object.entries(st.endings[id])) e[k] = isObj(v) && isObj(e[k]) ? { ...e[k], ...v } : v;
+        for (const [k, v] of Object.entries(st.endings[id])) e[k] = k !== "summon" && isObj(v) && isObj(e[k]) ? { ...e[k], ...v } : v;
       }
     }
     if (!isObj(state.forms)) state.forms = {};
@@ -1380,6 +1514,9 @@
       state.flags[k] = mm ? (+state.flags[k] || 0) + (mm[1] === "-" ? -1 : 1) * +mm[2] : v;
       state.log.push(`flag ${k} = ${state.flags[k]}`);
     }
+    const spawned = checkSummon(e.summon, () => {}, m, ctx);
+    rememberSummons(m, state, qk, spawned, ctx);
+    if (spawned.length) state.log.push(summonWords(m, spawned, (base) => ctx.npcOf?.(base)?.name));
     applyAffection(m, state, e.affection);
     const cd = cooldownOf(st);
     if (cd) {
@@ -1505,7 +1642,9 @@
     const head = isEvent(st) ? "When " + eventWords(st) + (st.npc ? `, with ${npcName(m, st.npc)} near` : "") : isInteract(st) ? `Interact with ${actorLabel(m, st.npc)}: ${st.interact || "(no word yet)"}` : isSpell(st) ? `Cast ${st.spell || "(no name yet)"} at ${actorLabel(m, st.npc)}` : `Talk to ${npcName(m, st.npc)}`;
     const ss = storiesOf(st);
     const story = !ss.length ? "" : ss.length === 1 ? `: story ${ss[0]}` : pickOf(st) === "menu" ? `: the player picks ${ss.join(", ")}` : `: the first that can play of ${ss.join(", ")}`;
-    return head + (bits.length ? ` (${bits.join(", ")})` : "") + story + (then.length ? `, then ${then.join(", ")}` : "");
+    const before = st.summon ? ", then " + summonWords(m, st.summon).replace(/^Then /, "") : "";
+    if (e.summon) then.push(summonWords(m, e.summon).replace(/^Then /, ""));
+    return head + (bits.length ? ` (${bits.join(", ")})` : "") + before + story + (then.length ? `, then ${then.join(", ")}` : "");
   }
   /** "Farkas turns into a werewolf (and turns back after the story)" */
   function transformWords(m, t) {
@@ -1519,6 +1658,7 @@
   const camel = (k) => String(k).split(/[-_]+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join("");
 
   return { EVENTS, PLACES, WEATHERS, WHERE_KEYS, PLAYER_REF, isEvent, eventWords, placeWords, whereWords, whereFits, PAIRINGS, CREATURE_PAIRINGS, PAIRING_WORDS, TYPES, FORM_RACES, actorType, isCreature, isInteract, isSpell, isPrompt, kindOf, wordOf, storiesOf, pickOf, topicPriorityOf, isGroup,
+    summonList, summonBases, summonWords,
     formRace, formType, formWords, formOf, transformWords, cooldownOf, cooldownWords, meetingBounds, affectionActors, rankFor, affectionNotice, gameDays, wait,
     GAME_DAYS, NEVER, AFFECTION_MAX, RELATIONSHIP_RANKS, RANK_WORDS, requiresFailed, propertyKey, storyFits, storiesNow, pairingsFor, actorLabel, guessType,
  KEY, CHAR, CMP, FID, PLUGIN, FOLLOWER_FACTION, FIRST_ID, LAST_ID,

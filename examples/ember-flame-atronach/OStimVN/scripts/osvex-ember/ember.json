@@ -2,7 +2,7 @@
   "ember-warm": {
     "title": "Warm hands",
     "trigger": ["manual", "quest"],
-    "pairing": [{ "sex": "M" }, { "type": "atronachflame", "sex": "M" }],
+    "pairing": [{ "sex": "M" }, { "type": "atronachflame" }],
     "cast": { "ember": { "id": "Skyrim.esm|0204C0" } },
     "setup": { "furniture": false, "undress": false, "auto": false, "postDialogue": false },
     "start": "hello",

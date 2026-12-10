@@ -878,6 +878,38 @@ console.log("example packs");
     "an outdoor meeting opens after the delay and closes at the end of the meeting day");
 }
 
+{
+  const dir = "examples/lydia-summon-watch/OStimVN/scripts/osvex-lydia-summon";
+  const m = QC.normalize(require("../" + dir + "/quests.json"));
+  const scripts = require("../" + dir + "/watch.json");
+  const quest = "lantern", start = "summon-and-watch", st = m.quests[quest].starts[0];
+  const base = st.summon.base;
+  const scenes = { OCrAtronachFlameIdleFX: { actors: [{ type: "atronachflame" }, { type: "npc", intendedSex: "F" }] } };
+  const ctx = { scripts, scenes, npcOf: (id) => id === base ? { name: "Flame atronach", type: "atronachflame", female: true } : null };
+  st.onEnd = { summon: { base, as: "common", fx: "none" } };
+  st.endings = { end: { summon: [{ base, as: "branch" }, { base, as: "second", at: "branch", dismiss: "never" }] } };
+  const assigned = QC.assignIds(QC.normalize(JSON.parse(JSON.stringify(m)))).model.quests[quest].starts[0];
+  ok(["summon", "onEnd", "endings"].every((k) => JSON.stringify(assigned[k]) === JSON.stringify(st[k])),
+    "start, common and beat summons round-trip through normalization and plugin record allocation");
+  const fresh = QC.initial(m, { followers: { lydia: true } });
+  const line = QC.available(m, fresh, ctx).find((x) => x.start === start);
+  const choice = line.choices[0];
+  ok(choice?.actors.length === 2 && choice.actors[choice.roles.flame].id === base &&
+    !choice.actors.some((a) => a.player), "a summoned actor fills the watch cast without seating the player");
+  const done = QC.talk(m, fresh, quest, start, "end", undefined, "end", undefined, ctx, choice?.actors);
+  ok(Object.keys(done.summons?.[quest] || {}).join(",") === "branch,second", "the beat summons replace common summons and the start summon leaves");
+  st.endings.end = { summon: { base, as: "branch" } };
+  const single = QC.talk(m, fresh, quest, start, "end", undefined, "end", undefined, ctx, choice?.actors);
+  ok(single.summons[quest].branch.dismiss === "end", "a beat's summon replaces all common summon fields");
+  ok(QC.check(m, { ...ctx, missingNpc: () => true }).items.some((x) => x.level === "error" && x.msg.includes("not an actor base")),
+    "resolved non-actor or missing summon base gets a plain-language error");
+  ok(QC.check(m, { ...ctx, scenes: {} }).items.some((x) => x.msg.includes("No scene fits flame atronach")),
+    "an unavailable creature scene is reported");
+  st.summon.at = "missing";
+  ok(QC.check(m, ctx).items.some((x) => x.level === "error" && x.msg.includes("missing is unavailable")),
+    "an unavailable summon anchor is rejected");
+}
+
 extendTests().catch((e) => ok(false, "extending another mod: " + e.stack)).then(() => {
   console.log(`${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
