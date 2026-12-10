@@ -150,6 +150,7 @@
     }
   }
   const castOf = (s) => (s && s.cast && typeof s.cast === "object" && !Array.isArray(s.cast) ? s.cast : {});
+  const seatingFields = { positions: "Actor positions", dominant: "Dom actors" };
   /** the cast roles of a script that are not the player, in cast (file) order */
   const castRoles = (s) => { const c = castOf(s); return Object.keys(c).filter((r) => r !== "player" && !(c[r] && c[r].id === "player")); };
   /** the actors in the order a mod passes them (StartScript: the player first, then the others): the player, then the
@@ -569,7 +570,7 @@
       }
     }
     function checkScriptFields(W, s) {
-      roleNames = new Set(Object.keys(s.cast || {}));
+      roleNames = new Set(Object.keys(castOf(s)));
       for (const [r, c] of Object.entries(s.cast || {})) {
         if (!ROLE.test(r) || WHO.test(r) && r !== "player") err(W + " cast", `role '${r}': use a name like "lydia" (not partner, narrator)`);
         if (c && c.id != null && !CHAR_ID.test(c.id)) err(W + " cast", `role '${r}': id '${c.id}' is not "player" or "<plugin>|<6 hex>"`);
@@ -581,8 +582,22 @@
         }
       }
       const st = s.setup || {};
-      (st.positions || []).forEach((r) => { if (!roleNames.has(r) && !WHO.test(r)) err(W + " setup", `positions: '${r}' is not a cast role`); });
-      (st.dominant || []).forEach((r) => { if (!roleNames.has(r) && !WHO.test(r)) err(W + " setup", `dominant: '${r}' is not a cast role`); });
+      for (const [key, label] of Object.entries(seatingFields)) {
+        const value = st[key];
+        if (value === undefined) continue;
+        if (!Array.isArray(value)) { err(W + " " + label, "expected a list of role names. Open Actor positions and Dom to reset it."); continue; }
+        const seen = new Set();
+        for (const role of value) {
+          if (typeof role !== "string") err(W + " " + label, "every entry must be a role name");
+          else if (role !== "player" && !roleNames.has(role))
+            err(W + " " + label, `'${role}' has no cast role to place. Choose the player or add a cast role.`);
+          else {
+            const actor = castOf(s)[role]?.id === "player" ? "player" : role;
+            if (seen.has(actor)) warn(W + " " + label, `'${role}' refers to an actor already in the list`);
+            seen.add(actor);
+          }
+        }
+      }
       if (st.furniture != null && st.furniture !== false && !(typeof st.furniture === "object" && typeof st.furniture.type === "string"))
         err(W + " setup", `furniture must be false or { type: "bed", radius, required }`);
       checkRequirements(W, s.requires, st);
@@ -646,7 +661,8 @@
         // a watch story's thread holds only the cast: the player watches from outside (docs/api.md section 12)
         Object.entries(s.cast || {}).forEach(([r, c]) => { if (r === "player" || (c && c.id === "player")) err(W + " cast", `role '${r}': a watch story has no player in the scene: the player watches. Their lines use who "player" (a thought)`); });
         const pst = (s.setup && typeof s.setup === "object") ? s.setup : {};
-        ["positions", "dominant"].forEach((k) => { if (Array.isArray(pst[k]) && pst[k].includes("player")) err(W + " setup", `${k} names the player: a watch story has no player in the scene`); });
+        for (const [key, label] of Object.entries(seatingFields))
+          if (Array.isArray(pst[key]) && pst[key].includes("player")) err(W + " " + label, "the player watches from outside the scene. Choose a cast role.");
         if (triggers.includes("scene")) warn(W, 'trigger "scene" starts a story in the player scene: a watch story never matches one. Start it from a quest, a talk or OStimVN.StartWatch');
         const sb = (s.beats || {})[s.start];
         if (sb && Array.isArray(sb.say) && sb.say.length && !sb.say.some((l) => l && (l.who || "narrator") === "narrator")) warn(W + ` beat '${s.start}'`, "the first beat has no narrator line: the player appears in the scene from nowhere. Open with the narrator saying where the watcher stands and what they hear or see");
@@ -675,8 +691,6 @@
         if (need > pslots.length) err(W + " pairing", watch ? `the cast needs ${need} actors; the pairing '${pairing}' has ${pslots.length} (a watch story's pairing counts the NPCs only)`
           : `the cast needs ${need} actors (the player and ${need - 1} role${need > 2 ? "s" : ""}); the pairing '${pairing}' has ${pslots.length}`);
         else if (watch && roles.length < pslots.length) err(W + " pairing", `the pairing '${pairing}' has ${pslots.length} slots but the cast names ${roles.length} role${roles.length === 1 ? "" : "s"}: a watch story has no slot for the player, so every actor needs a cast role`);
-        const pos = (s.setup && s.setup.positions) || [];
-        if (pos.length > pslots.length) err(W + " setup", `positions names ${pos.length} actors; the pairing '${pairing}' has ${pslots.length}`);
       }
       // the scenes against the pairing, or (no pairing) against the start scene's actor count
       // the scene the thread starts in (the start beat's; without one, the first scene: B)
@@ -684,6 +698,9 @@
       const count = pslots ? pslots.length : startData && (startData.actors || []).length ? startData.actors.length : 0;
       others = count ? (watch ? count : count - 1) : null;
       const cast = castOf(s);
+      const pos = Array.isArray(s.setup?.positions) ? s.setup.positions : [];
+      if (count && pos.length > count && pos.every((r) => typeof r === "string"))
+        err(W + " Actor positions", `the scene has ${count} slots. Check the extra assignments for ${pos.slice(count).join(", ")}.`);
       const clothesTarget = (who) => {
         if (cast[who]?.id === "player") return "player";
         if (who === "partner1" || (count === 2 && Object.hasOwn(cast, who) && who !== "player" && !cast[who]?.optional)) return "partner";
@@ -717,10 +734,18 @@
       const sfur = s.setup ? s.setup.furniture : undefined;
       // setup.dominant: the DLL seats those actors on the first scene's dominant slots; a scene whose dominant slots are
       // other ones (72 installed scenes tag two or more) makes someone else dominant there (P)
-      const domRoles = s.setup && Array.isArray(s.setup.dominant) ? s.setup.dominant.filter((r) => typeof r === "string") : [];
+      const domValues = Array.isArray(s.setup?.dominant) ? s.setup.dominant : [];
+      const domRoles = [...new Set(domValues.filter((r) => typeof r === "string" && (r === "player" || roleNames.has(r)))
+        .map((r) => cast[r]?.id === "player" ? "player" : r).filter((r) => !watch || r !== "player"))];
       const domFirst = domRoles.length ? firstScene(s, sceneData) : null;
       const domAt = (sl) => sl.map((x, i) => (x.dom ? i : -1)).filter((i) => i >= 0);
       const slotList = (ix) => { const w = ix.map((i) => String(i + 1)); return w.length > 1 ? w.slice(0, -1).join(", ") + " and " + w[w.length - 1] : w[0] || "none"; };
+      if (domFirst) {
+        const slots = domAt(sceneSlots(domFirst[1]));
+        const required = domRoles.filter((r) => r === "player" || cast[r]?.optional !== true).length;
+        if (slots.length < required || slots.length > domRoles.length)
+          warn(W + " Dom actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its dominant ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Dom selections or the opening scene.`);
+      }
       function domDrift(B, sid, sl) {
         if (!domFirst) return;
         const f = sceneSlots(domFirst[1]);

@@ -118,7 +118,7 @@
     if (psl && psl.length >= 3 && !pinned && s.watch !== true) {
       const sx = ["F", "M"].find((x) => psl.filter((y) => y.type === "npc" && y.sex === x).length >= 2);
       if (sx) warn(W + " setup", `${pairingName(s.pairing)}: a ${sx === "F" ? "female" : "male"} player fits ${psl.filter((y) => y.type === "npc" && y.sex === sx).length} slots, and nothing says which one, so OStim may put the player in any of them. ` +
-        `When the lines give the player one place (held, in the middle, on top), pin it: setup.positions lists the roles in slot order, the player included, e.g. ["<role in slot 1>", "<role in slot 2>", "player"]`);
+        "Open Actor positions and Dom on the scene step and move the player to the preferred slot.");
     }
     if (!sceneData) return;
     // the scene each beat shows: its own, else the one it was reached in (a beat without a scene keeps it)
