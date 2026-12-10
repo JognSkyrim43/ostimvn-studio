@@ -237,6 +237,11 @@
     const r = String(race || "").toLowerCase(), squash = (s) => String(s).toLowerCase().replace(/[^a-z]/g, "");
     const list = (types || []).map((t) => String(t).toLowerCase()).filter((t) => t !== "npc");
     if (!r) return "";
+    const atronach = r.match(/atronach([a-z]+)race$/)?.[1];
+    if (atronach) {
+      const kind = "atronach" + atronach;
+      return list.find((t) => squash(t) === kind) || kind;
+    }
     const named = list.find((t) => squash(t).length > 2 && squash(r).includes(squash(t)));
     if (named) return named;
     if (/\b(dog|husky|hound|wolf)\b/.test(r) && list.includes("canine")) return "canine";
@@ -263,7 +268,10 @@
   }
   const OP_WORDS = { ">=": "at least", "<=": "at most", "==": "", "!=": "not", ">": "past", "<": "before" };
   function stageWords(c) { const { op, value } = parseCmp(c); return (OP_WORDS[op] ? OP_WORDS[op] + " " : "") + value; }
-  const hourWords = (h) => `${String(h).padStart(2, "0")}:00`;
+  const hourWords = (h) => {
+    const minutes = Math.floor(Number(h) * 60);
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  };
 
   // ---------------------------------------------------------------- dialogue conditions
   /** the conditions a start's dialogue line gets in the plugin (INFO CTDA), in order. `or`: OR with the next one
@@ -453,7 +461,8 @@
       fits their types and sexes, the cast (a role with an id binds only that character), the story's flag
       requirements. A story for the player alone (one slot) plays without the actor. -> { id, why, solo } */
   function storyFits(scripts, storyId, ctx) {
-    if (ctx.summoned?.length || Object.keys(ctx.keptSummons || {}).length) return summonStoryFits(scripts, storyId, ctx);
+    if (ctx.summoned?.length || Object.keys(ctx.keptSummons || {}).length || checkCore().effective(scripts, scripts?.[storyId])?.watch)
+      return summonStoryFits(scripts, storyId, ctx);
     const cc = checkCore();
     const s = scripts && scripts[storyId];
     if (!isObj(s)) return { id: "", why: "unknown-script" };
@@ -749,13 +758,13 @@
           if (startFollower) followers.delete(actor.id.toLowerCase());
           for (const [, name] of followers) {
             const whose = versions.length > 1 ? `a version of ${storyName(sid)}` : storyName(sid);
-            add("warn", wst, `“Following you” in ${whose} requires ${name} to follow. ${cannotFollow} Change “Following you” in Story Settings or choose another character.`, qk, st.id);
+            add("warn", wst, `“Following you” in ${whose} requires ${name} to follow. ${cannotFollow} Clear the follower rule in Conditions or choose another actor.`, qk, st.id);
           }
           // the rest of the cast comes along when it is near the player (OStimVN.dll looks for it); without
           // requires.nearby the story can't say how near, and the player isn't told why it doesn't play
           const near = isObj(e.requires) && isObj(e.requires.nearby) ? e.requires.nearby : {};
           const loose = Object.entries(cast).filter(([r, x]) => isObj(x) && typeof x.id === "string" && x.id !== "player" && !x.optional && !(actor && actor.id && x.id.toLowerCase() === actor.id.toLowerCase()) && !(r in near) && !summoned(r, x.id.toLowerCase())).map(([, x]) => actorName(x.id));
-          if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Role within (units)” in Story Settings so the player knows who needs to be there.`, qk, st.id, false, sid);
+          if (ids.length > 1 && loose.length) add("warn", wst, `${storyName(sid)} also needs ${loose.join(", ")}. The start brings ${npcName(m, st.npc)}, and the others must be near the player. Add them under “Must be near the player” in Conditions so the player knows who needs to be there.`, qk, st.id, false, sid);
         }
         if (hasSummons && cc && plays.some((id) => isObj(scripts[id]))) {
           const spawned = summons.map((x) => summonActor(m, x, ctx));
@@ -931,9 +940,9 @@
 
   function summonActor(m, item, ctx) {
     const npc = ctx.npcOf?.(item.base) || Object.values(m.npcs).find((n) => n?.id?.toLowerCase() === item.base.toLowerCase());
-    const type = npc ? npc.type || guessType(npc.raceEditorId, ctx.actorTypes) || guessType(npc.race, ctx.actorTypes) || "npc" : "";
-    return { id: item.base, summonRole: item.as, name: npc?.name || item.as, type: type.toLowerCase(),
-      sex: npc?.female === true ? "F" : npc?.female === false ? "M" : "*", dismiss: item.dismiss || "end" };
+    const type = npc ? String(npc.type || guessType(npc.raceEditorId, ctx.actorTypes) || guessType(npc.race, ctx.actorTypes) || "npc").toLowerCase() : "";
+    return { id: item.base, summonRole: item.as, name: npc?.name || item.as, type,
+      sex: type !== "npc" || npc?.female == null ? "*" : npc.female ? "F" : "M", dismiss: item.dismiss || "end" };
   }
 
   // Choose the version and the actors it actually uses before applying the quest's end effects.
@@ -965,8 +974,9 @@
         const position = s.setup?.positions?.indexOf(role);
         const types = new Set(remaining.map((sl) => sl.type));
         const type = actor.type || (slots || pairing)?.[position]?.type || (types.size === 1 ? remaining[0].type : "npc");
-        actors.push({ ...actor, type });
-        const i = remaining.findIndex((sl) => cc.actorFits(sl, { ...actor, type }));
+        const bound = { ...actor, type, sex: type === "npc" ? actor.sex : "*" };
+        actors.push(bound);
+        const i = remaining.findIndex((sl) => cc.actorFits(sl, bound));
         if (i >= 0) remaining.splice(i, 1);
       };
       if (!s.watch) add(player, "player");
@@ -1198,8 +1208,8 @@
     if (!isObj(w)) { add("error", 'when.where is not { places, indoors, sneaking, riding, fighting, near, weather }'); return; }
     for (const k of Object.keys(w)) if (!WHERE_KEYS.includes(k)) add("error", `when.where: unknown field '${k}' (${WHERE_KEYS.join(", ")})`);
     if (w.places != null) {
-      if (!Array.isArray(w.places)) add("error", 'when.where.places is not a list (["inn", "home"])');
-      else for (const p of w.places) if (!PLACES[p] && !CHAR.test(String(p))) add("error", `when.where.places: '${p}' is not a kind of place (${Object.keys(PLACES).join(", ")}) or a location's id "<plugin>|<6 hex>"`);
+      if (!Array.isArray(w.places)) add("error", 'Place conditions must be a list (["inn", "home"])');
+      else for (const p of w.places) if (!PLACES[p] && !CHAR.test(String(p))) add("error", `Place condition: '${p}' is not a kind of place (${Object.keys(PLACES).join(", ")}) or a location's id "<plugin>|<6 hex>"`);
     }
     for (const k of ["indoors", "sneaking", "riding", "fighting"]) if (w[k] != null && typeof w[k] !== "boolean") add("error", `when.where.${k} is not true or false`);
     if (w.near != null) {
@@ -1660,6 +1670,55 @@
   }
   /** a start in plain words: "Talk to Jenassa (stage 10, 18:00-04:00, two women): story x, then stage 20",
       "Interact with Ember: Warm (stage 10, a female player): story y" */
+  function startConditions(m, st, nameRecord = (_, kind) => kind, namePlace = (p) => CHAR.test(p) ? "named location" : placeWords(p)) {
+    const w = st.when || {}, who = npcName(m, st.npc) || "The actor", parts = [];
+    const compares = (value, words = stageWords) => cmpList(value).map(words).join(" and ");
+    if (w.stage != null) parts.push("Quest stage " + compares(w.stage));
+    if (Array.isArray(w.hour)) parts.push(w.hour[0] === w.hour[1]
+      ? "Equal start and end hours" : hourWords(w.hour[0]) + "–" + hourWords(w.hour[1]));
+    if (st.on === "hour") parts.push(hourWords(st.at ?? 0));
+    if (w.follower) parts.push(who + " follows the player");
+    if (w.form) parts.push(who + " in " + formWords(w.form).toLowerCase() + " form");
+    if (w.pairing && w.pairing !== "any") parts.push(PAIRING_WORDS[w.pairing] || w.pairing);
+    if (w.affection != null) parts.push(who + "’s affection " + compares(w.affection, affectionWords));
+    const places = list(w.where?.places);
+    if (places.length) parts.push(places.map(namePlace).join(" or "));
+    const at = { ...st, when: { ...w, where: { ...w.where, places: [] } } };
+    parts.push(...whereWords(m, at));
+    for (const [key, kind] of [["flags", "Flag"], ["quests", "Quest"], ["globals", "Global"], ["factions", "Faction"]]) {
+      for (const [id, val] of Object.entries(w[key] || {})) {
+        const label = key === "flags" ? "Flag " + id : key === "quests" && m.quests[id]
+          ? txt(m.quests[id].title) || "Other quest" : nameRecord(id, kind);
+        parts.push(label + (key === "quests" ? " stage " : " ") + compares(val));
+      }
+    }
+    parts.push(...meetingBounds(st).map(([, , label]) => label));
+    return parts;
+  }
+
+  function storyConditions(s, nameActor = (role) => s.cast?.[role]?.name || "Cast actor", nameRecord = (_, kind) => kind) {
+    const r = s.requires || {}, parts = [];
+    if (Array.isArray(r.hour) && r.hour[0] !== r.hour[1]) parts.push(hourWords(r.hour[0]) + "–" + hourWords(r.hour[1]));
+    for (const role of list(r.follower)) parts.push(nameActor(role) + " follows the player");
+    const where = r.where || {};
+    if (list(where.places).length) parts.push(list(where.places).map(placeWords).join(" or "));
+    for (const [key, yes, no] of [["indoors", "Indoors", "Outdoors"], ["sneaking", "While sneaking", "While not sneaking"]]) {
+      if (where[key] != null) parts.push(where[key] ? yes : no);
+    }
+    for (const [key, kind] of [["quest", "Quest"], ["global", "Global"], ["flags", "Flag"], ["rank", "Relationship"],
+      ["item", "Item"], ["nearby", "Nearby"]]) {
+      for (const [id, val] of Object.entries(r[key] || {})) {
+        if (key === "nearby") parts.push(`${nameActor(id)} within ${val} units of the player`);
+        else if (key === "rank") parts.push(`${nameActor(id)}’s relationship rank ${stageWords(val)}`);
+        else if (key === "flags") parts.push(`Flag ${id} ${stageWords(val)}`);
+        else parts.push(`${nameRecord(id, kind)} ${key === "quest" ? "stage " : ""}${stageWords(val)}`);
+      }
+    }
+    if (r.condition) parts.push(nameRecord(r.condition, "Perk condition"));
+    if (r.furniture) parts.push(r.furniture + " nearby");
+    return parts;
+  }
+
   function describe(model, qk, st) {
     const m = normalize(model), w = st.when || {}, e = st.onEnd || {}, bits = [];
     if (w.stage != null) bits.push("stage " + cmpList(w.stage).map(stageWords).join(" and "));
@@ -1708,5 +1767,5 @@
  KEY, CHAR, CMP, FID, PLUGIN, FOLLOWER_FACTION, FIRST_ID, LAST_ID,
     empty, normalize, stagesOf, firstStage, stageOf, parseCmp, compare, conditionsOf, evalConditions, gateValue, versionFor, pairSexes,
     check, assignIds, initial, startAfter, startsWithGame, globalSetOk, GLOBAL_SET, available, eventStarts, isStageOnlyEvent, externalKey,
-    talk, setStage, applyEnd, objectiveState, journal, describe, edidPrefix, camel, npcName, hex6 };
+    talk, setStage, applyEnd, objectiveState, journal, hourWords, startConditions, storyConditions, describe, edidPrefix, camel, npcName, hex6 };
 });

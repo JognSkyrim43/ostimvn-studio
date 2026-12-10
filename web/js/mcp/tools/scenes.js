@@ -74,7 +74,7 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
       const loose = storyFilter(S, pack.scripts, id, r.beat, true), kinds = {};
       for (const s of S.list) if (s.furniture && fs_.every((f, k) => k === i || f(s)) && loose(s) && !fs_[i](s)) { const k = furnKey(s.furniture); kinds[k] = (kinds[k] || 0) + 1; }
       const first = Object.keys(kinds).sort((x, y) => kinds[y] - kinds[x])[0];
-      if (first) elsewhere = { other_furniture: kinds, move: `more scenes like these are on other furniture: a beat can take them there and go on in a new story with the same people: add_beat {"pack": "${pack.rel}", "story": "${id}", "id": "to-${first}", "after": "<beat>", "lines": [...], "move_to": {"furniture": "${first}"}} (or set_choice with "move_to")` };
+      if (first) elsewhere = { other_furniture: kinds, move: `more scenes like these are on other furniture: a beat can take them there and go on in a new story with the same actors: add_beat {"pack": "${pack.rel}", "story": "${id}", "id": "to-${first}", "after": "<beat>", "lines": [...], "move_to": {"furniture": "${first}"}} (or set_choice with "move_to")` };
     }
     hits.sort((x, y) => (S.base.has(y.id) - S.base.has(x.id)) || (x.id < y.id ? -1 : 1));
     const limit = Math.max(1, Math.min(500, a.limit || 50)), off = Math.max(0, a.offset || 0);

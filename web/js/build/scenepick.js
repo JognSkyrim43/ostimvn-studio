@@ -46,7 +46,7 @@
     if (!open) return;
     const o = open; open = null;
     o.el.remove(); removeEventListener("pointerdown", o.outside, true); removeEventListener("keydown", o.key, true);
-    if (o.dirty) o.opts.done();
+    if (o.dirty) o.opts.done(o.scenePicked);
     if (o.anchor && o.anchor.isConnected) o.anchor.focus();
   }
 
@@ -108,12 +108,11 @@
     const castCount = CheckCore.castRoles(effective).length;
     const listedCount = castCount ? castCount + Number(!effective.watch)
       : !effective.watch && BuildUtil.questSpeaker(effective, Store.state.scriptId)?.id ? 2 : 0;
-    const actorCount = startCount || listedCount;
+    const actorCount = listedCount || startCount;
     const pairingCount = CheckCore.pairingSlots(pairing)?.length;
-    const pairingNote = listedCount && pairingCount > listedCount
-      ? `The pairing uses ${pairingCount} slots. The cast lists ${listedCount} actors.` : "";
-    const fitLabel = pairing != null ? `Story pairing · ${BuildUtil.pairingName(pairing)}` : actorCount
-      ? `Story cast · ${actorCount} ${actorCount === 1 ? "actor" : "actors"}` : "";
+    const fitCount = pairingCount || actorCount;
+    const fitLabel = fitCount ? "Story cast" : "";
+    const filterNote = h("div", { class: "dim" });
     const fitBox = h("input", { type: "checkbox", checked: !layout, onchange: () => fill() });
     const fits = (id) => pairing != null ? BuildUtil.sceneFits(id, script, beatId) !== false
       : !actorCount || BuildUtil.slots(id).length === actorCount;
@@ -163,9 +162,10 @@
       fitLabel ? h("label", { class: "chk sp-fit sp-story-fit", title: "Hide scenes whose actor slots don't fit the story" }, fitBox, fitLabel) : null,
       h("label", { class: "sp-fit" }, "Actors", countSel),
       h("label", { class: "sp-fit", title: "M = man, F = woman. Matches any compatible slot order." }, "Gender mix", mixSel),
-      h("label", { class: "sp-fit", title: "OStim’s dominant slot. Defaults to the first slot when none is marked." }, "Lead", leadSel),
+      h("label", { class: "sp-fit", title: "The slot that leads the scene. Defaults to the first slot when none is marked." }, "Lead", leadSel),
       h("label", { class: "sp-fit", title: "Defaults to the story's place (Place: in the story card)" }, "Place", furnSel),
       SD() ? h("label", { class: "sp-fit", title: "The mood OStimNet gives the scene. Most scenes have none" }, "Mood", moodSel) : null);
+    const filterSummary = h("summary");
     const active = h("div", { class: "sp-quick", "aria-label": "Active scene filters" });
     const list = h("div", { class: "sp-list", role: "listbox" });
     const anyPreview = entries.some(({ scene }) => scene.preview);
@@ -177,6 +177,7 @@
       return reach.get(id);
     };
     function pick(id) {
+      st.scenePicked = true;
       if (id) beat.scene = id; else { delete beat.scene; }
       if (!id) delete beat.fallback;
       else if (id !== originalScene && beat.fallback != null && sceneOf(id)) {
@@ -187,6 +188,18 @@
       opts.changed(); st.dirty = true; close();
     }
     const originalScene = beat.scene;
+    const byName = new Map();
+    for (const { id, scene } of entries) {
+      if (!scene.name) continue;
+      if (!byName.has(scene.name)) byName.set(scene.name, []);
+      byName.get(scene.name).push({ id, scene });
+    }
+    const disambiguate = (id, scene) => {
+      const matches = byName.get(scene.name);
+      if (!matches || matches.length < 2) return "";
+      if (scene.pack && matches.filter((row) => row.scene.pack === scene.pack).length === 1) return scene.pack;
+      return id.replace(/^ostim\d+p/i, "").replace(/[MF]{1,4}$/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2") || id;
+    };
     function fill() {
       clear(list);
       const q = search.value.trim();
@@ -211,24 +224,26 @@
       const options = { query: q, transition: (id) => !layout && (id === beat.scene || beatId !== effective.start) };
       const filtered = (chosen, byReach) => searchCatalog(Object.assign({}, options, ...chosen.map((f) => f.settings), { byReach }));
       const rows = filtered(enabled, prev ? (a, b) => rank[reachOf(a).kind] - rank[reachOf(b).kind] || (ds[a] ?? 99) - (ds[b] ?? 99) : null);
+      filterSummary.textContent = `Filters (${enabled.length})`;
       clear(active);
-      const unfiltered = !rows.length && enabled.length ? filtered([]).length : 0;
+      const fitted = fitLabel && fitBox.checked;
+      filterNote.hidden = !fitted;
+      filterNote.textContent = fitted
+        ? `Clear Story cast to see scenes beyond the ${fitCount}-actor cast${pairingCount ? " (" + BuildUtil.pairingName(pairing) + ")" : ""} shown here.`
+        : "";
       for (const f of enabled) {
-        let label = f.label;
-        if (!rows.length) {
-          const hits = unfiltered - filtered([f]).length;
-          if (hits) label += ` hides ${hits} scene${hits === 1 ? "" : "s"}`;
-        }
-        active.append(h("button", { text: label + " ×", title: "Clear " + f.label, onclick: () => { f.reset(); search.focus(); } }));
+        active.append(h("button", { text: f.label + " ×", title: "Clear " + f.label, onclick: () => { f.reset(); search.focus(); } }));
       }
       active.hidden = !enabled.length;
-      if (!layout && !q && !activity && (prev || beat.scene)) list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
-        h("span", { class: "nm", text: prev ? "Keep the current scene" : "Clear the opening scene" }),
-        h("span", { class: "dim", text: prev ? "only dialogue in this scene step" : "uses the scene where the story starts" })));
+      if (!layout && beatId !== script.start && !q && !activity) {
+        list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => { if (beat.scene) pick(""); else close(); } },
+          h("span", { class: "nm", text: beat.scene ? "Use the previous step's scene" : "Keep current scene" }),
+          h("span", { class: "dim", text: "Continue dialogue in the scene already playing" })));
+      }
       rows.slice(0, 120).forEach(({ id, scene: s, base }) => {
         const r = reachOf(id), desc = descLine(s), slots = BuildUtil.slotTag(id), furniture = BuildUtil.sceneFurniture(id);
         list.append(h("button", { class: "sp-row" + (id === beat.scene ? " on" : ""), title: id, onclick: () => pick(id) },
-        h("span", { class: "nm", text: s.name || id }),
+        h("span", { class: "nm", text: [s.name || id, disambiguate(id, s)].filter(Boolean).join(" · ") }),
         slots ? h("span", { class: "tag slots" + (!layout && !fits(id) ? " bad" : ""), title: "Who the scene is for, in slot order", text: slots }) : null,
         h("span", { class: "tag" + (base ? " ok" : ""), title: s.pack || "", text: base ? "Base OStim" : "Animation pack" }),
         r.label ? h("span", { class: "tag r-" + r.kind, title: r.tip || "", text: r.label }) : null,
@@ -236,10 +251,10 @@
         s.destination ? h("span", { class: "tag", title: "Plays once, then OStim moves on to " + BuildUtil.sceneName(s.destination) + ". The lines show there", text: (/undress/i.test(id) ? "undressing, " : "") + "plays once" }) : null,
         s.preview ? h("span", { class: "tag", text: "3D preview" }) : anyPreview ? h("span", { class: "tag", title: "No usable clips for this scene in the current preview scan.", text: "Preview unavailable" }) : null,
         desc ? h("span", { class: "ds", text: desc }) : null,
-        h("span", { class: "id", text: id }), h("span", { class: "pk", text: s.pack || "" })));
+        h("span", { class: "pk", text: s.pack || "" })));
       });
       if (rows.length > 120) list.append(h("div", { class: "dim pad", text: `${rows.length - 120} more. Narrow the search.` }));
-      if (!rows.length && entries.length) list.append(h("div", { class: "dim pad", text: "No scenes match." }));
+      if (!rows.length && entries.length) list.append(h("div", { class: "dim pad", text: enabled.length ? "No scenes match. Clear a filter or change the search." : "No scenes match this search." }));
       // an id the list doesn't have (an animation pack's scene, with the game closed): use it as typed
       if (!layout && q && !rows.length && /^[\w.-]+$/.test(q) && !sceneOf(q))
         list.append(h("button", { class: "sp-row", title: "Not in the scene list: check the id, and add a base OStim stand-in for it", onclick: () => pick(q) },
@@ -257,17 +272,29 @@
     fill();
     const speed = h("input", { type: "number", class: "num", min: 0, step: 1, placeholder: "as is", value: beat.speed == null ? "" : beat.speed, "aria-label": "OStim speed at the start of the scene step",
       oninput: () => { if (speed.value === "") delete beat.speed; else beat.speed = Number(speed.value); opts.changed(); mark(); } });
-    const fbOpen = beat.fallback != null || (beat.scene && !BuildUtil.isBase(beat.scene));
+    const fallback = standInList(beat).map((id) => BuildUtil.sceneName(id)).join(", ");
+    const fallbackSummary = h("summary", { text: "Stand-in scenes" + (fallback ? " · " + fallback : "") });
+    const speedSummary = h("summary", { text: "Starting speed" });
+    speed.addEventListener("input", summarizeSpeed);
+    function summarizeSpeed() {
+      speedSummary.textContent = "Starting speed" + (beat.speed == null ? "" : " · " + beat.speed);
+    }
+    summarizeSpeed();
     const el = st.el = h("div", { class: "sp", role: "dialog", "aria-label": "Scene for " + BuildUtil.beatLabel(script, beatId) },
       prev ? h("div", { class: "sp-prev dim", text: "Coming from " + BuildUtil.sceneName(prev.scene) + " (" + BuildUtil.beatLabel(script, prev.beat) + ")" }) : null,
-      search, quick, filters, pairingNote ? h("div", { class: "dim", text: pairingNote }) : null, active,
+      search, quick, h("details", { class: "sp-more" }, filterSummary, filters), filterNote, active,
       entries.length && !anyPreview ? h("div", { class: "dim", text: "No 3D previews loaded. Scan animations in Settings to generate previews." }) : null,
       list,
-      h("details", { class: "sp-more", open: fbOpen },
-        h("summary", { text: "Stand-in scenes" }),
+      h("details", { class: "sp-more" },
+        fallbackSummary,
         h("p", { class: "help", text: "Used when the animation pack is missing. Automatic suggestions and scene changes replace incompatible stand-ins." }),
-        standIns(beat, opts, mark, entries)),
-      h("label", { class: "sp-speed" }, "OStim speed at the start", speed));
+        standIns(beat, opts, () => {
+          mark();
+          const names = standInList(beat).map((id) => BuildUtil.sceneName(id));
+          fallbackSummary.textContent = "Stand-in scenes" + (names.length ? " · " + names.join(", ") : "");
+        }, entries)),
+      h("details", { class: "sp-more" }, speedSummary,
+        h("label", { class: "sp-speed" }, "OStim speed at the start", speed)));
     document.body.append(el);
     const r = anchor.getBoundingClientRect(), W = Math.min(560, innerWidth - 24);
     el.style.width = W + "px";

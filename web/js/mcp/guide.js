@@ -30,8 +30,8 @@ const WORKFLOW = `## Workflow (use the tools; never hand-write the whole JSON)
 1. Plan. Who is in it (pairing; a named partner or anyone), where (mostly no furniture; each place the user names),
    the mood, about how many beats and choices (no length given: a fuller night, under Writing it well). A short beat
    list helps: per beat, what the bodies do and who says what. List what the user asked for (choices, tone, places,
-   people, how it should feel): the request comes before any suggestion here.
-2. People and lore. list_characters {"query": "lydia"} gives a named character's id. Leave the partner out for
+   actors, how it should feel): the request comes before any suggestion here.
+2. Actors and lore. list_characters {"query": "lydia"} gives a named character's id. Leave the partner out for
    "anyone". For a named character, check who they are, where they live and what happened to them before writing:
    find_dialogue {"npc": "Camilla Valerius"} shows what they already say, find_quests the quests they are in (with the
    journal text), find_places their places. When you extend a mod, read that mod's lines first (find_dialogue
@@ -100,7 +100,7 @@ Writing it well (recommendations: the user's request comes first; skip what does
 - A choice that matters changes two or more beats, a position, an ending, or sets a flag or affection that a later
   beat or story reads. A choice that rejoins after one beat is flavour: fine, but when the user asks for choices that
   matter, give at least one real fork.
-- Intimate beats: lines from both people, not only the narrator; a face ("expression"), clothes coming off
+- Intimate beats: lines from both actors, not only the narrator; a face ("expression"), clothes coming off
   ("undress"), excitement where it fits. Two or three different lines beat five that say the same thing.
 - Use what the mod has before inventing: the table below.
 
@@ -110,8 +110,8 @@ What you want -> the built-in for it
 - Each ending moves the quest to its own stage (with its own journal) -> add_start "endings" {"<end beat>":
   {"stage": 40}}. Not a flag named "mymod.stage", and not hidden clock starts.
 - Days pass between two meetings -> the "N days between two starts" recipe (guide {"topic": "quests"}).
-- She leads, and both actors are the same sex -> setup.dominant: ["<her role>"], so she gets the dominant slot.
-- Three people, two of the player's sex -> setup.positions (the roles in slot order, "player" included), so the
+- She leads, and both actors are the same sex -> setup.dominant: ["<her role>"], so she gets the Lead slot.
+- Three actors, two of the player's sex -> setup.positions (the roles in slot order, "player" included), so the
   player gets the place the lines describe.
 - Remember a choice for a later story -> "sets" on the choice, requires.flags on the later story.
 
@@ -126,12 +126,12 @@ Furniture and chains
   mymod-bed (setup.furniture bed; a plain end)
 - Going somewhere in one call: add_beat {"pack": "my-stories", "story": "mymod-walk", "id": "to-bed", "after": "kiss",
   "lines": [{"who": "lydia", "text": "Upstairs. Now."}], "move_to": {"furniture": "bed"}} ends the story at that beat
-  and makes "mymod-walk-bed" on a bed with the same people (its first scene picked, or "scene"), joined with "then".
+  and makes "mymod-walk-bed" on a bed with the same actors (its first scene picked, or "scene"), joined with "then".
   set_choice takes "move_to" too ("Take her to the bed"). next_scenes lists "other_furniture" for the actors, and
   find_scenes with fits_story says when the scenes you want are on other furniture. From a chair the story can't go
   back to standing scenes; it can still move on to a bed or a bench with move_to. On a bed, standing scenes play in
   the same story.
-- Chain stories ("then"): the same people go on in another story on other furniture, in one OStim scene, e.g. talk
+- Chain stories ("then"): the same actors go on in another story on other furniture, in one OStim scene, e.g. talk
   standing, then sit on a chair, then a bed. Write each part as its own story (each with its own furniture), then
   give the first story's end beat a "then":
   edit_beat {"pack": "my-stories", "story": "mymod-walk", "beat": "last", "set": {"end": true,
@@ -141,7 +141,7 @@ Furniture and chains
 
 Clothes
 - "undress" (off when the beat shows) / "dress" (back on what OStim took off) on a beat (add_beat, or edit_beat
-  "set"): "all", parts ["top", "bottom"] (head, top, bottom, hands, feet, or a slot number 30-61), or per person
+  "set"): "all", parts ["top", "bottom"] (head, top, bottom, hands, feet, or a slot number 30-61), or per actor
   {"lydia": "all", "player": ["top"]} (player, partner, partner2, a cast role, everyone). Both go through OStim,
   which puts everything back on at the scene's end anyway.
   edit_beat {"pack": "my-stories", "story": "mymod-walk", "beat": "closer", "set": {"undress": {"lydia": ["top"]}}}
@@ -184,7 +184,7 @@ Emotions and faces
   emotion "smug", or "happy"; frown -> "angry" or "sad") and say it in a line too ("Aela smirks."). Tell the user
   what you used.
 
-What a beat does to the actors (each optional, run when the beat shows; a bare value for everyone, or per person
+What a beat does to the actors (each optional, run when the beat shows; a bare value for everyone, or per actor
 {"lydia": ..., "player": ...}; add_beat takes them, edit_beat "set" changes them; docs/reference.md section 9d)
 - expression: a face when the beat shows. edit_beat {"beat": "kiss", "set": {"expression": {"lydia": "kiss"}}}
 - excitement: OStim's excitement, 0-100; Back puts it back as it was. {"excitement": {"lydia": 60, "player": 20}}
@@ -204,7 +204,7 @@ What a beat does to the actors (each optional, run when the beat shows; a bare v
   no scene and no choices). edit_beat {"beat": "dance", "set": {"sequence": "OCR_FM_CaressHug", "next": "after"}}
 - noBack: true makes this beat the earliest one Back can reach; an onClimax jump does the same, including during a sequence.
 
-People
+Actors
 - A named partner: new_story {"partner": "Lydia"} makes the cast role "lydia" ("who": "lydia", "{lydia}"). Without
   it the story plays with any partner ("who": "partner", "{partner}").
 - Other pairings: new_story {"version_of": "mymod-walk", "pairing": "FF"} adds a version of the story for two women.
@@ -226,7 +226,7 @@ Language
 
 Memory for SkyrimNet (optional)
 - With SkyrimNet installed, each NPC of the cast remembers the story after it ends. edit_story {"set": {"memory":
-  "{lydia} and {player} watched the stars from the roof of Breezehome."}}: one or two plain sentences, third person,
+  "{lydia} and {player} watched the stars from the roof of Breezehome."}}: one or two plain sentences, from an outside narrator,
   past tense, names as {player} and the cast roles, English (no translation needed), under 400 characters.
 - Routes that end differently: edit_beat on each end beat {"set": {"memory": "{lydia} turned {player} down."}} (it
   replaces the story's). Cut short: edit_story {"set": {"memoryInterrupted": "..."}} (without it nothing is sent).
@@ -234,7 +234,7 @@ Memory for SkyrimNet (optional)
 
 const CHECKLIST = `## Before you finish: must do
 Fix these before you call it done (check warns about some of them):
-- The request: list each ask of the user's latest message (choices, tone, places, people, mood) and the call that
+- The request: list each ask of the user's latest message (choices, tone, places, actors, mood) and the call that
   built it; one without a call is not done. Choices when they asked for choices; the tone they asked for on every beat.
 - Lines match the scene: what a line says the bodies do (kissing, sitting, turned away) is what the beat's scene
   shows (scene_info, or "scene_shows" in the add_beat reply).
@@ -268,7 +268,7 @@ Suggestions only; skip what doesn't fit the story.
   mod, do the new lines sound like that mod's?
 - Relationship: when the user wants one to develop, does it have more than one beat per meeting and more than one
   meeting (flags or affection carrying it from one to the next)?
-- People: would a version for another pairing, or a creature, be worth it?
+- Actors: would a version for another pairing, or a creature, be worth it?
 - SkyrimNet: a "memory" for the story, and one per end beat when the routes end differently?
 - Start: the Play button, a "scene" trigger, or a quest start (talk, event, Where, cooldown, affection)?
 - Extending a mod that has its own scene there: do the options say whose scene plays ("Play the original scene
@@ -441,7 +441,7 @@ finding; the same kind of mistake in several beats is.
 
 Score each from 1 to 5, with one line of why:
 - dialogue: voice, rhythm, no filler or repetition, each character sounds like themselves.
-- lore: the people and places as in Skyrim (check named characters with list_characters).
+- lore: the actors and places as in Skyrim (check named characters with list_characters).
 - coherence: the lines match what each beat's scene shows (positions, furniture, who does what); the beats, choices
   and quest stages make one story.
 - requests: every ask is built, including each follow-up, not only described.
@@ -454,7 +454,7 @@ Must fix (a miss is a bug):
 4. A start's conditions match its text (indoors or outdoors, time of day, place).
 5. Every ask in the request is delivered.
 
-Suggest, only when the request didn't ask for something else: choices of a few words, lines from both people in
+Suggest, only when the request didn't ask for something else: choices of a few words, lines from both actors in
 intimate beats, the mod's own affection and quest stages instead of invented flags.
 
 Answer the user with the scores, then the findings in order of importance, each with the beat it is in and the change

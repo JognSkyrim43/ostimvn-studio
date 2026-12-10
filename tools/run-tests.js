@@ -79,7 +79,9 @@ function main() {
     fs.writeFileSync(path.join(logs, s.name + ".log"), text);
     const c = counts(text), ok = r.status === 0 && (!c || c.fail === 0);
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    rows.push({ name: s.name, ok, c, secs });
+    const skipped = [...text.matchAll(/^\s+skip(?:ped)? (\D.*)$/gmi)].map((match) => match[1].trim());
+    if (/^ℹ skipped [1-9]/m.test(text)) skipped.push(text.match(/^ℹ skipped (\d+)/m)[1] + " tests");
+    rows.push({ name: s.name, ok, c, secs, skipped });
     console.log(`${ok ? "ok" : "FAILED"}${c ? ` (${c.pass} passed, ${c.fail} failed)` : ""} ${secs}s`);
     if (!ok) console.log(text.trim().split(/\r?\n/).slice(-15).map((l) => "    " + l).join("\n"));
   }
@@ -87,6 +89,8 @@ function main() {
   const total = rows.reduce((a, r) => a + (r.c ? r.c.pass : 0), 0);
   console.log(`\n${rows.length - failed.length}/${rows.length} suites passed, ${total} counted checks` +
     (failed.length ? `; FAILED: ${failed.map((r) => r.name).join(", ")}` : "") + ` (logs: ${path.relative(ROOT, logs)})`);
+  for (const row of rows) for (const reason of row.skipped) console.log(`  Skipped in ${row.name}: ${reason}`);
+  for (const suite of suites.slice(rows.length)) console.log(`  Skipped ${suite.name}: prepare failed`);
   process.exit(failed.length ? 1 : 0);
 }
 

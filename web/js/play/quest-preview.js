@@ -84,7 +84,9 @@
     state = QC.talk(m, state, p.quest, p.start, completed ? "end" : "stopped", p.picked, beat,
       () => titleOf(p.story), context(), p.actors);
     syncOut();
-    ui.log(`quest preview: '${p.start}' ${completed ? (beat ? `ended on '${beat}'` : "reached its end") : "stopped early"}`, "event");
+    const story = Store.scripts()[p.picked] || Store.scripts()[p.story];
+    const ending = beat && story ? "ended at " + BuildUtil.beatLabel(story, beat) : "reached its end";
+    ui.log(`Quest preview · ${titleOf(p.story)} ${completed ? ending : "stopped early"}`, "event");
     open();
   }
 

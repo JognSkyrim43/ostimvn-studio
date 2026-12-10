@@ -26,11 +26,11 @@
         focusKey: (k, caret) => focus(k, caret),
         selectBeat(bid) { if (Store.state.beatId !== bid) Store.select(Store.state.scriptId, bid); },
         titleChanged() { renderList(); },
-        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, renameRole, newScript, dupScript, delScript, chainTo,
+        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, renameRole, newScript, dupScript, delScript, chainTo, joinTo,
         mainOf, members,
         editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
-        canAddPerson() { return versions.canAddPerson(); },
-        addPerson() { versions.open("edit", true); whoEl.scrollIntoView({ block: "nearest" }); },
+        canAddActor() { return versions.canAddActor(); },
+        addActor() { versions.addActor(); },
       };
       const versions = BuildVersions({ mainOf, members, freeId, scopedId, renameScript: (a, b) => renameScript(a, b), changed: (id) => Store.changed(id), rerender: () => { renderWho(); renderList(); doc.renderHead(); recheckSoon(); },
         refreshStory: ctx.refreshStory,
@@ -53,31 +53,41 @@
       }
 
       // ---------------------------------------------------------------- checks
+      function collectChecks() {
+        const checked = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
+          sceneAssets: Store.state.sceneAssets, openingScenes: true, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
+        const quests = Store.quests(false);
+        if (quests) for (const item of QuestCore.check(quests, { scripts: Store.scripts(), npcOf: Store.npc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes }).items) {
+          if (!item.scriptId) continue;
+          checked.items.push({ ...item, beatId: "" });
+          checked.warnings++;
+        }
+        // an empty line or choice is work in progress, not a fault: a warning that says what to do (a new story starts with one)
+        for (const i of checked.items) if (i.level === "error" && i.msg === "no text" && / (line|choice) \d+$/.test(i.where)) {
+          i.level = "warn"; i.msg = / line \d+$/.test(i.where) ? "is empty: type what is said, or remove the line" : "is empty: type what the player picks";
+          checked.errors--; checked.warnings++;
+        }
+        // Missing scene sources and the effective stand-ins appear in Check and the story header.
+        if (window.Requirements && Store.state.pack) for (const w of Requirements.sceneWarnings(Store.scripts(), Store.state.pack.meta, Store.state)) { checked.items.push(w); checked.warnings++; }
+        // the same id in two files of the pack: the later file wins (edits go there)
+        for (const [id, files] of Object.entries(Store.duplicates())) {
+          checked.items.push({ level: "warn", where: `script '${id}'`, msg: `is in ${files.join(" and ")}: the game takes the one in ${files[files.length - 1]}, and edits go there. Delete or rename the other one in a text editor.`, scriptId: id, beatId: "" });
+          checked.warnings++;
+        }
+        for (const { scriptId, lang, count } of Store.outdatedTranslations()) {
+          checked.items.push({ scriptId, beatId: "", level: "warn", where: `script '${scriptId}'`, translation: lang,
+            msg: `${count} ${BuildUtil.langName(lang)} ${count === 1 ? "translation needs" : "translations need"} review. The original text changed.` });
+          checked.warnings++;
+        }
+        return checked;
+      }
+
       function recheck() {
         // scene ids the list doesn't have: ask the server once (base OStim's, or a likely typo); a recheck follows
         const ids = [];
         for (const sc of Object.values(Store.scripts())) for (const b of Object.values((sc && sc.beats) || {})) if (b) ids.push(b.scene, ...[].concat(b.fallback == null ? [] : b.fallback));
         BuildUtil.askScenes(ids);
-        result = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
-          sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
-        const quests = Store.quests(false);
-        if (quests) for (const item of QuestCore.check(quests, { scripts: Store.scripts(), npcOf: Store.npc }).items) {
-          if (!item.scriptId) continue;
-          result.items.push({ ...item, beatId: "" });
-          result.warnings++;
-        }
-        // an empty line or choice is work in progress, not a fault: a warning that says what to do (a new story starts with one)
-        for (const i of result.items) if (i.level === "error" && i.msg === "no text" && / (line|choice) \d+$/.test(i.where)) {
-          i.level = "warn"; i.msg = / line \d+$/.test(i.where) ? "is empty: type what is said, or remove the line" : "is empty: type what the player picks";
-          result.errors--; result.warnings++;
-        }
-        // Missing scene sources and the effective stand-ins appear in Check and the story header.
-        if (window.Requirements && Store.state.pack) for (const w of Requirements.sceneWarnings(Store.scripts(), Store.state.pack.meta, Store.state)) { result.items.push(w); result.warnings++; }
-        // the same id in two files of the pack: the later file wins (edits go there)
-        for (const [id, files] of Object.entries(Store.duplicates())) {
-          result.items.push({ level: "warn", where: `script '${id}'`, msg: `is in ${files.join(" and ")}: the game takes the one in ${files[files.length - 1]}, and edits go there. Delete or rename the other one in a text editor.`, scriptId: id, beatId: "" });
-          result.warnings++;
-        }
+        result = collectChecks();
         renderBroken(); renderList(); renderOutline(); renderBar(); if (!versions.isOpen()) renderWho(); doc.problems(result.items);
         if (view === "map") map.render();
       }
@@ -134,7 +144,7 @@
         ids.forEach((id) => {
           const ms = members(id), c = probsOf((i) => ms.includes(i.scriptId));
           listEl.append(h("button", { class: "it" + (id === cur ? " on" : ""), "aria-current": id === cur ? "true" : null, onclick: () => { versions.close(); Store.select(id); } },
-            h("span", { class: "ti", text: BuildUtil.titleOf(scripts[id], Store.state.lang) || id }), countTag(c),
+            h("span", { class: "ti", text: BuildUtil.titleOf(scripts[id], Store.state.lang) || "Untitled story" }), countTag(c),
             h("span", { class: "id", text: ms.length > 1 ? `${ms.length} versions: ${ms.map(label).join(", ")}` : label(id) })));
         });
         if (!ids.length) listEl.append(h("p", { class: "dim pad", text: "No stories yet. Start one with + New story." }));
@@ -228,10 +238,11 @@
         if (!Store.state.pack) return;
         versions.close();
         const id = freeId(storyPrefix() + "new-story");
-        putScript(id, { title: "New story", trigger, start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
+        const title = StudioNames.unique("New story", Object.values(Store.scripts()).map((story) => BuildUtil.titleOf(story)));
+        putScript(id, { title, trigger, start: "start", beats: { start: { say: [ReviewKey.assignId({ who: "partner", text: "" })], end: true } } });
         return id;
       }
-      /** "Move them to a bed": a new story on that furniture with the same people (CheckCore.chainStory), in this story's
+      /** "Move them to a bed": a new story on that furniture with the same actors (CheckCore.chainStory), in this story's
           file, that the end beat leads on to; this story stays open. -> the new id, or "" */
       function chainTo(furniture) {
         const p = Store.state.pack, id = Store.state.scriptId, all = Store.scripts(), s = Store.script();
@@ -246,6 +257,32 @@
         renderList();
         return nid;
       }
+      function joinTo() {
+        const sid = Store.state.scriptId, all = Store.scripts();
+        const watch = CheckCore.effective(all, all[sid]);
+        const slots = CheckCore.pairingSlots(watch.pairing) || CheckCore.sceneSlots(CheckCore.firstScene(watch, Store.state.scenes)?.[1]);
+        const id = freeId(mainOf(sid) + "-join");
+        const title = BuildUtil.titleOf(watch, BuildUtil.mainLang()) || "Untitled story";
+        const cast = clone(watch.cast || {});
+        const actorSlots = slots.length ? slots : CheckCore.castRoles(watch).map((role) =>
+          BuildUtil.characterSlot(Store.npc(cast[role]?.id)) || { type: "npc", sex: "*" });
+        for (const [role, binding] of Object.entries(cast)) {
+          const bases = [...new Set(BuildUtil.questSummons(watch, sid).filter((x) => x.as === role).map((x) => x.base))];
+          if (binding && bases.length === 1) {
+            const npc = Store.npc(bases[0]);
+            cast[role] = { ...binding, id: bases[0], ...(npc?.name ? { name: npc.name } : {}) };
+          }
+        }
+        const pairing = BuildUtil.authoredPairing([{ type: "npc", sex: "*" }, ...actorSlots]);
+        const sc = { title: title + " · Join in", trigger: "quest", cast, pairing, start: "start",
+          beats: { start: { say: [ReviewKey.assignId({ who: "narrator", text: "" })], end: true } } };
+        if (watch.setup?.furniture != null) sc.setup = { furniture: clone(watch.setup.furniture) };
+        Store.state.pack.files[Store.writableFile(Store.fileOf(sid))][id] = sc;
+        Store.changed(id);
+        renderList();
+        return id;
+      }
+
       function dupScript() {
         const src = Store.script(); if (!src) return;
         const c = clone(src);
@@ -398,6 +435,13 @@
         else recheckSoon();
       }
       BuildMode.refresh = all;
+      BuildMode.collectChecks = collectChecks;
+      BuildMode.openChecks = (id) => {
+        Store.setMode("build");
+        Store.select(id);
+        recheck();
+        barEl.querySelector(".probs")?.click();
+      };
       BuildMode.newStory = newScript;
       BuildUtil.onAsked.push(recheckSoon);
       // undo / redo (js/build/history.js): after a restore, show the beat the change was made at

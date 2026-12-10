@@ -5,8 +5,8 @@
 .pl-bar label { color: var(--dim); display: inline-flex; align-items: center; gap: 5px; }
 .pl-bar select { max-width: 260px; }
 .pl-bar input:not([type]) { padding: 3px 6px; width: 8em; }
-.pl-cast { display: inline-flex; gap: 10px; flex-wrap: wrap; }
-.pl-status { margin-left: auto; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 46%; font-variant-numeric: tabular-nums; }
+.pl-cast { display: inline-flex; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.pl-status { flex: 1 1 0; margin-left: auto; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 46%; font-variant-numeric: tabular-nums; }
 .pl-status.edited { color: var(--acc); }
 .pl-bar button[aria-pressed="true"] { border-color: var(--acc); color: var(--acc); }
 

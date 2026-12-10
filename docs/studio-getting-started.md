@@ -10,9 +10,9 @@ This page shows how to install it and start the guide inside the app.
 
 On Windows, configure the repo for your MO2 profile and run `node tools/snapshot.js export`. Copy the resulting folder to your Mac with AirDrop or a private cloud drive. It contains other mods’ text and is for your own machines only. Keep it out of Git and releases.
 
-Clone the repo on the Mac, set `OSV_SNAPSHOT` to the copied folder, and run `node tools/studio-mcp/server.js` for MCP or the Studio's server for the web Studio (`cargo build` in `app/src-tauri`, then `OStimVNStudio --serve --repo studio`) at `http://127.0.0.1:8777/dev/studio/`. These tools can search scenes, people, quests and dialogue and export quest plugins. The snapshot carries scene metadata. 3D previews require separate animation files. Install exported mods on Windows. [MCP setup](mcp.md#writing-on-a-mac)
+Clone the repo on the Mac, set `OSV_SNAPSHOT` to the copied folder, and run `node tools/studio-mcp/server.js` for MCP or the Studio's server for the web Studio (`cargo build` in `app/src-tauri`, then `OStimVNStudio --serve --repo studio`) at `http://127.0.0.1:8777/dev/studio/`. These tools can search scenes, actors, quests and dialogue and export quest plugins. The snapshot carries scene metadata. 3D previews require separate animation files. Install exported mods on Windows. [MCP setup](mcp.md#writing-on-a-mac)
 
-Use the live load order for the **Extend a mod** browser, which reads the original plugins. You can still look up people, quests and dialogue in the snapshot.
+Use the live load order for the **Extend a mod** browser, which reads the original plugins. You can still look up actors, quests and dialogue in the snapshot.
 
 ## What you need
 
@@ -161,13 +161,13 @@ has one. The file `Documents\My Games\Skyrim Special Edition\SKSE\OStimVN.log` l
 
 ## Licence for your stories
 
-Your stories are yours, and OStim VN puts no licence on them. If you want one, a permissive Creative Commons licence works well: CC0 (public domain) or CC BY 4.0 (people may reuse your story if they credit you). The Studio does not add a licence to your packs.
+Your stories are yours, and OStim VN puts no licence on them. If you want one, a permissive Creative Commons licence works well: CC0 (public domain) or CC BY 4.0 (others may reuse your story if they credit you). The Studio does not add a licence to your packs.
 
 ## Next
 
 - [Make a story mod with an AI agent](make-a-mod-with-an-agent.md): set up an AI app to write stories for you.
 - [Write your first story, step by step](writing-stories.md): the full tutorial, with every part of a story.
-- [Quests without code](quests.md): more about quests, journal entries and the lines people say.
+- [Quests without code](quests.md): more about quests, journal entries and the lines actors say.
 - [Stories for another mod's quests](extend-a-mod.md): add stories to another mod's quests and characters.
 - [The Studio as an MCP server](mcp.md): connect any AI app to the Studio.
 - [Portraits with an image model](portraits.md) and [portrait packs](https://github.com/JognSkyrim43/ostimvn-core/blob/main/docs/packs.md): pictures for your characters.

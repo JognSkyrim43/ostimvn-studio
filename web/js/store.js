@@ -27,6 +27,17 @@
       const p = S.state.pack;
       return p && TranslateCore.baseline(p.meta, Object.assign({}, ...Object.values(savedJson).map((f) => JSON.parse(f))));
     },
+    outdatedTranslations() {
+      const scripts = S.scripts(), meta = S.translationMeta();
+      const main = TranslateCore.mainOf(meta);
+      return TranslateCore.languages(scripts, main).flatMap((lang) => {
+        const counts = new Map();
+        for (const entry of TranslateCore.entries(scripts, { main, lang, meta })) {
+          if (entry.status === "outdated") counts.set(entry.scriptId, (counts.get(entry.scriptId) || 0) + 1);
+        }
+        return [...counts].map(([scriptId, count]) => ({ scriptId, lang, count }));
+      });
+    },
     script() { return S.scripts()[S.state.scriptId] || null; },
     // the file that holds a script. When two files of the pack have the same id, the later one wins (as in scripts()
     // and in game), so that is the one edits go to; duplicates() lists them for the checks.
@@ -316,7 +327,10 @@
       const results = [], conflicts = [];
       p.stamps = p.stamps || {};
     if (changedFiles.size && !S.broken()["pack.json"]) {
-      const original = p.meta, meta = S.translationMeta();
+      const original = p.meta;
+      let meta = S.translationMeta();
+      if (Object.values(S.scripts()).some((story) => story?.watch === true) && !(meta?.api >= 3))
+        meta = { ...meta, api: 3 };
       if (meta !== original) {
         // Keep the old source on disk before replacing it in a story file.
         const { r } = await put(p, "pack.json", () => meta, opts.auto);

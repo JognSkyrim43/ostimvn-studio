@@ -114,5 +114,20 @@ t("a copy is named as a copy, and the name is free", () => {
   assert.strictEqual(N.unique("Mod", ["mod"]), "Mod (2)");
 });
 
+t("Studio text calls cast members actors", () => {
+  const fs = require("node:fs");
+  const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
+    if (e.name === "vendor" || e.name === "data") return [];
+    const file = path.join(dir, e.name);
+    return e.isDirectory() ? files(file) : /\.(js|html)$/.test(file) && e.name !== "spec.js" ? [file] : [];
+  });
+  const hits = files("web").flatMap((file) => fs.readFileSync(path.join(ROOT, file), "utf8").split(/\r?\n/).flatMap((line, i) => {
+    if (/^\s*(?:\/\/|\/\*|\*)/.test(line) || /t === "person"|\(\?:person\|actor/.test(line)) return [];
+    const quoted = line.match(/"[^"]*"|'[^']*'|`[^`]*`/g) || [];
+    return quoted.some((text) => !/^["'](?:qm|add)-person["']$/.test(text) && /\b(?:person|people)\b/i.test(text)) ? [`${file}:${i + 1}`] : [];
+  }));
+  assert.deepStrictEqual(hits, []);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

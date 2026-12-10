@@ -151,7 +151,7 @@ function sets(v, example) {
 }
 
 /** a memory for SkyrimNet (docs/reference.md "Memory for SkyrimNet"): a string, or { "en": ..., ... } with strings */
-const MEMORY_HELP = 'one or two plain sentences, third person, past tense, naming people with {player} and the cast roles: "{lydia} and {player} watched the stars from the roof of Breezehome." English is best (SkyrimNet\'s model reads it); no translation needed';
+const MEMORY_HELP = 'one or two plain sentences, from an outside narrator, past tense, naming actors with {player} and the cast roles: "{lydia} and {player} watched the stars from the roof of Breezehome." English is best (SkyrimNet\'s model reads it); no translation needed';
 function memoryText(v, field, example) {
   const okText = typeof v === "string" ? v.trim() !== "" : isObj(v) && Object.keys(v).length > 0 && Object.values(v).every((x) => typeof x === "string" && x.trim() !== "");
   if (!okText) throw new UserError(`${field} must be a non-empty text`, MEMORY_HELP + '. To drop it: "remove": ["' + field + '"]', example);
@@ -431,7 +431,7 @@ const STORYREF = { type: "object", description: 'only scenes that fit this story
 const SCENE = { type: "string", description: 'an installed OStim scene id (from find_scenes or next_scenes), e.g. "OStim2PStandingHugMF". Leave out to keep the scene as it is' };
 const FALLBACK = { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: "a base OStim scene (or a list) to play when the scene's animation pack is not installed. find_scenes {\"pack\": \"base\"} finds one" };
 const SPEED = { type: "integer", description: "OStim's speed when the beat shows (0, 1, 2...)" };
-const CHOICES = { type: "array", items: { anyOf: [{ type: "integer" }, { type: "string" }, { type: "object" }] }, description: 'the story\'s choices in order: an authored index (zero-based, as listed by read_story), the choice\'s text, or the beat it goes to; {"climax": "<who>"} makes that person climax at the beat reached (onClimax)' };
+const CHOICES = { type: "array", items: { anyOf: [{ type: "integer" }, { type: "string" }, { type: "object" }] }, description: 'the story\'s choices in order: an authored index (zero-based, as listed by read_story), the choice\'s text, or the beat it goes to; {"climax": "<who>"} makes that actor climax at the beat reached (onClimax)' };
 const SETS = { type: "object", description: 'flags to set, e.g. {"mymod.kissed": 1} or {"mymod.trust": "+1"}. Another story can require them (requires.flags)' };
 const BEAT = { type: "string", description: 'a beat id of the story, e.g. "talk" (read_story lists them)' };
 const DRY = { type: "boolean", description: "true: show the result without writing anything" };

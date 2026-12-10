@@ -106,6 +106,29 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
   ok("join catches a required new actor even with a new role key", checks().some((i) => i.level === "error" && i.msg.includes("Skyrim.esm|000001")));
 }
 
+{
+  const QuestCore = require("../web/js/quest-core.js");
+  const w = base(), speaker = w.cast.a.id, summoned = "Skyrim.esm|0204C0";
+  w.trigger = "quest";
+  delete w.pairing;
+  w.cast.b.id = summoned;
+  w.beats.s.scene = "WatchFixture";
+  const model = QuestCore.normalize({ plugin: "WatchFixture.esp",
+    npcs: { speaker: { id: speaker, name: "Lydia", female: true } },
+    quests: { q: { title: "Watch fixture", stages: [{ stage: 10, journal: "Visit Lydia." }],
+      starts: [{ id: "talk", npc: "speaker", say: "May I watch?", reply: "Yes.", story: "w",
+        summon: { base: summoned, as: "b" }, when: {}, onEnd: { stage: 10 } }] } },
+  });
+  const ctx = { scripts: { w }, scenes: { WatchFixture: { actors: [
+    { intendedSex: "female" }, { type: "AtronachFlame", intendedSex: "male" },
+  ] } }, npcOf: (id) => id.toLowerCase() === summoned.toLowerCase()
+    ? { id: summoned, name: "Flame atronach", raceEditorId: "AtronachFlameRace", female: true } : null };
+  const warnings = () => QuestCore.check(model, ctx).items.filter((item) => /No scene fits/.test(item.msg));
+  ok("a linked summon and its quest speaker fit a watch scene without a pairing even with a different record sex", warnings().length === 0);
+  ctx.scenes.WatchFixture.actors[1].type = "werewolf";
+  ok("a genuinely incompatible creature scene still warns", warnings().length === 1);
+}
+
 // versions take watch and public from their main story (spec/script.schema.json x-inherited, as the DLL)
 {
   const version = CheckCore.effective({ main: { watch: true, public: true } }, { versionOf: "main" });

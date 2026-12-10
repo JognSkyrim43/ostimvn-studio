@@ -150,7 +150,7 @@
     }
   }
   const castOf = (s) => (s && s.cast && typeof s.cast === "object" && !Array.isArray(s.cast) ? s.cast : {});
-  const seatingFields = { positions: "Actor positions", dominant: "Dom actors" };
+  const seatingFields = { positions: "Actor positions", dominant: "Lead actors" };
   /** the cast roles of a script that are not the player, in cast (file) order */
   const castRoles = (s) => { const c = castOf(s); return Object.keys(c).filter((r) => r !== "player" && !(c[r] && c[r].id === "player")); };
   /** the actors in the order a mod passes them (StartScript: the player first, then the others): the player, then the
@@ -462,7 +462,7 @@
     const mainOf = opts.mainOf || ((id) => (all[id] && typeof all[id].language === "string" && all[id].language) || "en");
     // the trigger lines (data/lines.js) are English
     const mainHere = () => (cur.scriptId ? mainOf(cur.scriptId) || "en" : "en");
-    const items = [], langs = new Set(["en"]), texts = [], bodyPacks = new Set();
+    const items = [], langs = new Set(["en"]), texts = [], bodyPacks = new Map();
     let errors = 0, warnings = 0, roleNames = new Set(), cur = { scriptId: "", beatId: "" };
     let watchNow = false;   // the script being checked is a watch story: the thread holds only NPCs (docs/api.md section 12)
     // how many actors besides the player the script's scenes have (its pairing, else its start scene); null = unknown
@@ -501,7 +501,7 @@
       } else checkPlaceholders(where, t);
       texts.push({ where, t, main });
     }
-    /** a memory for SkyrimNet: a text (string or { en, ... }), plain sentences that name the people (docs/reference.md) */
+    /** a memory for SkyrimNet: a text (string or { en, ... }), plain sentences that name the actors (docs/reference.md) */
     function checkMemory(where, t) {
       if (t == null) return;
       if (typeof t !== "string" && (typeof t !== "object" || Array.isArray(t))) return err(where, 'must be a text: "{player} and {lydia} ..." or { "en": "..." }');
@@ -604,7 +604,7 @@
       for (const [key, label] of Object.entries(seatingFields)) {
         const value = st[key];
         if (value === undefined) continue;
-        if (!Array.isArray(value)) { err(W + " " + label, "expected a list of role names. Open Actor positions and Dom to reset it."); continue; }
+        if (!Array.isArray(value)) { err(W + " " + label, "expected a list of role names. Open Cast positions and Lead to reset it."); continue; }
         const seen = new Set();
         for (const role of value) {
           if (typeof role !== "string") err(W + " " + label, "every entry must be a role name");
@@ -704,15 +704,17 @@
       if (!s.title) warn(W, "no title");
       else if (!isVersion || s0.title != null) {
         checkText(W + " title", s.title, false);
-        if (plain(s.title).trim() === "New story" && Object.values(beats).some((b) => Array.isArray(b?.say) && b.say.some((l) => plain(l?.text).trim())))
-          warn(W + " title", 'the placeholder title "New story" appears in game. Enter the title players should see.');
+        if (/^New story(?: \(\d+\))?$/.test(plain(s.title).trim()) && Object.values(beats).some((b) => Array.isArray(b?.say) && b.say.some((l) => plain(l?.text).trim())))
+          warn(W + " title", 'the default story title appears in game. Enter the title players should see.');
       }
       for (const [, name] of unrecruitableFollowers(s, opts.npcOf)) {
-        warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Change “Following you” in Story Settings or choose another character.`);
+        warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Clear the follower rule in Conditions or choose another actor.`);
       }
       if (!beats[s.start]) { err(W, `start beat '${s.start}' does not exist`); continue; }
       const sc = beats[s.start].scene;
       if (triggers.includes("scene") && !sc) err(W, `trigger "scene" needs a scene on the start beat '${s.start}': it is how the script is matched`);
+      else if (!sc && (watch || opts.openingScenes))
+        warn(W + ` beat '${s.start}'`, "Choose an opening scene. Without one, this step relies on a scene already playing.");
       if (triggers.includes("scene") && sc && !isVersion) (starts[sc] = starts[sc] || []).push({ id, gated: !!s.requires || Object.values(s.cast || {}).some((c) => c && c.id), priority: s.priority || 0 });
       // the pairing as the DLL seats it: in the slot order of the story's first scene (any order fits that one)
       const pslots = seatedSlots(all, s0, sceneData), pairing = pslots ? pairingName(s.pairing) : null;
@@ -775,7 +777,7 @@
         const slots = domAt(sceneSlots(domFirst[1]));
         const required = domRoles.filter((r) => r === "player" || cast[r]?.optional !== true).length;
         if (slots.length < required || slots.length > domRoles.length)
-          warn(W + " Dom actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its dominant ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Dom selections or the opening scene.`);
+          warn(W + " Lead actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its Lead ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Lead selections or the opening scene.`);
       }
       function domDrift(B, sid, sl) {
         if (!domFirst) return;
@@ -785,9 +787,9 @@
         if (a.join() === b.join()) return;
         const subs = ["player"].concat(Object.keys(s.cast || {}).filter((r) => r !== "player" && !(s.cast[r] && s.cast[r].id === "player"))).filter((r) => !domRoles.includes(r));
         const gained = b.filter((i) => !a.includes(i)), lost = a.filter((i) => !b.includes(i));
-        const who = gained.length ? (subs.length === 1 && gained.length === 1 ? subs[0] : gained.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " becomes dominant here"
-          : (domRoles.length === 1 && lost.length === 1 ? domRoles[0] : lost.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " is not dominant here";
-        warn(B, `scene '${sid}''s dominant slot${b.length === 1 ? " is" : "s are"} ${slotList(b)}; the first scene's ${a.length === 1 ? "is" : "are"} ${slotList(a)}: ${who}`);
+        const who = gained.length ? (subs.length === 1 && gained.length === 1 ? subs[0] : gained.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " takes the Lead here"
+          : (domRoles.length === 1 && lost.length === 1 ? domRoles[0] : lost.map((i) => "the actor in slot " + (i + 1)).join(" and ")) + " leaves the Lead here";
+        warn(B, `scene '${sid}''s Lead slot${b.length === 1 ? " is" : "s are"} ${slotList(b)}; the first scene's ${a.length === 1 ? "is" : "are"} ${slotList(a)}: ${who}`);
       }
       // one story plays on one furniture (docs/reference.md section 10: unset is false, no furniture): a scene on
       // furniture needs setup.furniture of that type; standing scenes play on it too; another furniture is the next
@@ -937,8 +939,11 @@
         const requires = Array.isArray(manifestRequires) ? manifestRequires : [];
         const sceneAssets = sceneAssetWarnings(b, s, sceneData, opts.sceneAssets, requires, pslots);
         for (const problem of sceneAssets.problems) warn(B, problem.msg, { ...problem, packId });
-        if (sceneAssets.needsBody && !requires.some((r) => r?.kind === "body" ||
-          BODY_MOD.test(r?.name || "") || BODY_MOD.test(r?.detect?.plugin || ""))) bodyPacks.add(packId);
+        if (sceneAssets.needsBody.length && !requires.some((r) => r?.kind === "body" ||
+          BODY_MOD.test(r?.name || "") || BODY_MOD.test(r?.detect?.plugin || ""))) {
+          if (!bodyPacks.has(packId)) bodyPacks.set(packId, new Set());
+          for (const scene of sceneAssets.needsBody) bodyPacks.get(packId).add(scene);
+        }
         // an id that looks like base OStim's but is not one of its scenes: most likely a typo (C2)
         const typoOf = (sid) => (typeof sid === "string" && sid && opts.typo ? opts.typo(sid) : null);
         const typoMsg = (what, sid, near) => `${what} '${sid}' looks like a base OStim id but base OStim has no such scene: a typo?` +
@@ -1117,7 +1122,7 @@
           warn(`script '${ids[i]}'`, `this version has ${[missing.length ? `no beat${missing.length > 1 ? "s" : ""} ${missing.map((k) => `'${k}'`).join(", ")}` : "", fewer.length ? `fewer choices in ${fewer.map((k) => `'${k}'`).join(", ")}` : ""].filter(Boolean).join(" and ")} that the main story '${main}' has: players of this pairing miss ${missing.length + fewer.length > 1 ? "those branches" : "that branch"}. Copy ${missing.length + fewer.length > 1 ? "them" : "it"} over, or keep it shorter on purpose`);
       }
     }
-    // two stories with the same people on other furniture that look like one night (one id is the other's plus
+    // two stories with the same actors on other furniture that look like one night (one id is the other's plus
     // "-<word>", as move_to names them, and the second has no conditions of its own) but no "then" joins them: a hint
     {
       const mains = Object.keys(scripts).filter((k) => scripts[k] && typeof scripts[k] === "object" && typeof scripts[k].versionOf !== "string");
@@ -1154,8 +1159,9 @@
       (beats || []).forEach((b, i) => (Array.isArray(b) ? b : [b]).forEach((l, j) => checkLine(`lines '${kind}' beat ${i} line ${j}`, l)));
     }
     cur = { scriptId: "", beatId: "" };
-    for (const packId of bodyPacks)
-      warn(packId ? `pack '${packId}'` : "pack", "Scene assets: this pack uses scenes that need a compatible body setup. Declare it in pack.json requires.",
+    for (const [packId, scenes] of bodyPacks)
+      warn(packId ? `pack '${packId}'` : "pack",
+        `Scene assets: ${[...scenes].map((id) => dataOf(sceneData, id)?.name || id).join(", ")} ${scenes.size === 1 ? "uses" : "use"} a male body animation. Use a compatible male body setup or choose another scene. Declare it in pack.json requires.`,
         { assetClass: "body setup", packId });
     return { items, errors, warnings, texts, langs };
   }

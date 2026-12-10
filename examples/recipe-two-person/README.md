@@ -1,4 +1,4 @@
-# Recipe: a two-person story
+# Recipe: a two-actor story
 
 `docs/recipes.md`, recipe 1: the smallest story, a man and a woman, any partner.
 

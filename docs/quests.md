@@ -132,7 +132,7 @@ Stage 20  ──>  Talk to Farkas at night                    ──>  story "So
 - **One language per quest plugin.** Edit the journal, objectives and dialogue in Quests. The exporter writes
   Western European text encoding. For Russian quest text, translate the exported plugin in a Skyrim plugin
   localization tool after your final export. Use **Mod menu → Translate** for story translations.
-- **Keep the plugin name** once people play your mod. Saves remember the quest by plugin and form id. The Studio
+- **Keep the plugin name** once players use your mod. Saves remember the quest by plugin and form id. The Studio
   keeps the form ids in `quests.json` (`fids`), so a new export points at the same records: change the text,
   add stages or starts freely.
 - **Enable dialogue and first objectives when the game loads.** On by default. The quest enters its first stage on

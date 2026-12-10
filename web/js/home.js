@@ -221,16 +221,39 @@
   }
   function openGuide() {
     const saved = window.Tour && Tour.saved(), act = window.Tour && Tour.active();
+    const ref = () => {
+      d.close();
+      const m = Store.quests(false), { quest, start } = QuestMode.selected();
+      const q = m?.quests[quest];
+      const st = q?.starts.find((s) => s.id === start) || q?.starts[0];
+      const items = st ? QuestCore.check(m, { scripts: Store.scripts(), npcOf: Store.npc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes }).items
+        .filter((item) => item.quest === quest && (!item.start || item.start === st.id)) : [];
+      const help = U().dialog("Why doesn’t my line show?", h("div", { class: "md-col" },
+        h("p", { text: "Check the quest stage, actor, location, time and follower requirements in Conditions. The story’s conditions also have to pass before it can play." }),
+        h("p", { text: "In Play, change the hour, wait or toggle Following and read the reason on the start. Checks can tell you when a requirement can’t be met in this load order." }),
+        st ? h("div", { class: "md-row" },
+          h("button", { text: "Show Conditions and Checks", onclick: () => { help.close(); QuestMode.openConditions(quest, st.id); } }),
+          h("button", { text: "Try this start in Play", onclick: () => { help.close(); Store.setMode("play"); PlayQuest.open(quest, st.id); } })) : null,
+        items.length ? h("ul", {}, items.map((item) => h("li", { text: U().readable(item.msg) }))) : null),
+        [h("button", { text: "Back to Guide", onclick: () => { help.close(); openGuide(); } }),
+          h("button", { text: "Close", onclick: () => help.close() })]);
+    };
+    const answer = (question, text) => h("details", {}, h("summary", { text: question }), h("p", { text }));
     const d = U().dialog("Guide", h("div", { class: "md-col" },
       saved || act ? h("button", { class: "primary", "data-tour": "continue", text: continueText(saved, act), onclick: () => { d.close(); Tour.resume(); } }) : null,
-      h("nav", { class: "md-row", "aria-label": "Reference" },
-        ...[["Quests", "quests.md"], ["Writing stories", "writing-stories.md"], ["Story format", "reference.md"], ["Using an AI assistant", "mcp.md"]]
-          .map(([label, file]) => h("a", { text: label, href: "https://github.com/JognSkyrim43/ostimvn-studio/blob/main/docs/" + file, target: "_blank", rel: "noopener" }))),
-      h("section", { class: "md-col" },
+      h("section", { class: "md-col guide-reference" },
         h("h3", { text: "Studio reference" }),
-        h("p", { text: "Quests sets up who starts a story, how it starts, and what changes in the journal." }),
-        h("p", { text: "Stories edits scene steps, cast, lines and choices. In dialogue, a tag such as {lydia} shows the name of the actor filling that cast role." }),
-        h("p", { text: "Play rehearses a story or a quest start. Mod → Export as mod makes the folder and any quest plugin you can share." })),
+        h("button", { text: "Why doesn’t my line show?", onclick: ref }),
+        answer("How do I start a story from dialogue?", "In Quests, add a Talk start and choose its actor. Write the line the player picks and the reply. Choose the story and tick the follower rule if it should only show while that actor follows the player."),
+        answer("How do I summon an actor before a story?", "Open Summon a creature on the start. Choose the creature, where it appears, and when it leaves. If the actor joins the scene, give it the same cast role in the story."),
+        answer("How can the player watch, then join or leave?", "In Stories, tick The player only watches and choose a scene for the other actors. Send a choice to an ending. Its Destination can leave the actors in the scene or join them in another story with the same actors, the player, and the same place."),
+        answer("Why are scenes missing from the picker?", "Story cast filters for the actors and pairing in the story. Clear Story cast to include other casts. Use Filters to check the count, Lead and place. A filtered result can still depend on an installed animation pack."),
+        answer("Where do the closing lines come from?", "OStim VN can choose a built-in closing line after a scene ends. In Play, open More and turn off OStim VN closing lines to hide them. To change them in Skyrim, make a separate mod that overrides the overlay’s data/lines.js and edit or empty its end list."),
+        answer("Which control changes the actor’s face?", "Portrait emotion changes the speaker’s portrait in the dialogue overlay. Open Line details and use In-game expression to change the actor’s face in the scene."),
+        answer("How do I test and export?", "Use Try it in Play on a quest start to rehearse the conditions and the scene. Mod → Export as mod writes a shareable folder. Open Install a copy and choose the output destination if you also want a copy. Review translation warnings before sharing."),
+        h("nav", { class: "md-row", "aria-label": "Further reading" },
+          ...[["Quests", "quests.md"], ["Writing stories", "writing-stories.md"], ["Story format", "reference.md"], ["Using an AI assistant", "mcp.md"]]
+            .map(([label, file]) => h("a", { text: label, href: "https://github.com/JognSkyrim43/ostimvn-studio/blob/main/docs/" + file, target: "_blank", rel: "noopener" })))),
       h("h3", { text: "Tutorials" }),
       guideChoices(() => d.close())), [h("span", { class: "grow" }), h("button", { text: "Close", onclick: () => d.close() })]);
     d.box.classList.add("md-guide");
@@ -257,7 +280,7 @@
     if (!root) return;
     U().clear(root);
     const scenes = Object.values(Store.state.scenes || {}), n = scenes.length, prev = scenes.filter((s) => s && s.preview).length;
-    const exSel = h("button", { id: "homeExample", class: "big", text: "Start from an example…", title: "An editable copy of an example mod in your mods", onclick: chooseExample });
+    const exSel = h("button", { id: "homeExample", class: "primary big", text: "Start from an example…", title: "An editable copy of an example mod in your mods", onclick: chooseExample });
     const mods = mine().slice().sort((a, b) => ((stats[b.dir] || {}).mtime || 0) - ((stats[a.dir] || {}).mtime || 0));
     const list = h("div", { class: "hm-mods", role: "list" });
     for (const p of mods) {

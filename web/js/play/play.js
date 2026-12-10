@@ -51,6 +51,7 @@
             <div class="pl-more-cast"><span class="pl-more-h">Actors</span><span class="pl-cast" data-k="cast" title="The actors in the scene, by cast role. Clear a name to leave that actor out; type another character's name to test the cast check."></span></div>
             <button type="button" class="pl-verdict" data-k="check" aria-pressed="false" title="Would the game play this script with these actors and this game state? (the DLL's checks)">Would it play?</button>
             <label title="A scene step whose scene is not in the scene list plays its fallback, as the DLL does when the animation pack is missing"><input type="checkbox" data-k="standins"> Use stand-in scenes</label>
+            <label title="These default lines come from OStim VN’s overlay, after a scene ends. This switch changes Play only."><input type="checkbox" data-k="closingLines"> OStim VN closing lines</label>
             <label title="When a story would not play in this preview game state, set the flags, hour and switches it needs (preview only, never the pack) and play it"><input type="checkbox" data-k="fitState"> Always set the game state to fit</label>
             <div class="pl-more-row">
               <button type="button" data-k="flagsbtn" aria-pressed="false" title="OStim VN flags written by sets in this session; they carry over to the next play">Flags</button>
@@ -96,7 +97,7 @@
     const mains = Object.keys(all).filter((id) => mainOf(id) === id);
     const html = mains.map((id) => {
       const ps = versionsOf(id).map(pairingOf).filter((p) => p != null).map(pairName);
-      return `<option value="${esc(id)}" title="Story id: ${esc(id)}">${all[id] && all[id].title ? esc(text(all[id].title)) : esc(id)}${ps.length ? " (" + esc(ps.join(", ")) + ")" : ""}</option>`;
+      return `<option value="${esc(id)}" >${all[id] && all[id].title ? esc(text(all[id].title)) : "Untitled story"}${ps.length ? " (" + esc(ps.join(", ")) + ")" : ""}</option>`;
     }).join("") || `<option value="">(no stories yet)</option>`;
     if ($.script.innerHTML !== html) $.script.innerHTML = html;
     $.script.value = all[cur] ? cur : mains[0] || "";
@@ -131,7 +132,7 @@
     const id = $.script.value, s = Store.scripts()[id];
     if (!s) { $.pairing.innerHTML = ""; H.sexes = null; pairOpts = []; return; }
     pairOpts = pairingOptions(id);
-    const html = `<option value="">As the scene's slots say</option>` + pairOpts.map((o) => `<option value="${esc(o.key)}" title="${esc(o.title)}">${esc(o.label)}</option>`).join("");
+    const html = `<option value="">As cast</option>` + pairOpts.map((o) => `<option value="${esc(o.key)}" title="${esc(o.title)}">${esc(o.label)}</option>`).join("");
     if ($.pairing.innerHTML !== html) $.pairing.innerHTML = html;
     defaultPairing(id);
     const cur = H.toSlots(H.sexes), key = cur ? CheckCore.pairingKey(cur) : "";
@@ -173,11 +174,12 @@
     const beats = (s && s.beats) || {};
     const fur = s && window.CheckCore ? ((CheckCore.effective(Store.scripts(), s) || s).setup || {}).furniture : undefined;
     $.place.textContent = s && window.BuildUtil ? "Place: " + BuildUtil.placeName(fur) : "";
-    const html = `<option value="">The start (${esc((s && s.start) || "-")})</option>` +
-      Object.keys(beats).map((b) => `<option value="${esc(b)}" title="${esc(beats[b].scene || "")}">${esc(b)}</option>`).join("");
+    const html = `<option value="">${s?.start ? esc(BuildUtil.beatLabel(s, s.start)) + " (start)" : "The start"}</option>` +
+      BuildUtil.storyOrder(s).order.filter((b) => b !== s?.start)
+        .map((b) => `<option value="${esc(b)}">${esc(BuildUtil.beatLabel(s, b))}</option>`).join("");
     if ($.beat.innerHTML !== html) $.beat.innerHTML = html;
     const picked = blockedStart?.beatId ?? (playing === H.scriptId ? H.startBeat : "");
-    $.beat.value = beats[picked] ? picked : "";
+    $.beat.value = picked !== s?.start && beats[picked] ? picked : "";
   }
   // the cast fields: one per actor of the story (H.order), filled with the names typed so far
   /** the script whose actors the pairing switch stands for: of the story's versions, the first with as many actors as
@@ -266,8 +268,8 @@
   function renderVerdict() {
     const v = verdict;
     $.check.classList.toggle("ok", !!(v && v.ok)); $.check.classList.toggle("bad", !!(v && !v.ok));
-    $.check.textContent = !v ? "Would it play?" : v.ok ? "Would play" : `Off in game: ${v.reason}`;
-    $.check.title = !v ? "" : v.ok ? "The game would play it with these actors and this game state" : `In game: "${v.reason}" (${reasonText(v.reason)}): ${v.detail}`;
+    $.check.textContent = !v ? "Would it play?" : v.ok ? "Would play" : `Off in game: ${reasonText(v.reason)}`;
+    $.check.title = !v ? "" : v.ok ? "The game would play it with these actors and this game state" : `In game: ${reasonText(v.reason)}. ${v.detail}`;
     if (!$.checkPanel.hidden) renderCheckPanel();
     renderMoreDot();
     // Keep the blocked request (including the selected version and beat) when the controls are redrawn.
@@ -277,6 +279,7 @@
   function retryBlocked(force, fit) {
     if (blockedStart) schedule(blockedStart.scriptId, blockedStart.beatId, force, fit);
   }
+  const readable = (message, id) => BuildUtil.readable(message, Store.scripts()[id], id);
   function renderCheckPanel() {
     const v = verdict, b = $.checkBody;
     // redrawn on every change: keep the focused field focused
@@ -284,14 +287,14 @@
     b.textContent = "";
     if (!v) { b.innerHTML = `<p class="dim">No script picked.</p>`; return; }
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-    const head = el("p", "pl-v " + (v.ok ? "ok" : "bad"), v.ok ? `In game it plays${v.version && v.version !== v.storyId ? " (version " + versionWords(v.version) + ")" : ""}.` : `In game it doesn't play: "${v.reason}", ${reasonText(v.reason)}.`);
+    const head = el("p", "pl-v " + (v.ok ? "ok" : "bad"), v.ok ? `In game it plays${v.version && v.version !== v.storyId ? " (version " + versionWords(v.version) + ")" : ""}.` : `In game it doesn't play: ${reasonText(v.reason)}.`);
     b.append(head);
-    if (!v.ok && v.detail) b.append(el("p", "pl-d", v.detail + (v.routeLabel ? ` (${v.routeLabel})` : "")));
+    if (!v.ok && v.detail) b.append(el("p", "pl-d", readable(v.detail, v.version || v.storyId) + (v.routeLabel ? ` (${v.routeLabel})` : "")));
     const ul = el("ul", "pl-routes");
     v.routes.forEach((r) => {
       const li = el("li", r.on ? (r.ok ? "ok" : "bad") : "off");
-      li.append(el("span", "lbl", r.label), el("span", "res", !r.on ? (r.key === "test" ? "not a test script" : "not a trigger of this script") : r.ok ? "yes" + (r.version && r.version !== v.storyId ? " (" + versionWords(r.version) + ")" : "") : `no: "${r.reason}"`));
-      if (r.on && !r.ok && r.detail && r.key !== v.route) li.title = r.detail;
+      li.append(el("span", "lbl", r.label), el("span", "res", !r.on ? (r.key === "test" ? "not a test script" : "not a trigger of this script") : r.ok ? "yes" + (r.version && r.version !== v.storyId ? " (" + versionWords(r.version) + ")" : "") : `no: "${reasonText(r.reason)}"`));
+      if (r.on && !r.ok && r.detail && r.key !== v.route) li.title = readable(r.detail, r.version || v.storyId);
       ul.append(li);
     });
     b.append(ul);
@@ -302,10 +305,10 @@
     const whoP = who(ca.playerType, ca.playerSex);
     b.append(el("p", "dim", "Actors: Player" + (whoP ? " (" + whoP + ")" : "") + ca.actors.map((a) => {
       const kind = who(a.type, a.sex);
-      const w = [kind.toLowerCase() === String(a.name).toLowerCase() ? "" : kind, /^typed:|^studio:/.test(a.id) ? "" : a.id].filter(Boolean).join(", ");
+      const w = kind.toLowerCase() === String(a.name).toLowerCase() ? "" : kind;
       return `, ${a.name}${w ? " (" + w + ")" : ""}`;
     }).join("") +
-      ". Change them in the cast fields and with Pairing; clear a name to leave that actor out."));
+      ". Change them in the cast fields and with Who; clear a name to leave that actor out."));
     const row = (label, input) => { const l = el("label", "pl-gs"); l.append(input, el("span", "", label)); return l; };
     const hour = Object.assign(el("input"), { type: "number", min: 0, max: 24, step: 0.5, value: WouldPlay.game.hour, className: "num" });
     hour.dataset.fk = "hour";
@@ -319,7 +322,7 @@
       const c = Object.assign(el("input"), { type: "checkbox", checked: WouldPlay.game.pass[t.key] !== false });
       c.dataset.fk = "t:" + t.key;
       c.onchange = () => { WouldPlay.game.pass[t.key] = c.checked; check(v.storyId); };
-      b.append(row(t.label, c));
+      b.append(row(readable(t.label, v.version || v.storyId), c));
     });
     // flags: the ones the script reads, and the session's
     b.append(el("h4", "", "Flags"));
@@ -363,6 +366,10 @@
     if (!keys.length) { const p = document.createElement("p"); p.className = "dim"; p.textContent = "No flags yet. Choices, scene steps and story ends with \"sets\" write them; they stay for the next play until Reset."; box.prepend(p); }
     return box;
   }
+  function lastStep() {
+    const story = Store.scripts()[H.scriptId];
+    return story ? BuildUtil.beatLabel(story, lastBeat) : "Last step";
+  }
   function renderStatus() {
     const st = H.st;
     if (!st) { $.status.textContent = ""; return; }
@@ -371,7 +378,7 @@
     parts.push((st.name || st.sceneId) + (st.transition ? " (transition)" : "") + (st.preview ? "" : " · no preview"));
     if (st.maxSpeed > 0) parts.push(`speed ${(st.speed | 0) + 1}/${st.maxSpeed + 1}`);
     if (st.auto) parts.push("OStim auto");
-    if (lastBeat) parts.push("beat " + lastBeat);
+    if (lastBeat) parts.push(lastStep());
     if (!st.active) parts.push("ended");
     if (H.version && H.version.id && H.version.id !== mainOf(H.version.id)) parts.push("version " + versionWords(H.version.id));
     if (editedHint) parts.push("edited: Restart to play the changes");
@@ -447,7 +454,7 @@
   function renderMoreDot() {
     const bad = !!(verdict && !verdict.ok), err = logs.some((l) => l.level === "error" && !l.seen);
     $.moreDot.hidden = !bad && !err;
-    $.moreDot.title = bad ? `Off in game: ${verdict.reason}` : err ? "The log has an error" : "";
+    $.moreDot.title = bad ? `Off in game: ${reasonText(verdict.reason)}` : err ? "The log has an error" : "";
   }
   function renderLog() {
     $.logbody.innerHTML = logs.slice(-200).map((l) => { l.seen = true; return `<div class="${esc(l.level)}"><time>${l.t}</time> ${esc(l.msg)}</div>`; }).join("");
@@ -466,15 +473,16 @@
   }
   function renderBlocked(v) {
     const id = blockedStart.scriptId;
+    const title = BuildUtil.titleOf(Store.scripts()[id], Store.state.lang) || "Untitled story";
     if (blockedStart.opening) {
       $.endedText.textContent = "Opening unavailable";
-      $.endedWhy.textContent = blockedStart.opening;
+      $.endedWhy.textContent = readable(blockedStart.opening, id);
       $.endedWhy.hidden = false;
       $.restart2.hidden = false;
       return;
     }
-    $.endedText.textContent = v.ok ? `In game '${id}' would play now.` : `In game '${id}' would not play: "${v.reason}" (${reasonText(v.reason)}).`;
-    $.endedWhy.textContent = v.detail || ""; $.endedWhy.hidden = v.ok || !v.detail;
+    $.endedText.textContent = v.ok ? `In game “${title}” would play now.` : `In game “${title}” would not play: ${reasonText(v.reason)}.`;
+    $.endedWhy.textContent = readable(v.detail || "", v.version || id); $.endedWhy.hidden = v.ok || !v.detail;
     $.fitPlay.hidden = !v.changes;
     $.anyway.classList.toggle("primary", !v.changes);
     $.anyway.hidden = v.ok; $.whyBtn.hidden = v.ok; $.restart2.hidden = !v.ok;
@@ -541,7 +549,7 @@
       v = check(scriptId, beatId);
     }
     if (!force && !v.ok) {
-      log(`would not play in game: ${v.reason}: ${v.detail}`, "error");
+      log(`would not play in game: ${reasonText(v.reason)}: ${readable(v.detail, v.version || scriptId)}`, "error");
       blocked(scriptId, beatId, v);
       fillScripts();
       return;
@@ -558,7 +566,7 @@
           stageReady.then((s) => s && s.setVisible(false));
         }
         blocked(scriptId, beatId, { ok: false, reason: H.version.reason, detail: H.version.detail ||
-          `No version of '${mainOf(scriptId)}' fits ${H.slotsName(H.sexes) || "these actors"}. Pick another pairing, or add a version.` });
+          `No version of “${BuildUtil.titleOf(Store.scripts()[mainOf(scriptId)]) || "Untitled story"}” fits ${H.slotsName(H.sexes) || "these actors"}. Pick another pairing, or add a version.` });
       }
       return;   // or a newer start came in
     }
@@ -595,12 +603,12 @@
     const goesOn = !!b.end || (b.next != null && b.next !== "");
     if (choices) return;
     if (!lines) {
-      $.noteText.textContent = `This scene step ("${id}") has no lines yet.`;
+      $.noteText.textContent = `${BuildUtil.beatLabel(s, id)} has no lines yet.`;
       $.noteSub.textContent = goesOn ? "In game the text box stays empty here and the player can't go on. Write a line for it, or go on to see the rest." : "In game the story stops here: the text box stays empty and nothing comes next.";
       $.noteGo.hidden = !goesOn; $.noteGo.textContent = b.end ? "Go on to the end" : "Go on";
       $.noteEdit.textContent = "Write the lines";
     } else if (!goesOn) {
-      $.noteText.textContent = `The story can't go on after "${id}".`;
+      $.noteText.textContent = `The story can’t go on after ${BuildUtil.beatLabel(s, id)}.`;
       $.noteSub.textContent = "This scene step has no next step, no choices, and doesn't end the story, so in game the player is stuck after its last line.";
       $.noteGo.hidden = true;
       $.noteEdit.textContent = "Edit the scene step";
@@ -631,11 +639,13 @@
       renderStatus();
       if (window.PlayQuest) PlayQuest.onEvent(a);
     },
-    ended() {
+    ended(detail) {
       hideNote();
       if (window.PlayQuest) PlayQuest.onEnded();
       $.ended.hidden = false;
-      $.endedText.textContent = lastBeat ? `The scene ended (last scene step: ${lastBeat}).` : "The scene ended.";
+      $.endedText.textContent = lastBeat ? `The scene ended at ${lastStep()}.` : "The scene ended.";
+      $.endedWhy.textContent = detail;
+      $.endedWhy.hidden = !detail;
       if (frame) frame.hidden = true;   // in game the view hides when the thread ends
       renderStatus();
     },
@@ -655,6 +665,12 @@
         flagsChanged: renderFlags, others: () => { $.flags.hidden = true; $.checkPanel.hidden = true; $.check.setAttribute("aria-pressed", "false"); $.flagsbtn.setAttribute("aria-pressed", "false"); } });
       else $.questbtn.hidden = true;
       $.standins.checked = H.standIns;
+      $.closingLines.checked = Prefs.get("playClosingLines", true);
+      H.setClosingLines($.closingLines.checked);
+      $.closingLines.onchange = () => {
+        H.setClosingLines($.closingLines.checked);
+        Prefs.set({ playClosingLines: $.closingLines.checked });
+      };
       stageReady = import(STAGE_URL)
         .then((m) => m.createStage($.stage, { base: "/anim/", onError: (msg) => log("stage: " + msg, "error") }))
         .then((s) => { H.setStage(s); s.setVisible(Store.state.mode === "play"); window.__playStage = s; return s; })

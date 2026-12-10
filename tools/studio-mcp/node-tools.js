@@ -29,7 +29,7 @@ module.exports = function nodeTools(D, TOOLS) {
         next: `list_packs, or read_story {"pack": "${rel[0]}", "story": "<id>"}` }) };
     });
 
-  tool("preview_setup", "The console lines that put the game where a story can start, for a test in game: the hour into its range, the other quests' stages and flags its gate needs, the player to the start's actor, the cast to the player, then the story. The gate is the story's requires plus the when of the quest start that plays it. In game, `OSVCall setup <story>` does all of it itself (also finding people this tool can't) and starts the story through its quest start, so the start's end effects run.\n" +
+  tool("preview_setup", "The console lines that put the game where a story can start, for a test in game: the hour into its range, the other quests' stages and flags its gate needs, the player to the start's actor, the cast to the player, then the story. The gate is the story's requires plus the when of the quest start that plays it. In game, `OSVCall setup <story>` does all of it itself (also finding actors this tool can't) and starts the story through its quest start, so the start's end effects run.\n" +
     'Example: {"pack": "my-stories", "story": "mymod-gerdur-night"}\n' +
     "Refused, with every reason, when the hours can't overlap, a quest isn't in the load order, or someone in the cast has no known placed reference (the game's character list has them while it runs).",
     { pack: { type: "string", description: "the pack: a folder or an id (list_packs)" }, story: { type: "string", description: "the story id" } },
@@ -44,7 +44,7 @@ module.exports = function nodeTools(D, TOOLS) {
       const refs = {};
       try { for (const c of (await D.characters("", 5000)).list) if (c && c.id && c.ref) refs[c.id] = c.ref; } catch (e) { /* none */ }
       const r = require("./setup.js").plan({ scripts: pack.scripts, quests, story: String(a.story || "").trim(), edidPrefix: QC.edidPrefix, camel: QC.camel, consoleId: D.consoleId, refs });
-      if (r.problems.length) throw new UserError("can't set up '" + a.story + "':\n" + r.problems.map((p) => "- " + p).join("\n"), `in game, OSVCall setup ${a.story} resolves people and places itself`, ex);
+      if (r.problems.length) throw new UserError("can't set up '" + a.story + "':\n" + r.problems.map((p) => "- " + p).join("\n"), `in game, OSVCall setup ${a.story} resolves actors and places itself`, ex);
       return { text: j({ ok: true, story: r.story, start: r.start || "none (no quest start plays it)", console: r.lines, notes: r.notes.length ? r.notes : undefined,
         in_game: `OSVCall setup ${r.story}    ; the same in one command ([Dev] Commands = 1), then the story starts` }) };
     });

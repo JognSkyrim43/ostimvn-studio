@@ -303,8 +303,8 @@ An empty text is refused; `check` warns on one over 400 characters or one that n
 ```
 `after` inserts the beat behind another and hands it that beat's ending, so the story stays valid. Also `fallback`,
 `next`, `end`, `speed`, `prompt`, `sets`, `hold`, `undress`, `dress` (clothes: `"all"`, parts like `["top", "feet"]`, or
-per person `{"lydia": "all"}`; `docs/reference.md` section 9c), `expression`, `excitement`, `climax`, `equip`,
-`unequip`, `mute` (each a bare value for everyone or per person `{"lydia": 60}`), `onClimax` (`{"lydia": "after"}`)
+per actor `{"lydia": "all"}`; `docs/reference.md` section 9c), `expression`, `excitement`, `climax`, `equip`,
+`unequip`, `mute` (each a bare value for everyone or per actor `{"lydia": 60}`), `onClimax` (`{"lydia": "after"}`)
 and `sequence` (an OStim sequence id; section 9d). When OStim has no move from the beat before (`after`) to the new
 scene, `did` notes the jump and the `next_scenes` call with `"to"` that finds steps between; `edit_beat` does the same
 for a new `scene`.
@@ -369,7 +369,7 @@ so a turn that built nothing doesn't pass for done.
 
 Some warnings are only hints on how full the night is, never errors, and the user's request wins over them: no
 build-up (kiss, touching, undressing, foreplay) before the first sex step, only one sex position, the sex as one last
-step, an ending on the climax or an afterglow with no talk, and two stories with the same people on other furniture
+step, an ending on the climax or an afterglow with no talk, and two stories with the same actors on other furniture
 (one id is the other's plus `-<word>`) that no `then` joins. Other warnings with a way out: a `speed` above the
 scene's top speed, a story for three or more with two slots of one sex that doesn't pin the player
 (`setup.positions`), and in quests: affection that no start reads (and no ranks), three talk meetings that can play
@@ -501,7 +501,7 @@ as listed. A version that fits them only in another order says so in its `detail
 player would and adds `walk`: the `path`, and per beat its `effects` in words ("Lydia: takes off top", "Face: kiss",
 "Excitement: Lydia 40, Player 30", "Climax held for Player", "Plays the sequence <id> (continues by itself)", "Moves
 to a bed (story <id>)"), the lines' `faces`, the `choice` taken, `climax` results and the flags it `sets`. A choice is
-its index (0 = the first), its text or the beat it goes to; `{"climax": who}` makes that person climax at the beat
+its index (0 = the first), its text or the beat it goes to; `{"climax": who}` makes that actor climax at the beat
 reached (or at `"at"`): the beat's `onClimax`, then the story's, unless the story holds their climax. At a choice with
 none left the walk takes the first and says so in `notes`.
 
@@ -854,7 +854,7 @@ Next steps: play it in the Studio (`tools\ui-serve.ps1`, http://127.0.0.1:8777/d
 
 A watch story is an NPC-only scene the player watches (`ostimvn-core/docs/api.md` section 12). `new_story` does not take an NPC-only cast yet: make the story
 with its first NPC as `partner`, then `edit_story {"set": {"watch": true, "pairing": "FF", "cast": {"lydia": {"id": "..."}, "aela": {"id": "..."}},
-"setup": {"positions": ["aela", "lydia"]}}}` and `check`: the checker reports every player reference (cast, positions, per-person fields), `climax: now`
+"setup": {"positions": ["aela", "lydia"]}}}` and `check`: the checker reports every player reference (cast, positions, per-actor fields), `climax: now`
 outside an end beat and a `leave` outside an end beat. Beat endings: `"end": true` (the scene stops), `"end": true, "leave": true`, and
 `"then": {"story": "...", "join": true}`. `would_play` takes the NPCs in the thread as its actors. The player is outside a watch story until a Join.
 

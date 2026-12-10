@@ -725,9 +725,14 @@ pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
     };
     let mods = match j.get("destination") {
         Some(value) => {
-            let Some(dir) = value.as_str().map(Path::new).filter(|m| m.is_absolute() && m.is_dir()) else {
-                return err(400, "invalid destination", Some("Enter the full path to an existing mods folder.".into()));
+            let Some(dir) = value.as_str().map(Path::new).filter(|m| m.is_absolute()) else {
+                return err(400, "invalid destination", Some("Enter the full path to a folder.".into()));
             };
+            if !dir.is_dir() {
+                let detail = if dir.exists() { "The install destination is a file. Choose a folder." }
+                    else { "The install folder doesn't exist. Choose an existing folder or create it first." };
+                return err(400, "invalid destination", Some(detail.into()));
+            }
             dir
         }
         None => {
@@ -758,7 +763,7 @@ pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
         }
         let suggest = (2..100).map(|n| format!("{target} ({n})")).find(|c| !mods.join(c).exists()).unwrap_or_default();
         if old.is_none() {
-            return (409, json!({ "error": "exists", "detail": format!("MO2 already has a mod folder \"{target}\". Pick another name."), "suggest": suggest }));
+            return (409, json!({ "error": "exists", "detail": format!("The destination already has a folder named \"{target}\". Choose a different name."), "suggest": suggest }));
         }
         if !update {
             return (409, json!({ "error": "installed", "detail": format!("\"{target}\" was installed by the Studio before. Update it?"), "canUpdate": true, "suggest": suggest }));

@@ -23,7 +23,8 @@ async function playAndLayout(B, stamp) {
           when: { quests: { "Other.esp|001234": "<20" } }, onEnd: { quests: { "Other.esp|001234": 20 } } }] } } },
   });
   const full = mk(`e2e-play-${stamp}`, { name: "E2E Serana by the fire, a mod with a name too long for the top bar", portraits: ["mock-player-male"] }, {
-    "scripts.json": { "e2e-fire": { title: "By the fire", pairing: "MF", start: "start", beats: {
+    "scripts.json": {
+      "e2e-fire": { title: "By the fire", pairing: "MF", start: "start", beats: {
       start: { scene: "fx_stand", say: [{ who: "partner", text: "You came back. I was starting to think the cold had taken you." }, { who: "player", text: "Not yet." }],
         prompt: "What now?", choices: [{ text: "Sit with her", next: "sit" }, { text: "Kiss her", next: "beat1" }] },
       sit: { scene: "fx_sit", say: [{ who: "partner", text: "Sit. The fire is warm." }], end: true },
@@ -75,7 +76,18 @@ async function playAndLayout(B, stamp) {
       },
       // for the Who switch: two women on a bench, a woman and a creature
       "e2e-ff": { title: "Two on a bench", pairing: "FF", setup: { furniture: { type: "bench" } }, start: "a", beats: { a: { scene: "mk_ff_sit", say: [{ who: "partner", text: "Sit." }], end: true } } },
-      "e2e-wolf": { title: "The wolf", pairing: [{ sex: "F" }, { type: "mockwolf", sex: "M" }], start: "a", beats: { a: { scene: "mk_wolf_greet", say: [{ who: "narrator", text: "It sniffs the air." }], end: true } } } },
+      "e2e-wolf": { title: "The wolf", pairing: [{ sex: "F" }, { type: "mockwolf", sex: "M" }], start: "a", beats: { a: { scene: "mk_wolf_greet", say: [{ who: "narrator", text: "It sniffs the air." }], end: true } } },
+      "e2e-watch": { title: "From the doorway", watch: true, pairing: "F", cast: { guest: {} },
+        setup: { furniture: { type: "chair" } }, start: "watch", beats: {
+          watch: { scene: "mk_solo_rest", say: [{ who: "narrator", text: "You wait by the door." }],
+            choices: [{ text: "Join in", next: "join" }, { text: "Leave", next: "leave" }] },
+          join: { end: true, then: { story: "e2e-join", join: true }, say: [{ who: "narrator", text: "You step inside." }] },
+          leave: { end: true, leave: true, say: [{ who: "narrator", text: "You head home." }] },
+        } },
+      "e2e-join": { title: "Inside", pairing: "MF", cast: { guest: {} },
+        setup: { furniture: { type: "chair" } }, start: "join", beats: {
+          join: { scene: "e2e_pair_chair", end: true, say: [{ who: "guest", text: "Come sit by me." }] },
+        } } },
     "quests.json": { plugin: "OSVQ_E2EFire.esp", npcs: { serana: { id: "Dawnguard.esm|002B6C", name: "Serana", female: true } },
       quests: { fire: { title: "By the fire", type: "side", startsWithGame: true,
         stages: [{ stage: 10, journal: "Serana waits by the fire.", objectives: [{ text: "Talk to Serana", target: "serana", index: 10 }] }, { stage: 20, journal: "We sat by the fire.", complete: true, objectives: [] }],
@@ -282,7 +294,7 @@ async function playAndLayout(B, stamp) {
     "the preview note dismisses and the pack stays clean");
 
   await B.eval(`(() => { const s = ${control("beat")}; s.value = "jump"; s.onchange(); return true; })()`);
-  await waitFor(() => B.eval(`!${control("fitPlay")}.hidden && ${control("endedWhy")}.textContent.includes("Start at 'jump'")`),
+  await waitFor(() => B.eval(`!${control("fitPlay")}.hidden && /Start at .*We can go through now/.test(${control("endedWhy")}.textContent)`),
     10000, "the Start at block");
   await B.click(playControl("fitPlay"));
   await startedAt("jump");
@@ -370,6 +382,55 @@ async function playAndLayout(B, stamp) {
   ok(converted.prompt && !converted.hasBatch && converted.hasEffect && !converted.issues.length,
     "converting an opted-in event to Interact clears the batch field and exports a valid prompt", converted);
   await editorRenames(B);
+  await open(full, "play");
+  await B.eval(`(() => {
+    Store.state.scenes.e2e_pair_chair = { ...Store.state.scenes.fx_stand, furniture: "chair" };
+    PlayMode.restart("e2e-watch", "", true);
+    return true;
+  })()`);
+  await waitFor(() => B.eval(`!!PlayMode.frame()?.contentWindow.Director && ${D}.name === "e2e-watch" && ${D}.choices().length === 2`),
+    10000, "the watch story’s Join in choice");
+  const guest = await B.eval(`PlayMode.host.st.roles.guest`);
+  ok(await B.eval(`PlayMode.host.st.actors.length === 1 && !PlayMode.host.st.actors[0].player`), "the watch scene begins without the player in its cast");
+  await B.eval(`(${D}.choose(0), true)`);
+  await waitFor(() => B.eval(`${D}.beatId === "join" && !${D}.moving`), 8000, "the watch ending");
+  await B.eval(`(PlayMode.frame().contentDocument.getElementById("vnFinish").click(), true)`);
+  await waitFor(() => B.eval(`PlayMode.host.st?.script === "e2e-join" && ${D}.name === "e2e-join"`), 10000, "the story the player joins");
+  ok(await B.eval(`PlayMode.host.st.actors.length === 2 && PlayMode.host.st.actors.some((a) => a.player) &&
+    PlayMode.host.st.roles.guest === ${guest} && PlayMode.host.st.sceneId === "e2e_pair_chair"`),
+    "Join in keeps the guest and adds the player to a compatible scene");
+
+  const closing = await B.eval(`(() => {
+    const host = PlayMode.host, actor = host.st.actors.find((a) => !a.player);
+    const lines = PlayMode.frame().contentWindow.OSV_LINES.triggers;
+    const hasPartner = () => lines.end.flat().some((line) => line.who === "partner");
+    host.setClosingLines(true);
+    const human = hasPartner();
+    actor.type = "werewolf";
+    host.setClosingLines(true);
+    const creature = hasPartner(), narrator = lines.end.flat().some((line) => line.who === "narrator");
+    delete actor.type;
+    host.setClosingLines(true);
+    return { human, creature, narrator };
+  })()`);
+  ok(closing.human && !closing.creature && closing.narrator, "generic closing beats skip creature speakers and keep narration", closing);
+
+  await B.eval(`(() => {
+    Store.state.scenes.e2e_pair_chair.furniture = "bench";
+    PlayMode.restart("e2e-watch", "", true);
+    return true;
+  })()`);
+  await waitFor(() => B.eval(`!!PlayMode.frame()?.contentWindow.Director && ${D}.name === "e2e-watch" && ${D}.choices().length === 2`),
+    10000, "the watch story to restart");
+  await B.eval(`(${D}.choose(0), true)`);
+  await waitFor(() => B.eval(`${D}.beatId === "join" && !${D}.moving`), 8000, "the join ending with mismatched furniture");
+  await B.eval(`(PlayMode.frame().contentDocument.getElementById("vnFinish").click(), true)`);
+  await waitFor(() => B.eval(`!document.querySelector(".pl-ended").hidden`), 10000, "the failed join to end the preview");
+  ok(await B.eval(`(() => {
+    const why = document.querySelector('[data-k="endedWhy"]');
+    return !why.hidden && /opening scene for this place/.test(why.textContent);
+  })()`), "the end screen reports why the player could not join");
+
   return [empty, full, events];
 }
 

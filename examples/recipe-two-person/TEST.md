@@ -1,10 +1,10 @@
-# Test: Recipe: a two-person story
+# Test: Recipe: a two-actor story
 
 Automated: `node tools/test-examples.js` checks the stories (`node tools/check-scripts.js` too).
 
 ## In the Studio
 
-1. Start from an example > Recipe: a two-person story > Copy to my mods. Play mode: play `recipe-two-person` for each pairing it has (Who under
+1. Start from an example > Recipe: a two-actor story > Copy to my mods. Play mode: play `recipe-two-person` for each pairing it has (Who under
    the title); every beat's scene plays and every choice leads on.
 
 ## In game

@@ -209,7 +209,7 @@
         act("Line shows only if the actor is in it", "when.factions >=0: the actor's rank in it (-1 is not in it)", () => { st.when.factions = Object.assign({}, st.when.factions || {}, { [id]: ">=0" }); changed(true); }, noSt),
         act("…and not if in it", "when.factions <0", () => { st.when.factions = Object.assign({}, st.when.factions || {}, { [id]: "<0" }); changed(true); }, noSt));
     }
-    // dialogue topics: who says it, when; a new line for that person with the same stage conditions
+    // dialogue topics: who says it, when; a new line for that actor with the same stage conditions
     const who = it.speakers.map((s) => label(s) || s);
     const when = it.stages.map((s) => `${label(s.quest) || s.quest} ${s.op} ${s.value}`);
     const box = h("div", { class: "qm-extrow" }, head(it.text ? `"${it.text}"` : "(no player line)", `${it.edid}${it.speakers.length ? " · said to " + who.join(", ") : ""}${when.length ? " · when " + when.join(", ") : ""}`));

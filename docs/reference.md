@@ -83,13 +83,13 @@ A **main script** has a `title`. A **version** has `versionOf` (section 6) and m
 | `title` | text (section 12) | none (warning `no title`) | `"A walk with Lydia"` | Shown as "Story: <title>" while it plays and on the Play button. Required unless the script is a version |
 | `start` | string | required | `"meet"` | The id of the first beat. It must exist. A start beat without a `scene` starts the thread in the story's first scene (the first beat, in file order, with an installed scene) |
 | `beats` | object: beat id → beat | required, at least one | `{ "meet": { ... } }` | Section 9. Beat ids are any string; use lower-case words |
-| `watch` | `true` | none | `true` | A watch story (API 3, `ostimvn-core/docs/api.md` section 12): the thread holds only the cast, the player watches. `pairing` counts the NPCs only; no `player` role or per-person field for `player`; player lines are thoughts. The main script's, like `trigger`. Needs `"api": 3` in `pack.json` |
+| `watch` | `true` | none | `true` | A watch story (API 3, `ostimvn-core/docs/api.md` section 12): the thread holds only the cast, the player watches. `pairing` counts the NPCs only; no `player` role or per-actor field for `player`; player lines are thoughts. The main script's, like `trigger`. Needs `"api": 3` in `pack.json` |
 | `trigger` | `"manual"`, `"quest"`, `"scene"`, `"test"`, or a list of them | `"manual"` | `["manual", "quest"]` | How the story starts. Section 5 |
 | `public` | boolean | `false` | `true` | Keeps nearby NPCs on their normal schedules. Set it for scenes that need witnesses. Versions inherit it and can set their own value. Watch stories and cast roles named onlooker, bystander, watcher, spectator or audience are always public. Role variants such as `onlooker2` and `bystander_guard` also count |
 | `priority` | number | `0` | `10` | Higher first: the order of Play buttons, and which `"scene"` story wins a start scene |
 | `pairing` | letters or a list of slots | none (any actors) | `"MF"` | Who the script is for. Section 7 |
 | `versionOf` | script id | none | `"mylydia-ch1"` | Makes this script a version of that main script. Section 6 |
-| `cast` | object: role → role entry | `{}` | `{ "lydia": { "id": "Skyrim.esm|0A2C8E" } }` | Named people in the story. Section 8 |
+| `cast` | object: role → role entry | `{}` | `{ "lydia": { "id": "Skyrim.esm|0A2C8E" } }` | Named actors in the story. Section 8 |
 | `setup` | object | `{}` | `{ "positions": ["player", "lydia"] }` | How `StartScript` builds the OStim scene. Section 10 |
 | `requires` | object | `{}` | `{ "follower": "lydia" }` | Game state the story needs. Section 11 |
 | `sets` | flags object | none | `{ "mylydia.ch1": 1 }` | Flags changed when the story reaches an `end` beat and the player clicks Next. Not applied when the scene ends first. Section 13 |
@@ -136,14 +136,14 @@ A **story** is a main script plus its **versions**. Every member is a whole scri
 
 Who the script is for. Two forms.
 
-**Letters** (people only): one letter per actor, `M`, `F` or `*` (any sex). `"MF"`, `"FF"`, `"MM"`, `"MFF"`,
+**Letters** (actors only): one letter per actor, `M`, `F` or `*` (any sex). `"MF"`, `"FF"`, `"MM"`, `"MFF"`,
 `"F*"`. One letter (`"M"`, `"F"`, `"*"`) is a solo story: the player alone (`ostimvn-core/docs/api.md`, "Solo stories").
 
 **A list of slots** (needed for creatures):
 
 | Slot field | Type | Default | Example | Behaviour |
 |---|---|---|---|---|
-| `type` | string, lower case | `"npc"` | `"werewolf"` | OStim's actor type for the slot. People are `"npc"`. Creature packs add types. `GET /api/actor-types` lists the installed ones |
+| `type` | string, lower case | `"npc"` | `"werewolf"` | OStim's actor type for the slot. Actors are `"npc"`. Creature packs add types. `GET /api/actor-types` lists the installed ones |
 | `sex` | `"M"`, `"F"` or `"*"` | `"*"` for a creature slot; required for an `npc` slot | `"F"` | The sex the slot takes |
 
 ```json
@@ -155,8 +155,8 @@ Who the script is for. Two forms.
 | Rule | Detail |
 |---|---|
 | Count | 1 to 8 slots. A longer pairing is a checker error, and the DLL turns it off (`invalid`) |
-| Order | The order does not matter. `"FM"` and `"MF"` are the same people. The DLL **seats** the pairing in the slot order of the story's first scene (the start beat's scene, else the first beat with an installed scene) |
-| Scenes | Every beat's `scene` and every `fallback` must have as many actors as the pairing, the same actor type in each slot, and a fitting sex where the scene's slot names one, in the seated order. A scene with the same people in other slots is an error: OStim keeps each actor in their slot for the whole scene |
+| Order | The order does not matter. `"FM"` and `"MF"` are the same actors. The DLL **seats** the pairing in the slot order of the story's first scene (the start beat's scene, else the first beat with an installed scene) |
+| Scenes | Every beat's `scene` and every `fallback` must have as many actors as the pairing, the same actor type in each slot, and a fitting sex where the scene's slot names one, in the seated order. A scene with the same actors in other slots is an error: OStim keeps each actor in their slot for the whole scene |
 | No pairing | The script takes any sexes. The actor count must equal the start scene's actor count (reason `actors` otherwise). Beats are not checked against sexes |
 | Sexes | Counted the way OStim fills slots. `ostimvn-core/docs/api.md` section 3, "Sexes, as OStim counts them" |
 
@@ -190,7 +190,7 @@ Named roles. Keys are role names; values are role entries.
 | `choices` | list of choices (section 9b), at least 1 | none | see below | After the last line, the choices show |
 | `prompt` | text | `"What do you do?"` | `"What do you say?"` | The line over the choices |
 | `end` | `true` | none | `true` | After the last line, Next ends the story: the script's `sets` apply, `OSV_ScriptEnd` is sent with 1, and the OStim scene stops. A quest start's `endings` match the played end beat's id case-insensitively across the main story and its versions (see [Their scene or yours](extend-a-mod.md) for handoffs). |
-| `then` | object | none | `{ "story": "mymod-by-the-fire", "furniture": "chair" }` | Only with `end`: instead of stopping, the same OStim scene moves to that furniture and plays the next story with the same people. Fields `story` (required), `furniture`, `ref`, `radius`, `fallback`: `ostimvn-core/docs/api.md` section 5, "Then". In a watch story `"join": true` adds the player to the NPCs' thread and plays `story`, a story with the player (`ostimvn-core/docs/api.md` section 12) |
+| `then` | object | none | `{ "story": "mymod-by-the-fire", "furniture": "chair" }` | Only with `end`: instead of stopping, the same OStim scene moves to that furniture and plays the next story with the same actors. Fields `story` (required), `furniture`, `ref`, `radius`, `fallback`: `ostimvn-core/docs/api.md` section 5, "Then". In a watch story `"join": true` adds the player to the NPCs' thread and plays `story`, a story with the player (`ostimvn-core/docs/api.md` section 12) |
 | `speed` | integer ≥ 0 | none | `1` | OStim's speed when the beat shows |
 | `leave` | `true` | none | `true` | Only with `end`, only in a watch story: the watcher walks away and the NPCs carry on (climax allowed, auto mode back on) instead of the scene stopping. Section 12 of `ostimvn-core/docs/api.md` |
 | `undress` | clothes (section 9c) | none | `{ "lydia": ["top"] }` | OStim takes these clothes off when the beat shows going forward |
@@ -200,7 +200,7 @@ Named roles. Keys are role names; values are role entries.
 | `climax` | `"hold"`, `"allow"`, `"now"` (section 9d) | none | `{ "lydia": "hold" }` | Holds climax off, allows it again, or makes it happen |
 | `equip`, `unequip` | equip objects (section 9d) | none | `{ "lydia": "strapon" }` | OStim puts the objects on / takes them off |
 | `mute` | moans (section 9d) | none | `true` | `true`: no moans or talk; `false`: back on |
-| `onClimax` | `{ who: beat }` (section 9d) | none | `{ "lydia": "after" }` | While the beat shows, that person's climax goes to that beat (before the story's `onClimax`) |
+| `onClimax` | `{ who: beat }` (section 9d) | none | `{ "lydia": "after" }` | While the beat shows, that actor's climax goes to that beat (before the story's `onClimax`) |
 | `noBack` | boolean | `false` | `true` | Makes this the earliest beat Back can reach once it shows |
 | `memory` | text | none | `"{lydia} turned {player} down at the Bannered Mare."` | Only with `end`: sent to SkyrimNet instead of the story's `memory` when the story ends here, so each route reports its own outcome. Section 13b |
 | `sequence` | OStim sequence id | none | `"OCR_FM_CaressHug"` | Plays the sequence; when it ends the story goes on by itself (section 9d). Not with `scene` or `choices` |
@@ -239,7 +239,7 @@ OStim does the undressing. A story says when, and who:
 |---|---|---|
 | `"all"` | everyone, everything | `"undress": "all"` |
 | a part, or a list of parts | everyone, those parts: `head`, `top`, `bottom`, `hands`, `feet`, or a biped slot number 30–61 | `"undress": ["top", "feet"]` |
-| an object | per person: `player`, `partner`, `partner2`…, a cast role, or `everyone`; each takes `"all"` or parts | `"undress": { "lydia": "all", "player": ["top"] }` |
+| an object | per actor: `player`, `partner`, `partner2`…, a cast role, or `everyone`; each takes `"all"` or parts | `"undress": { "lydia": "all", "player": ["top"] }` |
 
 - `undress` calls OStim's `OActor.Undress` (`"all"`) or `OActor.UndressPartial` (parts); `dress` calls `OActor.Redress` /
   `RedressPartial`. On one beat `dress` runs first, then `undress`.
@@ -260,7 +260,7 @@ OStim does the undressing. A story says when, and who:
 - `setup.undress: false` sets OStim's "no undressing" on the scene: OStim then ignores `undress` too (checker warning).
   To start dressed and undress on a beat, leave `setup.undress` out (OStim's own "undress at start" is off by default).
 - Animated undressing: a beat's `scene` may be one of OStim's undressing scenes (tag `undressing`, transitions: they play
-  once and move on). Base OStim has them for two people, MF, standing: `OStim2PUndressTop1MF`, `...Bottom1MF`,
+  once and move on). Base OStim has them for two actors, MF, standing: `OStim2PUndressTop1MF`, `...Bottom1MF`,
   `...Gloves1MF`, `...Head1MF`, `...Boots1MF` (the woman, slot 2) and `OStim2PUndressBottom0MF` (the man), between the hubs
   `OStim2PUndressingHub0MF` / `Hub1MF`. Open Animations RE adds more (`OARE_StandingUndressingFemaleGloves`...). The
   animation takes the clothes off itself (OStim's `OStimUndressPartial` annotations); find them with the Studio's scene
@@ -269,7 +269,7 @@ OStim does the undressing. A story says when, and who:
 ### 9d. Faces, climax, excitement, objects, moans, sequences
 
 OStim does the work through its `OActor` / `OThread` functions; a beat says when and who. Every field below but
-`onClimax` and `sequence` takes a bare value (everyone) or an object per person (`player`, `partner`, `partner2`…, a
+`onClimax` and `sequence` takes a bare value (everyone) or an object per actor (`player`, `partner`, `partner2`…, a
 cast role, or `everyone`), like clothes (section 9c). They run when the beat shows going forward, in this order:
 `mute`, `unequip`, `equip`, `excitement`, `climax` hold / allow, `expression`, `climax` now.
 
@@ -281,7 +281,7 @@ cast role, or `everyone`), like clothes (section 9c). They run when the beat sho
 | `climax` | `"hold"`: no climax until allowed (also none from OStim's auto climax animations); `"allow"`: again; `"now"`: a climax at once, also while held | `{ "player": "hold", "lydia": "now" }` | `StallClimax` / `PermitClimax` / `Climax` |
 | `equip`, `unequip` | an equip object type or a list: base OStim has `strapon`, `light`, `tongue`, `tail`, `book`; mods add more (`SKSE/Plugins/OStim/equip objects`). The player's choice in OStim's settings picks which strap-on etc. | `{ "lydia": ["strapon"] }` | `EquipObject` / `UnequipObject` |
 | `mute` | `true`: no moans or talk; `false`: back on. Also on the story: applies when it starts | `{ "lydia": true }` | `Mute` / `Unmute` |
-| `onClimax` | `{ who: beat }`: when that person climaxes (OStim's count goes up), the destination becomes the earliest beat Back can reach. `everyone`: anyone. The beat's own entries come first, then the story's. A climax during a move to a beat is handled on arrival | `{ "lydia": "after", "everyone": "done" }` | the climax count in OStim's thread |
+| `onClimax` | `{ who: beat }`: when that actor climaxes (OStim's count goes up), the destination becomes the earliest beat Back can reach. `everyone`: anyone. The beat's own entries come first, then the story's. A climax during a move to a beat is handled on arrival | `{ "lydia": "after", "everyone": "done" }` | the climax count in OStim's thread |
 | `sequence` | an OStim sequence id (a file in `SKSE/Plugins/OStim/sequences`, from an animation pack: Open Animations / AA Sequences, OStim Community Resource...) | `"OCR_FM_CaressHug"` | `OThread.PlaySequence` |
 
 - Back doesn't undo these, except excitement: a story that sets `excitement` on any beat restores every actor's
@@ -293,7 +293,7 @@ cast role, or `everyone`), like clothes (section 9c). They run when the beat sho
   takes the beat's normal route (`next` or `end`).
   When it doesn't start within 5 seconds (not installed, or it doesn't fit these actors), the log says so and Next
   goes on. A beat with `sequence` has no `scene` (the sequence moves the scene) and no `choices`.
-- A climax `"now"` with an `onClimax` for that person goes to that beat.
+- A climax `"now"` with an `onClimax` for that actor goes to that beat.
 - With the supported OStim Standalone 7.5.2a DLL, OStim's end-on-orgasm settings are suspended for the player
   thread while a story is playing. This covers forced and natural climaxes for any actor, including OStim's
   player, male, female and all-actors settings. The story can finish its last beat and apply its end effects.
@@ -486,7 +486,7 @@ never a requirement of your mod or of OStim VN.
 | The story could not play at all, a dev test, a solo story | Nothing |
 
 - Once per story run. Replay plays the same run again and sends nothing more.
-- Write one or two plain sentences in the third person and the past tense: who, what, where, how it ended. Name people
+- Write one or two plain sentences in the from an outside narrator and the past tense: who, what, where, how it ended. Name actors
   with `{player}`, `{partner}`, `{partners}` and the cast roles (`{lydia}`), as in lines (section 12); they become the
   game names. A memory made only of "he" and "she" tells the NPC nothing (checker warning `names no one`).
 - English is best: SkyrimNet's language model reads it. A text map works too (`{ "en": ..., "de": ... }`): the English

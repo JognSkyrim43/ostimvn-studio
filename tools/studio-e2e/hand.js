@@ -25,12 +25,12 @@ async function scenePicker(B) {
 /** a scene step's Clothes row (docs/reference.md section 9c): Take off, some of it, the top; then removed again */
 async function clothesRow(B) {
   const sec = `document.querySelector("section.beat .bclothes")`;
-  ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Clothes: as they are/.test(d.querySelector(".clothes-title").textContent); })()`), "a scene step has a Clothes row: as they are");
+  ok(await B.eval(`(() => { const d = ${sec}; return !!d && /Clothes · as they are/.test(d.querySelector(".clothes-title").textContent); })()`), "a scene step has a Clothes row: as they are");
   await B.eval(`(() => { const d = ${sec}; [...d.querySelectorAll("button.add")].find((x) => x.textContent === "+ Take off").click(); return true; })()`);
   await B.eval(`(() => { const m = ${sec}.querySelector('select[aria-label="Take off: what"]'); m.value = "some"; m.dispatchEvent(new Event("change")); return true; })()`);
   const u = await B.eval(`JSON.stringify(Store.script().beats[Store.script().start].undress)`);
   ok(u === JSON.stringify(["top"]), "Take off > some of it writes undress: [\"top\"] for everyone", u);
-  ok(await B.eval(`/take off: everyone: top/.test(${sec}.querySelector(".clothes-title").textContent)`), "the row's summary says it in words", await B.eval(`${sec}.querySelector(".clothes-title").textContent`));
+  ok(await B.eval(`/everyone takes off top/i.test(${sec}.querySelector(".clothes-title").textContent)`), "the row's summary says it in words", await B.eval(`${sec}.querySelector(".clothes-title").textContent`));
   await B.eval(`(() => { ${sec}.scrollIntoView({ block: "start" }); return true; })()`);
   log("  shot " + path.relative(ROOT, await B.shot("06c-clothes")));
   ok(!(await B.eval(`/null/.test(${sec}.textContent)`)), "no stray text in the row");
@@ -57,7 +57,7 @@ async function actorsRow(B) {
   await B.eval(`(() => { [...${sec}.querySelectorAll(".pp-row button.x")].forEach((x) => x.click()); return true; })()`);
   await B.eval(`(() => { [...${sec}.querySelectorAll(".pp-row button.x")].forEach((x) => x.click()); return true; })()`);
   ok(await B.eval(`(() => { const b = Store.script().beats[Store.script().start]; return b.excitement === undefined && b.onClimax === undefined; })()`), "× removes them again");
-  ok(await B.eval(`!!document.querySelector('section.beat input[aria-label="OStim expression of line 1"]')`), "each line has a Face field");
+  ok(await B.eval(`!!document.querySelector('section.beat .line-details input[aria-label="OStim expression of line 1"]')`), "in-game expression is available in Line details");
   const options = `document.querySelector("section.beat .bopts:last-child")`;
   await B.eval(`(() => { const d = ${options}; d.open = true; d.querySelector('input[type="checkbox"]').click(); return true; })()`);
   ok(await B.eval(`Store.script().beats[Store.script().start].noBack === true && /Back stops here/.test(${options}.querySelector("summary").textContent)`), "Back stops here sets noBack and appears in the scene step summary");
@@ -116,7 +116,9 @@ async function handPath(B, stamp) {
   log("  shot " + path.relative(ROOT, await B.shot("06-hand-story")));
   await B.click(".tour-foot .primary", "Keep Any pair");
   await atStep(B, "Pick the first scene");
+  const unchanged = await B.eval("Store.snapshot()");
   await scenePicker(B);
+  ok(await B.eval("Store.snapshot()") === unchanged, "opening the picker and changing its search filters leaves the story unchanged");
   // the scene, lines and choice are set the way the editor sets them (the same Store calls), the rest is clicked
   await B.eval(`(() => { const s = Store.script(); s.beats.start.scene = "fx_stand"; Store.changed(Store.state.scriptId); BuildMode.refresh(); return true; })()`);
   await clothesRow(B);
@@ -167,8 +169,7 @@ async function handPath(B, stamp) {
   ok(await B.eval(`OsvTourSteps.hand[0].text(Tour.active().ctx)`) === `Your mod is "E2E Hand ${stamp}".`, "step 1's text once the mod is made says so (no \"Go to the home page\")");
   await B.eval(`(() => { const q = Object.values(Store.quests(false).quests)[0]; q.starts[0].story = Object.keys(Store.scripts())[0]; Store.questsChanged({ structural: true }); QuestMode.render(); return true; })()`);
   await B.settle();
-  await B.eval(`(() => { const l = [...document.querySelectorAll(".qm-start label.qm-check")].find((x) => /Complete the quest/.test(x.textContent)); if (l) l.setAttribute("data-e2e", "complete"); return !!l; })()`);
-  await ringIs(B, `[data-e2e="complete"]`, "step 7 rings Complete the quest (a new quest's stage list has only its own stage)", /tick Complete the quest/);
+  await ringIs(B, `.qm-start input[aria-label="Complete the quest"]`, "step 7 rings Complete the quest (a new quest's stage list has only its own stage)", /tick Complete the quest/);
   await B.eval(`(() => { const m = Store.quests(false), q = Object.values(m.quests)[0], st = Object.keys(Store.scripts())[0];
     q.starts[0].story = st; if (!q.stages.some((x) => x.stage === 20)) q.stages.push({ stage: 20, journal: "", objectives: [], complete: true });
     q.starts[0].onEnd = { stage: 20 }; Store.questsChanged({ structural: true }); QuestMode.render(); return true; })()`);
@@ -198,7 +199,7 @@ async function handPath(B, stamp) {
   // a creature actor: its starts are Interact (a prompt on the actor), Talk to is off with the reason shown
   await B.click(".md .md-foot button", "Close");
   await B.click('#steps [data-mode="build"]');
-  await B.click(".set-toggle", "Settings");
+  await B.click(".set-toggle", "Story Settings");
   const setAudience = (value) => B.eval(`(() => {
     const select = document.querySelector('select[aria-label="Audience"]');
     select.value = ${JSON.stringify(value)};
@@ -220,7 +221,7 @@ async function handPath(B, stamp) {
   await B.viewport(...viewport);
   await setAudience("");
   ok(await B.eval('Store.script().public === undefined'), "the Studio editor returns to private by default");
-  await B.click(".set-toggle", "Hide settings");
+  await B.click(".set-toggle", "Hide Story Settings");
 
   await B.click('#steps [data-mode="quest"]');
   await B.eval(`(() => { const m = Store.quests(false), q = Object.values(m.quests)[0];
@@ -232,6 +233,7 @@ async function handPath(B, stamp) {
   ok(await B.eval(`(() => { const c = [...document.querySelectorAll(".qm-start")].pop(), t = [...c.querySelectorAll(".qm-how button")].find((b) => b.textContent === "Talk to");
     return !!t && t.disabled && !!c.querySelector(".qm-why") && /Approach/.test(document.querySelector("#quest .qm-flowbox").textContent); })()`), "a creature's start is Interact, Talk to is off and says why, the flow shows the prompt");
 
+  await B.eval(`(() => { document.querySelector('.qm-start input[placeholder="Automatic"]').closest('details').open = true; return true; })()`);
   const priorityInput = '.qm-start label:has(input[placeholder="Automatic"]) input';
   await B.type(priorityInput, "65");
   ok(await B.eval("Object.values(Store.quests(false).quests)[0].starts[0].topicPriority === 65"),
@@ -251,9 +253,15 @@ async function handPath(B, stamp) {
     s.value = "day"; s.dispatchEvent(new Event("change")); return true; })()`);
   await B.eval(`(() => { const b = [...document.querySelector(".qm-start").querySelectorAll("button.add")].find((x) => x.textContent === "+ Affection"); b.click(); return true; })()`);
   await B.eval(`(() => { const cb = [...document.querySelector(".qm-start").querySelectorAll("label.qm-check")].find((l) => /affection is/.test(l.textContent)).querySelector("input");
-    cb.checked = true; cb.dispatchEvent(new Event("change")); return true; })()`);
+    cb.checked = true; cb.dispatchEvent(new Event("change"));
+    const n = document.querySelector('.qm-start input[aria-label="Affection"]');
+    n.value = "3"; n.dispatchEvent(new Event("change")); return true; })()`);
   const st0 = await B.eval(`JSON.stringify(Object.values(Store.quests(false).quests)[0].starts[0])`);
   ok(/"cooldown":24/.test(st0) && /"affection":\{"lydia":"\+1"\}/.test(st0) && /"affection":">=3"/.test(st0), "Again: Once a day, + Affection (Lydia goes up by 1) and \"Only if Lydia's affection is at least 3\" write the start", st0);
+  await B.eval(`(() => { const n = document.querySelector('.qm-start input[aria-label="Affection"]');
+    n.value = ""; n.dispatchEvent(new Event("change")); return true; })()`);
+  ok(await B.eval(`Object.values(Store.quests(false).quests)[0].starts[0].when.affection === undefined`),
+    "clearing the affection threshold clears the condition");
   ok(await B.eval(`/once a day/.test(document.querySelector("#quest .qm-flowbox").textContent)`), "the flow says once a day");
   await B.click(".qm-aff", "Affection");
   await waitFor(() => B.eval(`!!document.querySelector(".md")`), 3000, "the affection dialog");
