@@ -59,6 +59,13 @@ Work in a scratch folder, stage the mod folder there, install only the finished 
 **Biped slots.** OStim's own equip objects use slot 55. Pick a slot that worn outfits and other equip objects do not
 use (houseCARL `records` on ARMO), or two items replace each other.
 
+**Pitfall: invisible in game.** The NIF's dismember partition id must equal the ARMA/ARMO biped slot: partition 49
+for slot 49. The engine draws only partitions whose slot is worn. The vanilla circlet template carries 142 (slot 42),
+so a prop cloned from it onto slot 49 is equipped but never drawn. Symptom: the console says `GetEquipped` = 1 and
+nothing shows. Check each NIF before you install it: list its shapes' partitions with your NIF script and compare
+them with the plugin's slot, and have the plugin script run that check after writing. Set the partition in the
+build config from the same slot value.
+
 ## 4. RaceMenu skin overlays
 
 RaceMenu (skee64, the `NiOverride` Papyrus API) draws extra texture layers on the body. The facts below are from the
@@ -103,6 +110,7 @@ Run on the minimal profile first, then the full profile for looks. Open every sc
 | Asset | Check |
 |---|---|
 | Wearable or prop | Shows on the named actor at the beat, on the right bone, for each body type that can wear it; no clipping with hair or outfit across the scene's poses and speeds; textures load; comes off at the scripted beat, at scene end and on abort; no other item is knocked off |
+| Prop worn on the pelvis | Visible only without clothes and from below: test it that way with the free camera (`tfc`) |
 | Effect or light | Visible in a screenshot, gone afterwards, nothing stuck after save and load |
 | Skin overlay | Shows on the player and on an NPC; right place on the body; other mods' overlays untouched; removed on story end, abort and save load |
 | New scene JSON | Plays with "Intended sex only" on, with no fallback, T-pose or idle; entry, moves between the new scenes and exit work; the text still matches |
