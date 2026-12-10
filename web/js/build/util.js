@@ -103,7 +103,7 @@
 
   // Scenes
   // any letter case, as OStim looks ids up (the checker says which spelling to use)
-  U.isBase = (id) => { const f = CheckCore.findScene(Store.state.scenes, id), s = f && f[1]; return s ? /^OStim Standalone$/i.test(s.pack || "") : /^OStim/i.test(id); };
+  U.isBase = (id) => { const f = CheckCore.findScene(Store.state.scenes, id), s = f && f[1]; return s ? (s.base ?? /^OStim Standalone$/i.test(s.pack || "")) : /^OStim/i.test(id); };
   // Scene ids the scene list doesn't have, asked of the server (GET /api/studio/scene-ids): id -> { base, near, scene }.
   // A base OStim scene joins Store.state.scenes (so the checks and play mode know it); an "OStim..." id that base OStim
   // doesn't have gets its closest base ids (a likely typo, C2). The functions in U.onAsked run when answers arrive.

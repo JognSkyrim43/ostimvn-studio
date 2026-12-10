@@ -5,7 +5,6 @@
 use crate::layout::{Layout, PackRoot};
 use crate::util::*;
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 pub type Reply = (u16, Value);
@@ -518,34 +517,6 @@ pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
         return err(500, "write failed", Some(e.to_string()));
     }
     (200, json!({ "ok": true, "path": dst.to_string_lossy(), "name": target, "files": files.len(), "updated": !old.is_empty() }))
-}
-
-/// Scene ids the Studio's packs name in a beat (scene or fallback).
-pub fn referenced_scene_ids(l: &Layout) -> HashSet<String> {
-    let mut ids = HashSet::new();
-    for p in packs(l).as_array().into_iter().flatten() {
-        let Some(pk) = pack(l, p["dir"].as_str().unwrap_or("")) else { continue };
-        for data in pk["files"].as_object().into_iter().flatten().map(|(_, v)| v) {
-            for sc in data.as_object().into_iter().flatten().map(|(_, v)| v) {
-                for b in sc.get("beats").and_then(Value::as_object).into_iter().flatten().map(|(_, v)| v) {
-                    let mut add = |x: &Value| {
-                        if let Some(s) = x.as_str().filter(|s| !s.is_empty()) {
-                            ids.insert(s.to_owned());
-                        }
-                    };
-                    if let Some(s) = b.get("scene") {
-                        add(s);
-                    }
-                    match b.get("fallback") {
-                        Some(Value::Array(a)) => a.iter().for_each(&mut add),
-                        Some(v) => add(v),
-                        None => {}
-                    }
-                }
-            }
-        }
-    }
-    ids
 }
 
 /// A pack's main language: pack.json "language" when it is a two-letter lower-case code, else "en".
