@@ -33,6 +33,21 @@ test("gentle queries rank names and OStim action aliases ahead of passing mentio
   assert.deepEqual(ids(search({ activity: "sex" })), ["B"]);
 });
 
+test("activity chips count matching scenes once and keep overlapping activity groups", () => {
+  const { activityCounts, search } = build([
+    scene("Friendly", "Hug", [man, woman], { actions: [{ type: "kissing" }] }),
+    scene("Mixed", "A scene", [man, woman], { tags: ["deepthroating", "handjob"], actions: [{ type: "vaginalsex" }] }),
+    scene("Hands", "A second scene", [man, woman], { actions: [{ type: "handjob" }, { type: "handjob" }] }),
+  ]);
+  const counts = Object.fromEntries(activityCounts.map(({ id, count }) => [id, count]));
+  assert.equal(counts.affection, 1);
+  assert.equal(counts.oral, 1);
+  assert.equal(counts.vaginal, 1);
+  assert.equal(counts.hands, 2);
+  assert.deepEqual(ids(search({ activity: "affection" })), ["Friendly"]);
+  assert.deepEqual(ids(search({ activity: "oral" })), ["Mixed"]);
+});
+
 test("three-actor searches prefer humans and gender mix keeps authored slot order", () => {
   const { search } = build([
     scene("CreatureGroup", "Troll group", [{ type: "troll" }, woman, woman]),

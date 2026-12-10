@@ -96,7 +96,7 @@
   function show(anchor, opts) {
     close();
     const { script, beatId, beat, layout } = opts;
-    const { entries, search: searchCatalog } = catalog();
+    const { entries, search: searchCatalog, activityCounts } = catalog();
     const prev = BuildUtil.prevScene(script, beatId);
     const st = { el: null, anchor, opts, dirty: false };
     const mark = () => { st.dirty = true; };
@@ -106,7 +106,11 @@
     const startScene = CheckCore.startScene(effective, Store.state.scenes);
     const startCount = beatId !== effective.start ? BuildUtil.slots(startScene).length : 0;
     const castCount = CheckCore.castRoles(effective).length;
-    const actorCount = startCount || (castCount ? castCount + Number(!effective.watch) : 0);
+    const listedCount = castCount ? castCount + Number(!effective.watch) : 0;
+    const actorCount = startCount || listedCount;
+    const pairingCount = CheckCore.pairingSlots(pairing)?.length;
+    const pairingNote = listedCount && pairingCount > listedCount
+      ? `The pairing uses ${pairingCount} slots. The cast lists ${listedCount} actors.` : "";
     const fitLabel = pairing != null ? `Story pairing · ${BuildUtil.pairingName(pairing)}` : actorCount
       ? `Story cast · ${actorCount} ${actorCount === 1 ? "actor" : "actors"}` : "";
     const fitBox = h("input", { type: "checkbox", checked: !layout, onchange: () => fill() });
@@ -144,14 +148,16 @@
     }
     let activity = "";
     const quick = h("div", { class: "sp-quick", role: "group", "aria-label": "Scene activities" });
-    for (const name of ["Hug", "Kiss", "Cuddle", "Sex"]) {
-      const id = name.toLowerCase();
-      quick.append(h("button", { type: "button", text: name, "aria-pressed": "false", onclick: (event) => {
+    for (const { id, label, count } of activityCounts.filter((group) => group.count)) {
+      quick.append(h("button", { type: "button", text: `${label} ${count.toLocaleString()}`,
+        title: `${count.toLocaleString()} scenes in the scan. Search and other filters still apply.`,
+        "aria-pressed": "false", onclick: (event) => {
         activity = activity === id ? "" : id;
         for (const btn of quick.children) btn.setAttribute("aria-pressed", String(btn === event.currentTarget && !!activity));
         fill();
       } }));
     }
+    quick.hidden = !quick.childElementCount;
     const filters = h("div", { class: "sp-filters" },
       fitLabel ? h("label", { class: "chk sp-fit sp-story-fit", title: "Hide scenes whose actor slots don't fit the story" }, fitBox, fitLabel) : null,
       h("label", { class: "sp-fit" }, "Actors", countSel),
@@ -193,7 +199,7 @@
           sel.value = ""; sel.dispatchEvent(new Event("change"));
         });
       };
-      if (activity) addFilter("Activity: " + activity, { activity }, () => quick.querySelector('[aria-pressed="true"]').click());
+      if (activity) addFilter("Activity: " + activityCounts.find((group) => group.id === activity).label, { activity }, () => quick.querySelector('[aria-pressed="true"]').click());
       if (fitLabel && fitBox.checked) addFilter(fitLabel.replace(" · ", ": "), { fit: fits }, () => { fitBox.checked = false; fill(); });
       addSelect("count", countSel);
       addSelect("mix", mixSel, ordered ? { layout: layout.slots } : { mix: mixSel.value });
@@ -252,7 +258,7 @@
     const fbOpen = beat.fallback != null || (beat.scene && !BuildUtil.isBase(beat.scene));
     const el = st.el = h("div", { class: "sp", role: "dialog", "aria-label": "Scene for " + BuildUtil.beatLabel(script, beatId) },
       prev ? h("div", { class: "sp-prev dim", text: "Coming from " + BuildUtil.sceneName(prev.scene) + " (" + BuildUtil.beatLabel(script, prev.beat) + ")" }) : null,
-      search, quick, filters, active,
+      search, quick, filters, pairingNote ? h("div", { class: "dim", text: pairingNote }) : null, active,
       entries.length && !anyPreview ? h("div", { class: "dim", text: "No 3D previews loaded. Scan animations in Settings to generate previews." }) : null,
       list,
       h("details", { class: "sp-more", open: fbOpen },

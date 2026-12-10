@@ -31,6 +31,8 @@ web/data/ostim-actions.json: anal
 # the auto-description's alias table and its cumshot prefix test (OStim action ids)
 web/js/scene-desc.js: anal
 web/js/scene-desc.js: ^cum
+# the scene picker's action group label
+web/js/build/scene-search.js: anal
 
 # images looked at (placeholders from ostimvn-core, the app icons, the setup screenshots, the example portrait)
 image: app/src-tauri/icons/32x32.png
