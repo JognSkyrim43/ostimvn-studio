@@ -154,7 +154,7 @@
   H.roles = function (script) {
     const cast = (script && script.cast) || {};
     const roles = Object.keys(cast).filter((r) => r !== "player" && !(cast[r] && cast[r].id === "player"));
-    const pos = (script && script.setup && script.setup.positions) || [];
+    const pos = Array.isArray(script?.setup?.positions) ? script.setup.positions : [];
     return pos.filter((r) => roles.includes(r)).concat(roles.filter((r) => !pos.includes(r)));
   };
   H.defaultName = function (script, role) {

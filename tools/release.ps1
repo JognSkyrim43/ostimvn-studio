@@ -50,6 +50,7 @@ if (Test-Path $StudioExe) {
 	Copy-Item (Get-RootFile "LICENSE") (Join-Path $appDir "LICENSE.txt")
 	Copy-Item (Get-RootFile "LICENSE-EXCEPTIONS.md") (Join-Path $appDir "LICENSE-EXCEPTIONS.md")
 	Copy-Item (Join-Path $vendorCore "THIRD-PARTY-NOTICES.md") (Join-Path $appDir "THIRD-PARTY-NOTICES.txt")
+	Copy-Item (Join-Path $root "web/vendor/three/LICENSE") (Join-Path $appDir "LICENSE-three.txt")
 	# the crates' own licence texts (they name their authors' addresses: shipped as they are, see step 4)
 	$studioLic = Join-Path $appDir "THIRD-PARTY-LICENSES-studio.txt"
 	node (Join-Path $root "tools\studio-app-licenses.js") $studioLic
@@ -73,7 +74,7 @@ Needs the Microsoft Edge WebView2 Runtime (part of Windows 10 and 11; the Studio
 The 3D previews are made from your own game files and stay on your PC: never share them.
 
 Licence: GNU GPL version 3 or later (LICENSE.txt), with CC0 exceptions and an additional permission (LICENSE-EXCEPTIONS.md). Source: https://github.com/JognSkyrim43/ostimvn-studio (app/,
-tools/osv-anim/). Third-party notices: THIRD-PARTY-NOTICES.txt and THIRD-PARTY-LICENSES-studio.txt.
+tools/osv-anim/). Third-party licences and notices: THIRD-PARTY-NOTICES.txt, THIRD-PARTY-LICENSES-studio.txt, LICENSE-three.txt.
 "@), $utf8)
 } else { Write-Warning "no Studio exe ($StudioExe): build it with cargo build --release in app\src-tauri; OStimVN-Studio-$version is left out" }
 

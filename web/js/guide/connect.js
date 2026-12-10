@@ -7,6 +7,7 @@
   const h = (...a) => U().h(...a);
   const url = () => location.origin + "/mcp";
   const exe = () => (window.Store && Store.app && Store.app.exe) || "";
+  const psPath = (path) => path.replace(/[`"$]/g, (c) => "`" + c);
   const json = (v) => JSON.stringify(v, null, 2);
 
   function copyBtn(get) {
@@ -71,8 +72,8 @@
       return [
         p("Any app that speaks MCP works. The address (streamable HTTP):"),
         code(url()),
-        e ? p("Or, for apps that start a command (stdio):") : null,
-        e ? code(`"${e}" --mcp`) : dim("Apps that can only start a command: use the desktop app's OStimVNStudio.exe --mcp."),
+        e ? p("Or use this stdio command in PowerShell:") : null,
+        e ? code(`& "${psPath(e)}" --mcp`) : dim("Apps that can only start a command: use the desktop app's OStimVNStudio.exe --mcp."),
         dim("The Studio must stay open while the AI works: its changes show up here as it makes them."),
       ];
     } },
@@ -87,7 +88,12 @@
     const show = () => {
       U().clear(tabs); U().clear(body);
       for (const c of CLIENTS) tabs.append(h("button", { role: "tab", "aria-selected": String(c.id === cur), class: c.id === cur ? "on" : "", "data-client": c.id,
-        onclick: () => { cur = c.id; if (window.Prefs) Prefs.set({ aiClient: cur }); show(); } }, c.name, c.tag ? h("span", { class: "cn-tag", text: c.tag }) : null));
+        onclick: () => {
+          cur = c.id;
+          if (window.Prefs) Prefs.set({ aiClient: cur });
+          show();
+          tabs.querySelector('[aria-selected="true"]').focus();
+        } }, c.name, c.tag ? h("span", { class: "cn-tag", text: c.tag }) : null));
       body.append(...CLIENTS.find((c) => c.id === cur).body().filter(Boolean));
     };
     const upd = () => { if (!window.OsvMcpBridge) return; const w = OsvMcpBridge.words(); status.className = "ai-status " + w.cls; status.textContent = w.text + (w.cls === "on" ? "." : ": the dot turns green when your AI makes its first call."); };
@@ -95,7 +101,7 @@
     // the guide redraws its card often: a status line no longer on the page stops listening
     if (window.OsvMcpBridge) { const off = OsvMcpBridge.onStatus(() => { if (status.isConnected) upd(); else off(); }); }
     // which model: said where the AI app is picked
-    const note = h("p", { class: "cn-note" }, "Content filters differ per model and provider: write with Claude Opus 5.5 and have a critic review the result (docs/make-a-mod-with-an-agent.md). If a model refuses a scene you asked for, try another.");
+    const note = h("p", { class: "cn-note" }, link("https://github.com/JognSkyrim43/ostimvn-studio/blob/main/docs/make-a-mod-with-an-agent.md", "Make a story mod with an AI agent"));
     return h("div", { class: "cn" }, note, tabs, body, status);
   }
 

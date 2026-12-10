@@ -339,7 +339,9 @@
             destination: s.destination || null, furniture: s.furniture || null, length: s.length || 0,
             // a preview needs decoded clips (scenes whose files weren't found are listed with none)
             preview: (s.speeds || []).some((sp) => (sp.clips || []).some(Boolean)) };
-      } catch (e) { console.warn("no animation export (tools/anim-export.ps1):", e.message); }
+      } catch (e) {
+        if (e.status !== 404) console.warn("Could not read 3D previews. Check the game source and scan in Settings.", e.message);
+      }
       try {
         for (const s of await S.api("/api/scenes")) {
           if (snapshot) {
@@ -355,7 +357,7 @@
           for (const k of ["actions", "tags", "actorTags"]) if (Array.isArray(s[k])) have[k] = s[k];
           have.noRandomSelection = s.noRandomSelection === true;
         }
-      } catch (e) { if (e.data?.snapshot) throw e; console.warn("no scene list:", e.message); }
+      } catch (e) { if (e.data?.snapshot) throw e; console.warn("Could not read the scene list. Check the game source and scan in Settings.", e.message); }
       S.state.sceneAssets = await S.api("../../data/scene-assets.json").catch((e) => {
         // generated per machine, never shipped: without it the checker skips the prop and furniture warnings
         console.warn("no scene asset index (scene-assets.json in the installed OStim VN mod or the core checkout): prop and furniture warnings are off.", e.message);

@@ -124,10 +124,17 @@
         Object.entries(s.cast || {}).forEach(([role, c]) => {
           if (!c || typeof c !== "object") c = s.cast[role] = {};
           const rin = h("input", { class: "k", value: role, "aria-label": "Role name", onchange: () => {
-            const nr = rin.value.trim(); if (!nr || (nr in s.cast && nr !== role)) { rin.value = role; return; }
-            const ent = Object.entries(s.cast); for (const e of ent) delete s.cast[e[0]]; for (const [a, b] of ent) s.cast[a === role ? nr : a] = b;
-            role = nr; ch(); ctx.refresh();
+            const nr = rin.value.trim();
+            if (nr === role) { rin.value = role; return; }
+            if (!CheckCore.ROLE.test(nr) || CheckCore.WHO.test(nr) || Object.hasOwn(s.cast, nr)) {
+              rin.setCustomValidity("Use a unique cast name with letters, digits, underscores or dashes. Start with a letter.");
+              rin.reportValidity();
+              return;
+            }
+            rin.setCustomValidity("");
+            ctx.renameRole(role, nr);
           } });
+          rin.oninput = () => rin.setCustomValidity("");
           const character = castCharacter(c, ch);
           const opt = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.optional, onchange: (e) => { if (e.target.checked) c.optional = true; else delete c.optional; ch(); } }), "optional");
           wrap.append(h("div", { class: "row cast-row" }, rin, character, opt, h("button", { class: "x", title: "Remove role", "aria-label": "Remove role", text: "×", onclick: () => {
@@ -139,7 +146,7 @@
         } }));
       }
       render();
-      const forBtn = h("button", { type: "button", text: BuildUtil.pairingName(s.pairing) + " ▾", title: "Change who this story is for", onclick: (e) => { e.preventDefault(); if (ctx.editPairing) ctx.editPairing(); } });
+      const forBtn = h("button", { type: "button", text: BuildUtil.pairingName(s.pairing) + " ▾", title: "Edit pairing and actor positions", onclick: (e) => { e.preventDefault(); if (ctx.editPairing) ctx.editPairing(); } });
       return sec("Who", "Roles speak lines and can be required. A role without a character is played by whoever is in the scene.", wrap,
         h("div", { class: "set-row" }, h("span", { class: "set-lbl", text: "Story is for" }), forBtn, h("span", { class: "help", text: "Versions for other actors (humans or creatures): + Add a version, above the story." })));
     }
@@ -210,10 +217,6 @@
     function setup() {
       const get = () => s.setup || {};
       const put = (k, v) => { s.setup = s.setup || {}; if (v === undefined) delete s.setup[k]; else s.setup[k] = v; if (!Object.keys(s.setup).length) delete s.setup; ch(); };
-      const csv = (k, label, ph) => {
-        const i = h("input", { class: "v", value: (get()[k] || []).join(", "), placeholder: ph, oninput: () => { const l = i.value.split(",").map((x) => x.trim()).filter(Boolean); put(k, l.length ? l : undefined); } });
-        return row(label, i);
-      };
       const tri = (k, label, names) => {
         const v = get()[k];
         const sel = h("select", { "aria-label": label, onchange: () => put(k, sel.value === "" ? undefined : sel.value === "true") },
@@ -234,7 +237,7 @@
         fx.push(ft, fr, fq);
       }
       return sec("Scene setup", "How the OStim scene is built when this story starts it (quest and panel starts).",
-        csv("positions", "Actor order", "player, lydia"), csv("dominant", "Dominant", "role names"),
+        h("button", { text: "Edit actor positions and Dom", onclick: () => ctx.editPairing() }),
         row("Furniture", fsel, ...fx),
         tri("undress", "Clothes at the start", [["", "OStim's setting"], ["true", "Take everything off"], ["false", "Keep them on (OStim takes nothing off, all scene)"]]), tri("auto", "OStim auto mode"), tri("postDialogue", "OStim dialogue after"));
     }

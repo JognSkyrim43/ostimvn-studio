@@ -73,8 +73,16 @@ async function handPath(B, stamp) {
   ok(await B.eval(`!document.getElementById("home").hidden`), "the home page shows on launch");
   ok(await B.eval(`!Store.state.pack && document.getElementById("steps").hidden`), "no mod is opened by default, so no steps bar");
   ok(await B.eval(`!document.querySelector("#packSel")`), "no pack dropdown");
-  ok(await B.eval(`!!document.querySelector(".md-guide")`), "the first-launch choice is asked");
-  log("  shot " + path.relative(ROOT, await B.shot("01-first-launch")));
+  ok(await B.eval(`!document.querySelector(".md-guide")`), "home opens without a guide prompt");
+  await B.mouse("#guideBtn");
+  ok(await B.eval(`document.activeElement === document.querySelector(".md-guide .x")`), "opening the Guide moves focus into it");
+  await B.eval(`document.querySelector(".md-guide .md-foot button").focus()`);
+  await B.key("Tab");
+  ok(await B.eval(`document.activeElement === document.querySelector(".md-guide .x")`), "Tab wraps inside the Guide");
+  await B.key("Escape");
+  ok(await B.eval(`document.activeElement.id === "guideBtn"`), "Escape closes the Guide and restores focus");
+  await B.mouse("#guideBtn");
+  log("  shot " + path.relative(ROOT, await B.shot("01-guide-choice")));
   await B.click('.md-guide [data-guide="hand"]');
   ok(await B.eval(`Prefs.get("guide") === "hand"`), "the choice is kept");
   let s = await atStep(B, "Create your mod");

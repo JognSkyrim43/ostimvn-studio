@@ -116,7 +116,10 @@
       if (typed && /^[\w.-]+$/.test(typed) && !Store.state.scenes[typed])
         list.append(h("button", { class: "sp-row", title: "Not in the scene list: check the id, and add a base OStim stand-in for it", onclick: () => pick(typed) },
           h("span", { class: "nm", text: `Use '${typed}'` }), h("span", { class: "tag bad", text: "not in the scene list" })));
-      else if (!rows.length) list.append(h("div", { class: "dim pad", text: Object.keys(Store.state.scenes).length ? "No scene matches." : "No scene list. Run tools\\anim-export.ps1 or start the game." }));
+      else if (!rows.length) list.append(Object.keys(Store.state.scenes).length
+        ? h("div", { class: "dim pad", text: "No scene matches." })
+        : h("div", { class: "dim pad" }, "No scenes. ",
+          h("a", { href: "/app/setup.html?settings=1&step=source", text: "Choose a game source in Settings" }), " and scan."));
     }
     search.oninput = () => { query = search.value; fill(); };
     search.onkeydown = (e) => { if (e.key === "ArrowDown") { const f = list.querySelector(".sp-row"); if (f) { e.preventDefault(); f.focus(); } } if (e.key === "Enter") { const f = list.querySelector(".sp-row:not(.on)") || list.querySelector(".sp-row"); if (f) { e.preventDefault(); f.click(); } } };

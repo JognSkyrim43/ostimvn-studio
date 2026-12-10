@@ -28,7 +28,7 @@ What we saw with other models: [mcp-models.md](mcp-models.md).
 ## What you need
 
 - Skyrim SE with OStim Standalone and OStim VN, to play the story.
-- **OStim VN Studio**, the app: `OStimVN-Studio-<version>.7z` from the mod's Files tab, installed like a mod and
+- **OStim VN Studio**, the app: `OStimVN-Studio-<version>.zip` from [GitHub Releases](https://github.com/JognSkyrim43/ostimvn-studio/releases/latest), installed like a mod and
   started from MO2 (its README says how). It has the story tools the agent uses and plays your stories: see
   [The Studio](modding.md#the-studio).
 - **OpenCode**, the agent app: the Windows desktop app from https://opencode.ai, or `npm install -g @opencode/cli`.
@@ -122,7 +122,7 @@ You build OStim VN stories from a story sheet with the osv-studio tools.
 5. Report briefly: pack folder, story id, the scene for each beat, what you changed and why, the check result.
 
 If `find_scenes` finds no scenes, say that the Studio's scene scan has not run: open the Studio and let it finish
-(Settings, Rescan).
+(Settings > Scan).
 ```
 
 `.opencode\agents\story-critic.md`, the critic. It calls the osv-studio `critic` tool, which holds the critic rules
