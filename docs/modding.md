@@ -61,7 +61,7 @@ starts it again). In the Studio a pack is called a **mod** and a beat a **scene 
   [docs/mcp.md](mcp.md#the-studio-app-as-the-mcp-server). The AI finishes with `check`, `would_play` and the
   `critic` review; you decide what to change. Which model: [docs/mcp-models.md](mcp-models.md).
 
-- **The app (`OStimVN-Studio-<version>.7z`):** one portable program, `OStimVNStudio.exe` (Windows 10 / 11; it uses the
+- **The app (`OStimVN-Studio-<version>.zip`):** one portable program, `OStimVNStudio.exe` (Windows 10 / 11; it uses the
   system's WebView2 runtime and says so with a download link if it is missing). Install the archive in MO2 like any mod
   (it puts the exe in `Tools\OStim VN Studio\`), then add it as an MO2 executable, like BodySlide: the executables
   menu (the gears next to **Run**) > **Edit Executables** > **+** > **Add from file**, pick
@@ -73,7 +73,7 @@ starts it again). In the Studio a pack is called a **mod** and a beat a **scene 
     portable ones in the usual folders, or a folder you browse to), reads its `ModOrganizer.ini` for the mods and
     profiles folders, and lets you pick the profile. It only reads MO2, and says "Run it from MO2 for the best
     results". A game folder a mod manager deploys into (Vortex) works too: pick its `Data` folder.
-  - **The scan** (first start, and Settings > Rescan): the installed OStim scenes and actor types, and the 3D previews
+  - **The scan** (first start, and Settings > Scan): the installed OStim scenes and actor types, and the 3D previews
     (every installed scene, only base OStim's, or none). The previews are decoded from your own files by
     `tools/osv-anim` (linked into the app) and stay on your PC. Creatures whose skeleton is only in the game's BSAs get
     no 3D preview.

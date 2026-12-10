@@ -1,6 +1,7 @@
 /* The app's setup and settings page: the Studio's dark theme (view/dev/studio/css/studio.css tokens). */
 :root { --bg:#16181d; --panel:#1f2229; --panel2:#262a32; --line:#30343d; --text:#d8dbe0; --dim:#8a909c; --acc:#d9a066; --bad:#e06c6c; --ok:#7fb47f; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
 main { max-width: 820px; margin: 0 auto; padding: 32px 24px 48px; }
 h1 { font-size: 22px; margin: 0 0 4px; }
@@ -29,6 +30,7 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-siz
 .choice .what { flex: 1; min-width: 0; }
 .choice .where { color: var(--dim); font-size: 12px; word-break: break-all; }
 .choice select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; font: inherit; }
+.choice .profile { display: block; margin-top: 6px; }
 .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--line); color: var(--dim); margin-left: 6px; }
 .tag.ok { color: var(--ok); border-color: var(--ok); }
 fieldset { border: 0; padding: 0; margin: 0; }

@@ -21,7 +21,12 @@
     kids.flat().forEach((k) => k != null && e.append(k));
     return e;
   }
-  function show(id) { ["overview", "source", "scan", "done"].forEach((s) => { $(s).hidden = s !== id; }); }
+  function show(id) {
+    ["overview", "source", "scan", "done"].forEach((s) => { $(s).hidden = s !== id; });
+    const heading = $(id).querySelector("h2");
+    heading.tabIndex = -1;
+    heading.focus();
+  }
 
   function describe(src) {
     if (!src) return "Not set: the Studio runs without your scenes.";
@@ -30,8 +35,9 @@
   }
   function describeScan(s) {
     if (!s) return "Never scanned.";
-    const p = s.previews ? `, 3D previews of ${s.previews}` : ", no 3D previews";
-    return `${s.scenes} scenes, ${s.actorTypes} creature types${p}.` + (s.warning ? " " + s.warning : "");
+    const p = s.previews ? `, ${s.previews} with 3D previews` : ", no 3D previews";
+    const failures = s.failedClips ? ` ${s.failedClips} animation clip${s.failedClips === 1 ? "" : "s"} failed.` : "";
+    return `${s.scenes} scenes, ${s.actorTypes} creature types${p}.` + failures;
   }
 
   // ------------------------------------------------------------------ settings overview
@@ -39,7 +45,7 @@
     show("overview");
     $("lead").textContent = "Where the Studio reads your game from, and where it keeps your work.";
     $("ovSource").textContent = describe(info.source);
-    $("ovScan").textContent = describeScan(info.lastScan);
+    $("ovScan").textContent = [describeScan(info.lastScan), info.lastScan?.warning].filter(Boolean).join(" ");
     $("ovPacks").textContent = info.packsPath;
     $("ovMods").textContent = info.modsPath;
     $("ovMo2").textContent = info.mo2Mods || "Not known: Install into MO2 is off (export and copy the folder by hand).";
@@ -50,13 +56,28 @@
     g.value = (info.prefs && info.prefs.guide) || "skip";
     g.onchange = () => api("/api/app/prefs", { guide: g.value, tour: null }).catch(() => null);
     $("toSource").onclick = sourceStep;
-    $("toScan").onclick = scanStep;
+    $("toScan").onclick = goToScan;
+    $("pickMo2").hidden = !info.folderPicker;
+    $("mo2PathForm").hidden = !!info.folderPicker;
+    $("mo2PathForm").onsubmit = (e) => { e.preventDefault(); setMo2Folder($("mo2Path").value); };
     $("pickMo2").onclick = async () => {
-      const r = await api("/api/app/browse", {}).catch(() => null);
-      if (!r || !r.path) return;
-      try { const x = await api("/api/app/mo2-mods", { dir: r.path }); $("ovMo2").textContent = x.mo2Mods; }
-      catch (e) { $("ovMo2").textContent = "That folder: " + e.message; }
+      try {
+        const r = await api("/api/app/browse", {});
+        if (r.path) await setMo2Folder(r.path);
+      } catch (e) {
+        $("mo2PathForm").hidden = false;
+        $("mo2Path").focus();
+      }
     };
+  }
+  async function setMo2Folder(path) {
+    const dir = path.trim();
+    if (!dir) return;
+    $("mo2Err").textContent = "";
+    try {
+      const x = await api("/api/app/mo2-mods", { dir });
+      $("ovMo2").textContent = info.mo2Mods = x.mo2Mods;
+    } catch (e) { $("mo2Err").textContent = e.message; }
   }
   function alertIn(node, msg) { node.title = msg; node.textContent = "Can't open here"; }
 
@@ -67,17 +88,30 @@
     if (row) row.querySelector("input[type=radio]").checked = true;
     $("next1").disabled = !choice;
   }
-  function instanceRow(i) {
-    const prof = el("select", { "aria-label": "Profile" }, i.profiles.map((p) => el("option", { value: p, text: p, selected: p === i.selectedProfile })));
-    const row = el("label", { class: "choice" },
-      el("input", { type: "radio", name: "src" }),
-      el("span", { class: "what" },
-        el("strong", { text: `MO2: ${i.name}` }), i.ostim ? el("span", { class: "tag ok", text: "has OStim" }) : el("span", { class: "tag", text: "no OStim found" }),
+  function instanceRow(i, currentProfile) {
+    const prof = el("select", { "aria-label": `Profile for ${i.name}`, disabled: !i.profiles.length },
+      i.profiles.map((p) => el("option", { value: p, text: p })));
+    if (i.profiles.includes(currentProfile)) prof.value = currentProfile;
+    else if (i.selectedProfile) prof.value = i.selectedProfile;
+    const radio = el("input", { type: "radio", name: "src", "aria-label": `MO2: ${i.name}`, disabled: !i.profiles.length });
+    const readiness = el("div", { class: "dim", role: "status" });
+    const updateReadiness = () => {
+      const r = i.profileReadiness?.[prof.value];
+      readiness.textContent = r
+        ? `${r.scenes ? "OStim scenes found" : "No OStim scenes"} · ${r.ostimVn == null ? "OStim VN status unknown" : r.ostimVn ? "OStim VN enabled" : "OStim VN off"}`
+        : prof.value ? "Profile readiness unknown." : "No profiles found.";
+      if (prof.value && prof.value === i.selectedProfile) readiness.textContent += " · Last used in MO2";
+    };
+    const row = el("div", { class: "choice" }, radio,
+      el("div", { class: "what" },
+        el("strong", { text: `MO2: ${i.name}` }),
         el("div", { class: "where", text: i.dir + (i.game ? ` (${i.game})` : "") }),
-        el("div", {}, "Profile ", prof)));
-    const pick = () => select({ kind: "mo2", instance: i.dir, profile: prof.value }, row);
-    row.onclick = (e) => { if (e.target !== prof) pick(); };
-    prof.onchange = pick;
+        el("label", { class: "profile" }, "Profile ", prof), readiness));
+    const pick = () => { if (prof.value) select({ kind: "mo2", instance: i.dir, profile: prof.value }, row); };
+    row.onclick = (e) => { if (!e.target.closest(".profile")) pick(); };
+    radio.onchange = pick;
+    prof.onchange = () => { updateReadiness(); pick(); };
+    updateReadiness();
     return row;
   }
   function dataRow(path, label, ostim) {
@@ -104,17 +138,28 @@
     // started from MO2 outside its Data folder: the app left MO2's VFS (its window can't run in it) and reads the instance
     $("mo2run").hidden = !info.underMo2; $("mo2hint").hidden = !!info.underMo2;
     if (info.underMo2) $("mo2run").textContent = "Started from MO2: the Studio reads that MO2 instance and the profile you started it with (picked below).";
-    found.append(el("p", { class: "dim", text: "Looking for MO2…" }));
+    const looking = el("p", { class: "dim", text: "Looking for MO2…" });
+    found.append(looking);
     let d;
-    try { d = await api("/api/app/detect"); } catch (e) { found.textContent = ""; $("sourceErr").textContent = "Could not look for MO2: " + e.message; return; }
-    found.textContent = "";
+    try { d = await api("/api/app/detect"); }
+    catch (e) { looking.remove(); $("sourceErr").textContent = "Could not look for MO2: " + e.message; return; }
+    if (!looking.isConnected) return;
+    looking.remove();
     const rows = [];
-    d.instances.forEach((i) => { const r = instanceRow(i); rows.push([i.ostim, r]); found.append(r); });
-    d.gameData.forEach((g) => { const r = dataRow(g.path, "The game's Data folder (for mods installed into the game folder, as Vortex does)", g.ostim); rows.push([g.ostim, r]); found.append(r); });
-    if (!rows.length) found.append(el("p", { class: "dim", text: "No MO2 found in the usual folders. Browse to it below, or run the Studio from MO2." }));
-    const cur = info.source && rows.find(([, r]) => r.querySelector(".where").textContent.startsWith(info.source.instance || info.source.data || "\u0000"));
-    const best = cur || rows.find(([ostim]) => ostim);
-    if (best) best[1].click();
+    d.instances.forEach((i) => {
+      const current = i.dir === info.source?.instance;
+      const row = instanceRow(i, current ? info.source.profile : null);
+      rows.push({ current, row, ready: i.profileReadiness?.[row.querySelector("select").value]?.scenes });
+      found.append(row);
+    });
+    d.gameData.forEach((g) => {
+      const row = dataRow(g.path, "The game's Data folder (for mods installed into the game folder, as Vortex does)", g.ostim);
+      rows.push({ current: g.path === info.source?.data, row, ready: g.ostim });
+      found.append(row);
+    });
+    if (!rows.length) found.append(el("p", { class: "dim", text: "No MO2 instance found. Enter its folder below." }));
+    const best = rows.find((r) => r.current) || rows.find((r) => r.ready);
+    if (best && !choice) best.row.click();
   }
   async function usePath(p) {
     $("sourceErr").textContent = "";
@@ -129,58 +174,82 @@
   }
 
   // ------------------------------------------------------------------ step 2: the scan
+  function goToScan() { return info.source ? scanStep() : sourceStep(); }
   function scanStep() {
     show("scan");
     $("scanErr").textContent = "";
     $("scanFrom").textContent = "Reading: " + describe(info.source);
     const pv = info.previews || "all";
     document.querySelectorAll("input[name=pv]").forEach((r) => { r.checked = r.value === pv; });
+    document.querySelector(".progress").hidden = true;
+    $("log").hidden = true;
   }
   function scanUi(running) {
     $("go").hidden = running; $("stop").hidden = !running; $("back2").disabled = running;
     document.querySelectorAll("input[name=pv]").forEach((r) => { r.disabled = running; });
-    document.querySelector(".progress").hidden = false;
+    document.querySelector(".progress").hidden = !running;
   }
   async function startScan() {
     $("scanErr").textContent = "";
     const previews = document.querySelector("input[name=pv]:checked").value;
-    try { await api("/api/app/scan", { previews }); } catch (e) { if (e.status !== 409) { $("scanErr").textContent = e.message; return; } }
+    $("go").disabled = true;
+    try { await api("/api/app/scan", { previews }); }
+    catch (e) {
+      if (e.status !== 409) {
+        $("scanErr").textContent = e.message;
+        $("go").disabled = false;
+        $("go").focus();
+        return;
+      }
+    }
+    $("go").disabled = false;
     scanUi(true);
-    clearInterval(poll);
-    poll = setInterval(async () => {
-      let s; try { s = await api("/api/app/scan"); } catch (e) { return; }
+    $("log").hidden = true;
+    $("step").textContent = "Starting scan…";
+    $("bar").style.width = "0%";
+    $("stop").focus();
+    clearTimeout(poll);
+    async function checkScan() {
+      let s;
+      try { s = await api("/api/app/scan"); } catch (e) { poll = setTimeout(checkScan, 500); return; }
       $("step").textContent = s.total ? `${s.step}: ${s.done} / ${s.total}` : s.step;
       $("bar").style.width = s.total ? Math.round((100 * s.done) / s.total) + "%" : (s.running ? "5%" : "100%");
       if (s.log && s.log.length) { $("log").hidden = false; $("log").textContent = s.log.join("\n"); $("log").scrollTop = 1e9; }
-      if (s.running) return;
-      clearInterval(poll); scanUi(false);
-      if (s.error) { $("scanErr").textContent = s.error; return; }
-      await api("/api/app/setup-done", {});
-      info = await api("/api/app/info");
-      doneStep(s.result);
-    }, 500);
+      if (s.running) { poll = setTimeout(checkScan, 500); return; }
+      scanUi(false);
+      try {
+        if (s.error) throw new Error(s.error);
+        await api("/api/app/setup-done", {});
+        info = await api("/api/app/info");
+        doneStep(s.result);
+      } catch (e) { $("scanErr").textContent = e.message; $("go").focus(); }
+    }
+    poll = setTimeout(checkScan, 500);
   }
   function doneStep(r) {
     show("done");
     $("summary").textContent = "Found " + describeScan(r);
     $("warning").hidden = !r.warning; $("warning").textContent = r.warning || "";
-    // the first-launch choice, asked once (the Studio asks it too when this page was skipped): it starts the guide
+    // The first-launch choice starts the guide.
     const asked = info.prefs && info.prefs.guide;
     $("guideAsk").hidden = !!asked; $("openRow").hidden = !asked;
     document.querySelectorAll("#guideAsk [data-guide]").forEach((b) => {
       b.onclick = async () => {
         const g = b.dataset.guide;
-        await api("/api/app/prefs", { guide: g }).catch(() => null);
-        location.href = "/dev/studio/" + (g === "skip" ? "" : "?guide=" + g);
+        try {
+          await api("/api/app/prefs", { guide: g });
+          location.href = "/dev/studio/" + (g === "skip" ? "" : "?guide=" + g);
+        } catch (e) { $("warning").hidden = false; $("warning").textContent = e.message; }
       };
     });
   }
 
   async function start() {
     info = await api("/api/app/info");
+    $("browse").hidden = !info.folderPicker;
     $("browse").onclick = async () => {
       try { const r = await api("/api/app/browse", {}); if (r && r.path) { $("path").value = r.path; usePath(r.path); } }
-      catch (e) { $("sourceErr").textContent = "No folder picker here: paste the folder instead."; }
+      catch (e) { $("sourceErr").textContent = "Paste the folder path instead."; $("path").focus(); }
     };
     $("usePath").onclick = () => usePath($("path").value);
     $("path").onkeydown = (e) => { if (e.key === "Enter") usePath($("path").value); };
@@ -193,7 +262,12 @@
     $("back2").onclick = settingsMode ? overview : sourceStep;
     $("go").onclick = startScan;
     $("stop").onclick = () => api("/api/app/scan/stop", {});
-    if (settingsMode) overview(); else sourceStep();
+    if (settingsMode) {
+      const step = new URLSearchParams(location.search).get("step");
+      if (step === "source") sourceStep();
+      else if (step === "scan") goToScan();
+      else overview();
+    } else sourceStep();
   }
   start().catch((e) => { document.querySelector("main").append(el("p", { class: "bad", text: "The setup could not start: " + e.message })); });
 })();

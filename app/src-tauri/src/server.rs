@@ -21,6 +21,9 @@ use std::sync::{Arc, Mutex};
 
 /// What only the window can do: native folder pickers and opening a folder in Explorer.
 pub trait Hooks: Send + Sync {
+    fn has_folder_picker(&self) -> bool {
+        false
+    }
     fn pick_folder(&self) -> Option<PathBuf> {
         None
     }
@@ -275,6 +278,7 @@ impl App {
             "underMo2": self.env.under_mo2,
             "data": self.env.data.as_ref().map(|d| d.to_string_lossy().into_owned()),
             "source": self.source(),
+            "folderPicker": self.hooks.has_folder_picker(),
             "mo2Mods": self.mo2_mods().map(|m| m.to_string_lossy().into_owned()),
             "setupDone": s.setup_done || l.dev && self.source().is_some(),
             "previews": s.previews,
@@ -629,6 +633,7 @@ fn app_route(app: &Arc<App>, p: &str, m: &str, body: &[u8]) -> Option<Resp> {
         }
         ("/api/app/browse", "POST") => match app.hooks.pick_folder() {
             Some(p) => json_resp(200, &json!({ "path": p.to_string_lossy() })),
+            None if !app.hooks.has_folder_picker() => json_resp(501, &json!({ "error": "Paste the folder path instead." })),
             None => json_resp(200, &json!({ "path": null })),
         },
         ("/api/app/source", "POST") => {
@@ -872,7 +877,7 @@ fn run_scan(app: &App, previews: &str) -> Result<Value, String> {
     }
     std::fs::rename(&tmp, &cur).map_err(|e| e.to_string())?;
     let _ = std::fs::remove_dir_all(&old);
-    result["previews"] = json!(summary.scenes);
+    result["previews"] = json!(summary.preview_scenes);
     result["clips"] = json!(summary.clips);
     result["failedClips"] = json!(summary.failed_clips);
     Ok(result)
