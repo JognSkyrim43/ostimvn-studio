@@ -863,9 +863,8 @@ of a kind: the race, not Ember, not a follower). Its README has the details.
 
 - **The scenes.** The creature beats use OCreatures' idle `OCrAtronachFlameIdleMX`: slot 1 a man, slot 2 the
   atronach. The lines do the rest.
-- **The creature's sex counts.** The DLL checks the scene's slot sexes for creatures too. The summoned atronach's
-  record has no female flag, so the game counts it as male: the creature slot says `"sex": "M"`. The idle's person
-  slot is male, so for a woman the start's second story, `fire-alone` (the player alone, with an `"M"` version),
+- **The creature's sex can vary with the load order.** The atronach's pairing slot leaves sex at Any. The idle's
+  person slot is male, so for a woman the start's second story, `fire-alone` (the player alone, with an `"M"` version),
   plays instead.
 - **A named creature.** `ember-warm` names the summon's base record, `Skyrim.esm|0204C0`, so it plays only with the
   atronach of the Conjure Flame Atronach spell.

@@ -193,9 +193,10 @@
       async hasQuests(dir) { return isOpen(dir) ? !!open().quests : !!(await fetchPack(dir)).quests; },
       async packMeta(dir) {
         if (!isOpen(dir)) return (await fetchPack(dir)).meta || {};
-        // Save writes "api": 2 with changed quests (Store.save), so a pack whose quests are not saved yet counts as having it
+        // Store.save updates the API with changed quests. Reflect that version during the edit.
         const meta = Object.assign({}, open().meta || {});
-        if (Store.questsDirty() && !(meta.api >= 2)) meta.api = 2;
+        const api = window.QuestCore.summonBases(open().quests).length ? 4 : 2;
+        if (Store.questsDirty() && !(meta.api >= api)) meta.api = api;
         return meta;
       },
       async loadQuests(dir) {
@@ -224,7 +225,8 @@
         };
         await put("quests.json", model);
         const meta = src.meta || { id: base(dir), name: base(dir) };
-        if (!(Number.isInteger(meta.api) && meta.api >= 2)) await put("pack.json", Object.assign({}, meta, { api: 2 }));
+        const api = window.QuestCore.summonBases(model).length ? 4 : 2;
+        if (!(Number.isInteger(meta.api) && meta.api >= api)) await put("pack.json", Object.assign({}, meta, { api }));
         delete remote[dir];
         touched = touched || { scripts: new Set(), quests: false, files: new Set() };
         touched.disk = dir;

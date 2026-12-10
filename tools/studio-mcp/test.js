@@ -908,6 +908,19 @@ async function questOrder() {
     appendFormIds();
     r = await call("add_start", { pack: QP, quest: "claw", id: "new-wake", how: "event", on: "wake", on_end: { stage: 30 } });
     ok(good(r), "append a wake start after assigning the old IDs", r.text);
+    const summon = { base: "Skyrim.esm|0204C0", as: "flame" };
+    const summonArgs = { pack: QP, quest: "claw", id: "summon-test", how: "event", on: "wake", summon,
+      on_end: { summon: [{ ...summon, fx: "none" }], stage: 20 } };
+    r = await call("add_start", summonArgs);
+    ok(good(r) && JSON.parse(fs.readFileSync(path.join(QA, "pack.json"), "utf8")).api === 4,
+      "add_start writes summon and raises the pack API", r.text);
+    const { summon: omitted, ...replaceSummon } = summonArgs;
+    r = await call("add_start", { ...replaceSummon, on_end: { stage: 30 }, replace: true });
+    const patch = await call("edit_quest", { pack: QP, quest: "claw", start: "summon-test", summon: { ...summon, dismiss: "never" } });
+    const afterSummon = JSON.parse(fs.readFileSync(questFile, "utf8")).quests.claw.starts.find((x) => x.id === "summon-test");
+    ok(good(r) && good(patch) && afterSummon.summon.dismiss === "never" && afterSummon.onEnd.summon[0].fx === "none" && afterSummon.onEnd.stage === 30,
+      "MCP replacement and patch keep unedited summon effects", patch.text);
+    await call("edit_quest", { pack: QP, quest: "claw", remove_start: "summon-test" });
     const beforeExport = await call("preview_quest", { pack: QP, talk: [{ event: "wake" }] });
     appendFormIds();
     const afterExport = await call("preview_quest", { pack: QP, talk: [{ event: "wake" }] });

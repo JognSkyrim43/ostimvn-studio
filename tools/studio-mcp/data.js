@@ -545,12 +545,13 @@ function saveMeta(dir, meta) {
   if (!writable(dir)) throw new UserError(`the pack '${relOf(dir)}' is read-only`, "copy it first");
   writeAtomic(path.join(dir, "pack.json"), JSON.stringify(meta, null, 2) + "\n");
 }
-/** writes quests.json and makes sure pack.json says "api": 2 (older OStim VN versions don't know quests) */
+/** writes quests.json and sets the minimum API needed by its quest effects */
 function saveQuests(dir, model) {
   writeAtomic(questFile(dir), pretty(model) + "\n");
   const pf = path.join(dir, "pack.json");
   const meta = readJson(pf) || { id: path.basename(dir), name: path.basename(dir) };
-  if (!(Number.isInteger(meta.api) && meta.api >= 2)) { meta.api = 2; writeAtomic(pf, JSON.stringify(meta, null, 2) + "\n"); }
+  const api = require("../../web/js/quest-core.js").summonBases(model).length ? 4 : 2;
+  if (!(Number.isInteger(meta.api) && meta.api >= api)) { meta.api = api; writeAtomic(pf, JSON.stringify(meta, null, 2) + "\n"); }
 }
 /** the mod folder a pack's plugin goes to: <mod>/OStimVN/scripts/<pack> -> <mod>, else out/studio-mods/<pack id> (a pack
     outside the repo that isn't in a mod layout: out/studio-mods/<pack id> too) */

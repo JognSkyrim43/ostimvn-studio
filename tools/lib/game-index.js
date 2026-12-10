@@ -15,9 +15,9 @@
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const { configured } = require("./snapshot.js");
 
-const VERSION = 3;
+const VERSION = 4;
 const OFFICIAL = ["skyrim.esm", "update.esm", "dawnguard.esm", "hearthfires.esm", "dragonborn.esm"];
-const WANT = new Set(["NPC_", "LCTN", "QUST"]);
+const WANT = new Set(["NPC_", "RACE", "LCTN", "QUST"]);
 const hex6 = (n) => (n & 0xffffff).toString(16).toUpperCase().padStart(6, "0");
 
 // ---------------------------------------------------------------- text
@@ -311,7 +311,7 @@ function readPlugin(file, name, layers, language, dialogue) {
       }
       return { lines };
     }
-    const npcs = [], places = [], quests = [];
+    const npcs = [], races = [], places = [], quests = [];
     for (const g of topGroups(fd, hd.end, WANT)) {
       walk(g.buf, (type, fid, subsOf) => {
         if (type !== g.label) return;
@@ -325,6 +325,8 @@ function readPlugin(file, name, layers, language, dialogue) {
             idOf(s.data.readUInt32LE(0)).toLowerCase() === "skyrim.esm|05c84d");
           npcs.push({ id, edid, name: lstr(first(subs, "FULL"), "strings"), female: !!(fl & 1), unique: !!(fl & 0x20),
             race: rn && rn.data.length >= 4 ? idOf(rn.data.readUInt32LE(0)) : "", follower, override });
+        } else if (type === "RACE") {
+          races.push({ id, edid });
         } else if (type === "LCTN") {
           places.push({ id, edid, name: lstr(first(subs, "FULL"), "strings"), override });
         } else if (type === "QUST") {
@@ -341,7 +343,7 @@ function readPlugin(file, name, layers, language, dialogue) {
         }
       });
     }
-    return { npcs, places, quests };
+    return { npcs, races, places, quests };
   } finally { fs.closeSync(fd); }
 }
 
@@ -388,13 +390,20 @@ function build(src, opts = {}) {
       const k = r.id.toLowerCase(), was = m.get(k);
       const v = Object.assign({}, r, { plugin: was ? was.plugin : r.id.split("|")[0], by: n });
       if (was && !v.name) v.name = was.name;
+      if (was && kind === "races" && !v.edid) v.edid = was.edid;
       if (was && kind === "quests" && !v.stages.some((s) => s.journal.length)) v.stages = was.stages;
       delete v.override;
       m.set(k, v);
     }
     return [...m.values()];
   };
-  return { plugins: parts.map(([n]) => n), npcs: merge("npcs"), places: merge("places"), quests: merge("quests"), read, language };
+  const races = new Map(merge("races").map((r) => [r.id.toLowerCase(), r.edid]));
+  const npcs = merge("npcs");
+  for (const npc of npcs) {
+    const edid = races.get(npc.race.toLowerCase());
+    if (edid) npc.raceEditorId = edid;
+  }
+  return { plugins: parts.map(([n]) => n), npcs, places: merge("places"), quests: merge("quests"), read, language };
 }
 
 // ---------------------------------------------------------------- queries

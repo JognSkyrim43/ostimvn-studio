@@ -72,6 +72,7 @@ Field rules: `docs/reference.md`. Short rules: `docs/rules.md`.
 | `ERROR script '<id>' pairing: slot <i>: type <t> is not an OStim actor type name` | A type with characters other than `a-z 0-9 _ - space`, or empty | Lower-case type name: `"werewolf"` |
 | `ERROR script '<id>' pairing: slot <i>: sex <s> is not "M", "F" or "*"` | Wrong sex value | `"M"`, `"F"` or `"*"` |
 | `ERROR script '<id>' pairing: slot <i>: a person slot needs "sex" ("M", "F" or "*")` | An `npc` slot without `sex` | `{ "sex": "*" }` |
+| `warn script '<id>' pairing: Slot <i> (<type>): creature sex depends on the load order. Leave it out unless the scene needs it.` | A creature slot specifies `"M"` or `"F"` | Use a type-only slot such as `{ "type": "atronachflame" }` and an opening scene that accepts either sex. Keep the sex when the scene specifically requires it. |
 | `ERROR script '<id>' pairing: not a pairing` | Any other broken pairing | Rewrite it as in `docs/reference.md` section 7 |
 | `ERROR script '<id>' pairing: the cast needs <n> actors. The pairing '<p>' has <k>` | More required actors than the pairing has slots | Remove a person from Who, make them optional, or choose a pairing and scene with enough slots |
 | `ERROR script '<id>' cast: the cast needs <n> actors. The opening scene '<s>' has <k>` | The opening scene has fewer slots than the cast needs | Remove a person from Who, make them optional, or choose a scene with enough slots |

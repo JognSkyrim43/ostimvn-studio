@@ -135,7 +135,16 @@ for (const [id, s] of Object.entries(scripts)) {
 }
 // quests (docs/quests.md): each pack's quests.json against the pack's own stories
 for (const qp of questPacks) {
-  const r = QuestCore.check(qp.data, { scripts: qp.own });
+  const bases = QuestCore.summonBases(qp.data), npcs = new Map(), missing = new Set();
+  for (const base of bases) {
+    const { list, source } = await D.gameIndex("npc", { query: base, limit: 1 });
+    const npc = list.find((x) => x.id.toLowerCase() === base.toLowerCase());
+    if (npc) npcs.set(base.toLowerCase(), npc);
+    else if (!/demo|fixture/i.test(source)) missing.add(base.toLowerCase());
+  }
+  const r = QuestCore.check(qp.data, { scripts: qp.own, scenes: S.checkMap, actorTypes: Object.keys(D.actorTypes()),
+    npcOf: (base) => npcs.get(base.toLowerCase()), missingNpc: (base) => missing.has(base.toLowerCase()) });
+  if (bases.length && qp.api < 4) err(`${rel(qp.dir)}/pack.json`, 'Summon needs "api": 4');
   for (const i of r.items) (i.level === "error" ? err : warn)(`${rel(qp.dir)}/quests.json: ${i.where}`, i.msg);
   if (qp.api < 2) err(`${rel(qp.dir)}/pack.json`, 'the pack has quests (quests.json): set "api": 2 (older OStim VN versions don\'t know quests)');
 }
