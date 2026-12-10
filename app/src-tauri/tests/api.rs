@@ -220,6 +220,13 @@ fn export_mod_file_and_install() {
     assert_eq!(std::fs::read_dir(mo2.join("mods/Someone Else")).unwrap().count(), 1);
     let (s, _) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "Someone Else", "as": "Someone Else (2)"})));
     assert_eq!(s, 200);
+    let scratch = f.root.join("scratch mods");
+    std::fs::create_dir(&scratch).unwrap();
+    let (s, v) = call(&f.app, "POST", "/api/app/install-mod", Some(json!({"name": "My Demo", "destination": scratch})));
+    assert_eq!(s, 200, "{v}");
+    assert!(scratch.join("My Demo/Scripts/Quest.pex").is_file());
+    let (_, info) = call(&f.app, "GET", "/api/app/info", None);
+    assert_eq!(info["mo2Mods"].as_str(), mo2.join("mods").to_str());
 }
 
 #[test]
@@ -229,15 +236,31 @@ fn reexport_and_update_replace_the_managed_manifest() {
     let pack = f.root.join("bundle").join(dir);
     let export = |quest_files| call(&f.app, "POST", "/api/studio/export",
         Some(json!({"dir": dir, "name": "Demo", "questFiles": quest_files})));
-    let artifacts = |stem| json!([
-        {"path": format!("{stem}.esp"), "base64": "AA=="},
-        {"path": format!("SEQ/{stem}.seq"), "base64": "AA=="}
-    ]);
+    let artifacts = |stem| {
+        use base64::Engine;
+        let mut header = Vec::new();
+        for master in [b"Skyrim.esm\0".as_slice(), b"ExampleFollower.esp\0"] {
+            header.extend(b"MAST");
+            header.extend((master.len() as u16).to_le_bytes());
+            header.extend(master);
+            header.extend(b"DATA\x08\0\0\0\0\0\0\0\0\0");
+        }
+        let mut plugin = Vec::from(b"TES4");
+        plugin.extend((header.len() as u32).to_le_bytes());
+        plugin.extend([0; 16]);
+        plugin.extend(header);
+        json!([
+            {"path": format!("{stem}.esp"), "base64": base64::engine::general_purpose::STANDARD.encode(plugin)},
+            {"path": format!("SEQ/{stem}.seq"), "base64": "AA=="}
+        ])
+    };
     write(&pack.join("quests.json"), r#"{"plugin":"First.esp"}"#);
     let (s, v) = export(artifacts("First"));
     assert_eq!((s, v["plugin"].as_str()), (200, Some("First.esp")), "{v}");
     let output = PathBuf::from(v["path"].as_str().unwrap());
-    assert!(std::fs::read_to_string(output.join("README.txt")).unwrap().contains("First.esp"));
+    let readme = std::fs::read_to_string(output.join("README.txt")).unwrap();
+    assert!(readme.contains("First.esp"));
+    assert!(readme.contains("  Skyrim.esm\r\n  ExampleFollower.esp\r\n"));
     write(&output.join("OStimVN/scripts/demo/by-hand.txt"), "export notes");
     write(&output.join("Manual.esp"), "my plugin");
     let mo2 = f.root.join("MO2");
@@ -265,7 +288,7 @@ fn reexport_and_update_replace_the_managed_manifest() {
     let (s, v) = export(json!([]));
     assert_eq!((s, v["plugin"].as_str()), (200, Some("")));
     let readme = std::fs::read_to_string(output.join("README.txt")).unwrap();
-    assert!(readme.contains("It has no plugin") && !readme.contains("Second.esp"));
+    assert!(readme.contains("It has no plugin") && !readme.contains("Second.esp") && !readme.contains("ExampleFollower.esp"));
     assert_eq!(install(true).0, 200);
     for folder in [&output, &installed] {
         assert!(!folder.join("Second.esp").exists());

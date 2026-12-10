@@ -693,7 +693,7 @@
           const trig = e.trigger == null ? ["manual"] : list(e.trigger);
           if (trig.length && trig.every((t) => t === "test")) add("error", wst, `story '${sid}' is a dev test (trigger "test"): a quest can't start it`, qk, st.id);
           // a story a quest starts that is also "manual" shows as a Play button too: often not meant
-          if (trig.includes("manual") && !trig.includes("quest")) add("warn", wst, `story '${sid}' has trigger ${e.trigger == null ? "unset (manual)" : JSON.stringify(e.trigger)}: besides this start it shows as a Play button any time. Set its trigger to "quest" when only the quest should start it`, qk, st.id);
+          if (trig.includes("manual") && !trig.includes("quest")) add("warn", wst, `story '${sid}' also appears in the panel. For quest-only playback, open the story's Settings and select only “When a quest or mod starts it”`, qk, st.id);
           const cast = isObj(e.cast) ? e.cast : {};
           const ids = Object.values(cast).filter((r) => isObj(r) && typeof r.id === "string" && r.id !== "player" && !r.optional).map((r) => r.id.toLowerCase());
           const solo = (() => { const sl = cc.pairingSlots(e.pairing); return !!sl && sl.length === 1; })();

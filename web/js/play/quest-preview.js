@@ -164,11 +164,16 @@
 
   /** where the player is (when.where): shown only when a start asks about the place or the situation */
   function whereInputs(m) {
-    const used = Object.values(m.quests).some((q) => (q.starts || []).some((st) => QC.isEvent(st) || (isObj(st) && isObj(st.when?.where))));
+    const starts = Object.values(m.quests).flatMap((q) => q.starts || []).filter(isObj);
+    const used = starts.some((st) => QC.isEvent(st) || isObj(st.when?.where));
     if (!used) return null;
     const w = opts.where, set = (k, v) => { if (v === "" || v === false || v == null) delete w[k]; else w[k] = v; render(); };
     const sel = (aria, list, value, on) => { const e = h("select", { "aria-label": aria }, ...list.map(([v, t]) => new Option(t, v))); e.value = value; e.onchange = () => on(e.value); return e; };
-    const place = sel("Place", [["", "Somewhere else"]].concat(Object.keys(QC.PLACES).map((p) => [p, QC.placeWords(p)])), w.place || "", (v) => set("place", v));
+    const places = new Set([...starts.flatMap((st) => st.when?.where?.places || []).filter((p) => QC.CHAR.test(p)), ...Object.keys(QC.PLACES)]);
+    const place = sel("Place", [["", "Somewhere else"], ...Array.from(places, (p) => [p, Store.placeName(p)])], w.place || "", (v) => set("place", v));
+    for (const option of place.options) {
+      if (QC.CHAR.test(option.value)) Store.resolvePlaceName(option.value).then((name) => { option.textContent = name; });
+    }
     const cb = (k, t) => { const c = h("input", { type: "checkbox", checked: !!w[k] }); c.onchange = () => set(k, c.checked); return h("label", { class: "row" }, c, " " + t); };
     const weather = sel("Weather", Object.keys(QC.WEATHERS).map((k) => [k, QC.WEATHERS[k][1]]), w.weather || "clear", (v) => set("weather", v === "clear" ? "" : v));
     const dist = sel("Distance", [["", "Actors are near (300 units)"], ["1000", "Actors are 1000 units away"], ["3000", "Actors are far (3000 units)"]], w.distance == null ? "" : String(w.distance), (v) => set("distance", v ? +v : ""));

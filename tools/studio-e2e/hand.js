@@ -151,8 +151,8 @@ async function handPath(B, stamp) {
   await ringIs(B, `[data-key="start:choice:1"]`, "Enter adds the second choice: its field, with an example", /second choice.*copy and paste: Hold her close/);
   await B.type(`[data-key="start:choice:1"]`, "Hold her close");
   await B.eval(`(document.activeElement.blur(), true)`);
-  await ringIs(B, `#beat-start li.ch[data-i="1"] select`, "both choices go to one scene step: the ring is on choice 2's list", /both go to scene step/);
-  await B.eval(`(() => { const sel = document.querySelector('#beat-start li.ch[data-i="1"] select'); sel.value = "\u0000new"; sel.dispatchEvent(new Event("change")); return true; })()`);
+  ok(await B.eval(`(() => { const [a, b] = Store.script().beats.start.choices; return a.next !== b.next && !!Store.script().beats[b.next]; })()`),
+    "the new choice goes to its own scene step");
   const branch = await B.eval(`Store.script().beats.start.choices[0].next`);
   await ringIs(B, `#beat-${branch} .add-line`, "an empty branch: the ring is on its Add line", /has no lines yet\. Click Add line there/);
   await B.click(`#beat-${branch} .add-line`);

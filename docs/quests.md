@@ -62,19 +62,21 @@ Stage 20  ──>  Talk to Farkas at night                    ──>  story "So
    creature's start is Cast a spell (or Interact). Prefer Cast a spell: other mods that put prompts on the same actors
    (petting mods) can clash with Interact. Pick the story that plays (**Then the story**); **+ Another story** makes a
    list: **The first that can play** (the last one is the fallback) or **Let the player choose** (a menu).
+   Linking a story that played from the panel alone switches it to quest playback. You can offer both ways in the
+   story's **Settings**.
    **On its own**: pick **When** (the player arrives at a place, wakes up, or the clock reaches an hour). The actor
    is optional (**Nobody** plays a story for the player alone); when there is one, they must be near.
-   **Dialogue priority** controls where Talk to starts appear in the actor's menu. Higher numbers appear first.
+   **More start options** includes dialogue priority, which controls where Talk to starts appear in the actor's menu. Higher numbers appear first.
    Leave it blank for the default.
-6. **The line (or prompt) shows when.** Pick the stage ("Stage is 10"). Optional: only at certain hours (18:00 to
+6. **The line (or prompt) shows when.** Pick the stage ("Stage is 10"). **More conditions** includes hours (18:00 to
    04:00 wraps past midnight), only while the actor follows the player, who it is for, flags ("mymod.trust at least
    2"). **Who** with a human: Anyone, A man and a woman, Two women, Two men. With a creature: Anyone, A man, A woman
    (the player; the creature is itself). **<Actor>'s form**: In any form, Only in human form, Only as a werewolf.
    **Only if Lydia's affection is** at least (or below) a number.
    **The base game or another mod**: a quest's stage or a global by form id ("Skyrim.esm|06E803" at 200 or more:
-   Proving Honor is done). **Where**: the kind of place (an inn, the player's home, a city, a dungeon...; any one
-   of them), indoors or outdoors, the weather, the player not sneaking, not on a horse, not in a fight, and how near
-   the actor is.
+   Proving Honor is done). Under **Where**, pick a kind of place or search the active load order for a named
+   location, and set how close the actor must be. **More place conditions** includes indoors, weather, sneaking,
+   riding and fighting.
 7. **When the story reaches its end.** Pick the next stage ("Moves to stage 20"), or tick Complete the quest. Flags can
    be set too ("lydia.talks add 1"): a later start can check them. **Affection**: "Lydia's affection goes up by 1"
    (or down, or is set). **Again**: Any time, Only once, Once a day, After some hours, After some days. **Transform**: "Then Farkas turns into a
@@ -90,11 +92,19 @@ Stage 20  ──>  Talk to Farkas at night                    ──>  story "So
    now"), so the next start plays its werewolf version.
 10. **Save**, then **Mod menu → Export as mod**. The mod folder gets your stories, `quests.json`, the plugin
     (`OSVQ_<Pack>.esp`, a light plugin) and `SEQ/<plugin>.seq`. Install it with Mod Organizer 2 and tick the plugin
-    in the right pane. Light plugins take no load order slot.
+    in the right pane. The README lists the plugin's masters. You can change the destination for an installed copy
+    in the export window. Light plugins take no load order slot.
 
 ## Good to know
 
-- **Follow me.** After a Talk to start's reply, pick **Here** to start now or **Follow me** to lead the
+- **Meet later at a place and time.** In Quests, pick the actor, a named location and the allowed hours. The
+  template makes a line to arrange the meeting, a journal entry and objective with a marker on the actor, and a
+  second line that plays the story once. The second line requires the player to be at the location during those
+  hours and the actor to be nearby. The actor keeps their usual schedule, so choose a place and time they already
+  visit. The same hours are available on later days until the story finishes.
+
+- **Follow me.** To offer it in a new Talk to start, turn on **Offer Follow me before the story** under **More start options**.
+  After the reply, pick **Here** to start now or **Follow me** to lead the
   speaker and the selected story's other actors somewhere else. If the start offers several stories, choose
   the story first. Activate the same speaker to choose **Start the scene here**, **Keep following**,
   **Stop following**, or **Talk**. Starting here rechecks the original dialogue conditions, story and cast.
@@ -116,13 +126,14 @@ Stage 20  ──>  Talk to Farkas at night                    ──>  story "So
 - **Where** checks the place the game names: inside the Bannered Mare the place is the inn (it has the inn
   keyword); in Whiterun's streets it is the city. "At an inn" is the game's `LocTypeInn` keyword, so mod-added inns
   count when their location has it.
-- **One language.** Quest texts (the journal, objectives, the lines to pick, the replies) are in the mod's main
-  language only: the plugin holds one language. The stories they start can be translated (Mod menu > Translate…).
+- **One language per quest plugin.** Edit the journal, objectives and dialogue in Quests. The exporter writes
+  Western European text encoding. For Russian quest text, translate the exported plugin in a Skyrim plugin
+  localization tool after your final export. Use **Mod menu → Translate** for story translations.
 - **Keep the plugin name** once people play your mod. Saves remember the quest by plugin and form id. The Studio
   keeps the form ids in `quests.json` (`fids`), so a new export points at the same records: change the text,
   add stages or starts freely.
-- **Starts with the game.** On by default: the quest is at its first stage on a new game, and on the next load of an
-  existing save (the quest's first objectives show then). Turn it off for a quest that another quest's start begins
+- **Enable dialogue and first objectives when the game loads.** On by default. The quest enters its first stage on
+  a new game or the next load of an existing save. Turn it off for a quest that another quest's start begins
   ("After the story: move another quest").
 - **Who.** "A man and a woman" with Lydia shows the line only to a male player; "Two women" only to a female one. The
   story plays the version that fits the player and the actor (Stories, Who). If none fits, the actor says the

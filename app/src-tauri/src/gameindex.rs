@@ -400,11 +400,24 @@ fn subrecords(b: &[u8]) -> Vec<Sub<'_>> {
             size = big;
             big = 0;
         }
-        let end = (o + size).min(b.len());
+        let end = o.saturating_add(size).min(b.len());
         out.push(Sub { t, d: &b[o..end] });
         o = end;
     }
     out
+}
+
+fn master_names(header: &[u8], language: &str) -> Vec<String> {
+    subrecords(header).iter().filter(|s| &s.t == b"MAST").map(|s| decode(s.d, language)).collect()
+}
+
+/// Exported plugins use the same TES4 master table as plugins in the load order.
+pub fn exported_masters(plugin: &[u8]) -> Vec<String> {
+    if plugin.len() < 24 || !plugin.starts_with(b"TES4") {
+        return Vec::new();
+    }
+    let size = u32le(plugin, 4) as usize;
+    plugin[24..].get(..size).map(|header| master_names(header, "english")).unwrap_or_default()
 }
 
 /// every record in a group's bytes (nested groups walked): f(type, form id, its body, the topic it is under)
@@ -447,7 +460,7 @@ impl Indexer<'_> {
         let hsize = u32le(&h, 4) as usize;
         let localized = u32le(&h, 8) & 0x80 != 0;
         let hb = read_at(&mut fh, 24, hsize);
-        let masters: Vec<String> = subrecords(&hb).iter().filter(|s| &s.t == b"MAST").map(|s| decode(s.d, self.language)).collect();
+        let masters = master_names(&hb, self.language);
         let own = masters.len() as u32;
         let id_of = |fid: u32| -> String {
             let mi = fid >> 24;

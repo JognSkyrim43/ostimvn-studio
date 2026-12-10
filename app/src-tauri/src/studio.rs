@@ -439,6 +439,8 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
         Ok(files) => files,
         Err(reply) => return reply,
     };
+    let masters = quest_files.iter().find(|(name, _)| *name == expected_plugin)
+        .map(|(_, bytes)| crate::gameindex::exported_masters(bytes)).unwrap_or_default();
     let stage = match output::stage(&l.mods_out) {
         Ok(stage) => stage,
         Err(e) => return output_error(e),
@@ -500,6 +502,11 @@ pub fn export(l: &Layout, j: &Value) -> Reply {
     ];
     let (plugin, ext) = if written.contains(&expected_plugin) { (expected_plugin, extension) } else { (String::new(), None) };
     lines.extend(extension_lines(&plugin, &ext));
+    if !masters.is_empty() {
+        lines.push(String::new());
+        lines.push("Required plugins (masters of the quest plugin). Install and enable these before enabling this mod:".into());
+        lines.extend(masters.iter().map(|name| format!("  {name}")));
+    }
     lines.extend([
         String::new(),
         format!("Scripts (OStimVN/scripts/{pid}/):"),
@@ -645,7 +652,8 @@ pub fn mod_file(l: &Layout, j: &Value) -> Reply {
     (200, json!({ "ok": true, "path": path.to_string_lossy(), "rel": format!("{}/{name}/{joined}", l.mods_label), "bytes": bytes.len() }))
 }
 
-/// POST /api/app/install-mod { name, as?, update?, mods? }: mirror the export manifest into the selected mods folder.
+/// POST /api/app/install-mod { name, as?, update?, mods?, destination? }: mirror the export manifest.
+/// `mods` checks the configured default, while `destination` selects an existing folder for this copy.
 /// With `update: true` the existing Studio install's manifest authorizes replacement of its managed files.
 pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
     let name = j.get("name").and_then(Value::as_str).unwrap_or("");
@@ -656,14 +664,25 @@ pub fn install_mod(l: &Layout, mo2_mods: Option<&Path>, j: &Value) -> Reply {
         Ok(_) => return err(404, "not exported", Some(format!("Export the pack as \"{name}\" first. For exports from an older Studio, choose a new folder name."))),
         Err(e) => return output_error(e),
     };
-    let Some(mods) = mo2_mods.filter(|m| m.is_dir()) else {
-        return err(409, "no-mo2", Some("Choose your MO2 mods folder in Settings.".into()));
-    };
-    if let Some(shown) = j.get("mods") {
-        if shown.as_str().map(Path::new) != Some(mods) {
-            return err(409, "destination changed", Some("The MO2 mods folder changed. Reopen Export to see the current destination.".into()));
+    let mods = match j.get("destination") {
+        Some(value) => {
+            let Some(dir) = value.as_str().map(Path::new).filter(|m| m.is_absolute() && m.is_dir()) else {
+                return err(400, "invalid destination", Some("Enter the full path to an existing mods folder.".into()));
+            };
+            dir
         }
-    }
+        None => {
+            let Some(mods) = mo2_mods.filter(|m| m.is_dir()) else {
+                return err(409, "no-mo2", Some("Choose an existing mods folder in Export.".into()));
+            };
+            if let Some(shown) = j.get("mods") {
+                if shown.as_str().map(Path::new) != Some(mods) {
+                    return err(409, "destination changed", Some("The MO2 mods folder changed. Reopen Export to see the current destination.".into()));
+                }
+            }
+            mods
+        }
+    };
     let target = j.get("as").and_then(Value::as_str).unwrap_or(name);
     if !safe_mod_name(target) || safe_rel_path(target).is_none() {
         return err(400, NAME_RULE, None);

@@ -180,6 +180,7 @@
     body.append(h("p", { class: "tr-intro" },
       `Your stories are written in ${name(M)}. A translation is optional: a text without one shows in ${name(M)} in game. ` +
       "Here only the words of the translation change; scene steps, lines and choices are edited in Stories. To let an AI chat translate everything at once, use Export for an AI, then Import from an AI."));
+    body.append(h("p", { class: "tr-note dim", text: "This table translates stories. Quest dialogue, replies, journal entries and objectives go into a single-language plugin with Western European text encoding. Edit the source text in Quests. For Russian quest text, translate the exported plugin in a Skyrim plugin localization tool after your final export." }));
     if (ro) body.append(h("p", { class: "wn", text: "This mod is read-only (an example). Copy it to your mods (Mod menu) to translate it." }));
     if (!Object.keys(scripts).length) { body.append(h("p", { class: "tr-empty", text: "This mod has no stories yet. Write one in Stories first." })); return; }
     if (!target) { body.append(h("p", { class: "tr-empty", text: "Pick the language to translate into, at the top." })); return; }
@@ -203,7 +204,6 @@
       shown += rows.length;
     }
     if (!shown) body.append(h("p", { class: "tr-empty okc", text: filter === "todo" ? `Everything is translated into ${name(target)}.` : "No texts." }));
-    body.append(h("p", { class: "tr-note dim", text: "Quest texts (journal entries, objectives, the lines to pick when talking to someone) go into the quest plugin, which holds one language: they stay in the main language." }));
   }
 
   function row(e, ro) {
