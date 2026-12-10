@@ -127,10 +127,12 @@
       if (typeof id !== "string") return null;
       const key = id.toLowerCase();
       const actor = Object.values(S.quests(false)?.npcs || {}).find((n) => typeof n?.id === "string" && n.id.toLowerCase() === key);
-      return npcIndex.get(key) || actor || null;
+      const indexed = npcIndex.get(key);
+      return indexed && actor ? { ...indexed, ...actor } : indexed || actor || null;
     },
     async loadCastNpcs(stories) {
-      const ids = new Set(stories.flatMap((s) => Object.values(s?.cast || {}).map((c) => c?.id)).filter((id) => window.CheckCore.CHAR_ID.test(id || "") && !S.npc(id)));
+      const ids = new Set(stories.flatMap((s) => Object.values(s?.cast || {}).map((c) => c?.id))
+        .filter((id) => typeof id === "string" && id !== "player" && window.CheckCore.CHAR_ID.test(id) && !npcIndex.has(id.toLowerCase())));
       await Promise.allSettled([...ids].map((id) => S.findNpcs(id, 1)));
     },
     async findPlaces(query, limit = 30) {
