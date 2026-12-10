@@ -4,7 +4,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const settingsMode = new URLSearchParams(location.search).has("settings");
-  let info = null, choice = null, poll = 0;
+  let info = null, choice = null, poll = 0, savingSource = false;
 
   async function api(path, body) {
     const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -36,8 +36,15 @@
   function describeScan(s) {
     if (!s) return "Never scanned.";
     const p = s.previews ? `, ${s.previews} with 3D previews` : ", no 3D previews";
-    const failures = s.failedClips ? ` ${s.failedClips} animation clip${s.failedClips === 1 ? "" : "s"} failed.` : "";
-    return `${s.scenes} scenes, ${s.actorTypes} creature types${p}.` + failures;
+    return `${s.scenes} scenes, ${s.actorTypes} creature types${p}.`;
+  }
+  function clipDetails(s) {
+    if (!s?.failedClips) return null;
+    return el("details", {},
+      el("summary", { text: `${s.failedClips} animation clip${s.failedClips === 1 ? "" : "s"} could not be loaded for 3D previews` }),
+      el("p", { text: "Only Studio’s 3D previews are affected. You can still use these scenes in your stories." }),
+      s.clipFailures?.length ? el("ul", {}, s.clipFailures.map((clip) => el("li", { text: clip })))
+        : el("p", { text: "Scan again to see which clips could not be loaded." }));
   }
 
   // ------------------------------------------------------------------ settings overview
@@ -46,6 +53,8 @@
     $("lead").textContent = "Where the Studio reads your game from, and where it keeps your work.";
     $("ovSource").textContent = describe(info.source);
     $("ovScan").textContent = [describeScan(info.lastScan), info.lastScan?.warning].filter(Boolean).join(" ");
+    const clips = clipDetails(info.lastScan);
+    if (clips) $("ovScan").append(clips);
     $("ovPacks").textContent = info.packsPath;
     $("ovMods").textContent = info.modsPath;
     $("ovMo2").textContent = info.mo2Mods || "Not known: Install into MO2 is off (export and copy the folder by hand).";
@@ -83,6 +92,7 @@
 
   // ------------------------------------------------------------------ step 1: the source
   function select(c, row) {
+    if (savingSource) return;
     choice = c;
     document.querySelectorAll("#found .choice").forEach((x) => x.classList.toggle("on", x === row));
     if (row) row.querySelector("input[type=radio]").checked = true;
@@ -90,24 +100,30 @@
   }
   function instanceRow(i, currentProfile) {
     const prof = el("select", { "aria-label": `Profile for ${i.name}`, disabled: !i.profiles.length },
-      i.profiles.map((p) => el("option", { value: p, text: p })));
+      el("option", { value: "", text: "Choose a profile…", disabled: true }),
+      i.profiles.map((p) => el("option", { value: p, text: p === i.selectedProfile ? `${p} (last used in MO2)` : p })));
     if (i.profiles.includes(currentProfile)) prof.value = currentProfile;
-    else if (i.selectedProfile) prof.value = i.selectedProfile;
+    else prof.value = "";
     const radio = el("input", { type: "radio", name: "src", "aria-label": `MO2: ${i.name}`, disabled: !i.profiles.length });
     const readiness = el("div", { class: "dim", role: "status" });
     const updateReadiness = () => {
       const r = i.profileReadiness?.[prof.value];
       readiness.textContent = r
         ? `${r.scenes ? "OStim scenes found" : "No OStim scenes"} · ${r.ostimVn == null ? "OStim VN status unknown" : r.ostimVn ? "OStim VN enabled" : "OStim VN off"}`
-        : prof.value ? "Profile readiness unknown." : "No profiles found.";
-      if (prof.value && prof.value === i.selectedProfile) readiness.textContent += " · Last used in MO2";
+        : prof.value ? "Profile readiness unknown." : i.profiles.length
+          ? (i.selectedProfile ? `Last used in MO2: ${i.selectedProfile}. Choose the profile you want Studio to read.` : "Choose the profile you want Studio to read.")
+          : "No profiles found.";
     };
     const row = el("div", { class: "choice" }, radio,
       el("div", { class: "what" },
         el("strong", { text: `MO2: ${i.name}` }),
         el("div", { class: "where", text: i.dir + (i.game ? ` (${i.game})` : "") }),
         el("label", { class: "profile" }, "Profile ", prof), readiness));
-    const pick = () => { if (prof.value) select({ kind: "mo2", instance: i.dir, profile: prof.value }, row); };
+    const pick = () => {
+      if (savingSource) return;
+      select(prof.value ? { kind: "mo2", instance: i.dir, profile: prof.value } : null, row);
+      if (!prof.value) prof.focus();
+    };
     row.onclick = (e) => { if (!e.target.closest(".profile")) pick(); };
     radio.onchange = pick;
     prof.onchange = () => { updateReadiness(); pick(); };
@@ -123,6 +139,7 @@
   async function sourceStep() {
     show("source");
     $("sourceErr").textContent = "";
+    $("sourceStatus").textContent = "";
     const found = $("found");
     found.textContent = "";
     choice = null; $("next1").disabled = true;
@@ -229,6 +246,7 @@
   function doneStep(r) {
     show("done");
     $("summary").textContent = "Found " + describeScan(r);
+    $("clipDetails").replaceChildren(...[clipDetails(r)].filter(Boolean));
     $("warning").hidden = !r.warning; $("warning").textContent = r.warning || "";
     // The first-launch choice starts the guide.
     const asked = info.prefs && info.prefs.guide;
@@ -253,11 +271,23 @@
     };
     $("usePath").onclick = () => usePath($("path").value);
     $("path").onkeydown = (e) => { if (e.key === "Enter") usePath($("path").value); };
-    $("skip").onclick = async () => { await api("/api/app/setup-done", {}); location.href = "/dev/studio/"; };
+    $("skip").onclick = async () => {
+      try { await api("/api/app/setup-done", {}); location.href = "/"; }
+      catch (e) { $("sourceErr").textContent = e.message; }
+    };
     $("next1").onclick = async () => {
-      if (!choice) return;
+      if (!choice || savingSource) return;
+      savingSource = true;
+      $("next1").disabled = $("skip").disabled = true;
+      $("sourceErr").textContent = "";
+      $("sourceStatus").textContent = "Checking your game source…";
       try { await api("/api/app/source", choice); info = await api("/api/app/info"); scanStep(); }
       catch (e) { $("sourceErr").textContent = e.message; }
+      finally {
+        savingSource = false;
+        $("next1").disabled = $("skip").disabled = false;
+        $("sourceStatus").textContent = "";
+      }
     };
     $("back2").onclick = settingsMode ? overview : sourceStep;
     $("go").onclick = startScan;

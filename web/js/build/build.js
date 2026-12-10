@@ -167,7 +167,14 @@
         barEl.append(h("span", { class: "grow" }));
         const n = e + w;
         if (n) barEl.append(h("button", { class: "probs" + (e ? " e" : " w"), title: "Scroll to the first problem in this version",
-          onclick: () => { setView("story"); const f = docEl.querySelector(".prob.p-error, .prob.p-warn") || docEl.querySelector(".p-error, .p-warn"); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); const i = f.closest(".beat, .card"); const t = i && i.querySelector("textarea, input"); if (t && f.classList.contains("prob")) t.focus({ preventScroll: true }); } } },
+          onclick: () => {
+            setView("story");
+            const f = docEl.querySelector(".prob.p-error") || docEl.querySelector(".prob.p-warn") || docEl.querySelector(".empty-lines");
+            if (!f) return;
+            f.tabIndex = -1;
+            f.focus({ preventScroll: true });
+            f.scrollIntoView({ block: "center" });
+          } },
           BuildUtil.probIcon({ error: e, warn: w }), `Show ${n === 1 ? "the problem" : "the " + n + " problems"}`));
         else barEl.append(h("span", { class: "okmsg", text: "No problems found" }));
         barEl.append(h("button", { class: "primary big", text: "Play from the start", title: "Play this version in Play mode (unsaved edits included)", onclick: () => Store.play(Store.state.scriptId) }));
