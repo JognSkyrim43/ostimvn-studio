@@ -60,26 +60,28 @@
       return QC.CHAR.test(label) ? "Named location from " + p.split("|")[0] : label;
     };
     const start = QC.startConditions(m, st, U().recordName, place);
-    const groups = storyGroups(st).map(([id, s]) => {
-      const e = CheckCore.effective(scripts(), s);
-      const gates = U().requirementWords(e, id);
-      if (e.pairing != null) gates.unshift("Cast " + U().pairingName(e.pairing));
-      const label = storyTitle(s.versionOf || id);
-      return [label, gates];
-    });
-    return [...(start.length ? [start.join(", ")] : []), ...groups.filter(([, g]) => g.length).map(([label, gates]) => label + " · " + gates.join(", "))];
+    const groups = storyGroups(st).filter(([, s]) => !s.versionOf || s.requires != null);
+    const stories = groups.map(([id, s]) => ({
+      title: storyTitle(s.versionOf || id) + (s.versionOf ? " (" + U().pairingName(s.pairing) + ")" : ""),
+      gates: U().requirementWords(CheckCore.effective(scripts(), s), id),
+    }));
+    return [
+      "Shows when · " + (start.join(", ") || "Any time"),
+      "Story plays when · " + (stories.some(({ gates }) => gates.length)
+        ? stories.map(({ title, gates }) => (stories.length > 1 ? title + " · " : "") + (gates.join(", ") || "Any time")).join(" / ")
+        : "Any time"),
+    ];
   }
   function refreshConditions() {
     const m = model(), q = m?.quests[sel.quest];
     if (!q) return;
     for (const st of q.starts) {
-      const card = document.getElementById("qm-start-" + st.id);
-      const summary = card?.querySelector(".qm-conditions > summary");
-      if (summary) {
-        const gates = conditionSummary(m, st);
-        summary.textContent = gates.length ? "Conditions · " + gates.join(" / ") : "Conditions · Any time";
-      }
+      const summary = document.getElementById("qm-start-" + st.id)?.querySelector(".qm-conditions > summary");
+      if (summary) updateConditionSummary(summary, m, st);
     }
+  }
+  function updateConditionSummary(summary, m, st) {
+    summary.replaceChildren(...conditionSummary(m, st).map((line) => h("span", { class: "qm-condition-line", text: line })));
   }
   function openConditions(quest, start, story, field) {
     Store.setMode("quest"); sel = { quest, start }; render();
@@ -712,7 +714,7 @@
       rm.onclick = () => { q.stages.splice(q.stages.indexOf(s), 1); changed(true); };
       const first = QC.firstStage(q) === s.stage;
       box.append(more(s, h("summary", { "data-section": "Stage", text:
-        [`Stage ${s.stage}`, s.complete && "completes quest", s.journal?.trim(), ...s.objectives.map((o) => [o.text?.trim(), o.target && "marker on " + QC.npcName(m, o.target)].filter(Boolean).join(" · "))].filter(Boolean).join(" · ") }), false,
+        [`Stage ${s.stage}`, s.complete && "completes quest", s.journal?.trim(), ...s.objectives.map((o) => [o.text?.trim(), o.target && "marker on " + QC.npcName(m, o.target)].filter(Boolean).join(" · "))].filter(Boolean).join(" · ") }), !s.complete && !s.journal?.trim() && !s.objectives.length,
         h("div", { class: "qm-stage", "data-stage": s.stage },
         h("div", { class: "qm-row" }, h("label", { class: "qm-num" }, "Stage ", num), first ? h("span", { class: "qm-tag", text: "first stage" }) : null,
           h("label", { class: "qm-check" }, done, " Completes the quest"), h("span", { class: "grow" }), rm),
@@ -882,15 +884,16 @@
   }
   function summonField(m, st, owner, onChange) {
     const beforeStory = owner === st && QC.storiesOf(st).length > 0;
-    const details = h("details", { class: "qm-more qm-summon", open: QC.summonList(owner.summon).length > 0 });
-    const summary = h("summary");
+    const summary = h("summary", { "data-section": "Summon" });
+    const details = more(owner, summary, QC.summonList(owner.summon).length > 0);
+    details.classList.add("qm-summon");
     const body = h("div", { class: "qm-flags" });
     details.append(summary, body);
     function draw() {
       const entries = QC.summonList(owner.summon);
       const labelOf = (id) => pickerKind(Store.npc(id) || {})?.name || Store.npc(id)?.name;
       const refresh = () => {
-        summary.textContent = entries.length ? QC.summonWords(m, owner.summon, (id) => labelOf(id) || "Creature") : "Then a creature appears…";
+        summary.textContent = entries.length ? QC.summonWords(m, owner.summon, (id) => labelOf(id) || "Creature") : "Summon a creature…";
         for (const button of body.querySelectorAll("[data-summon-base]")) {
           const id = button.dataset.summonBase;
           button.textContent = labelOf(id) || "Creature";
@@ -1157,11 +1160,16 @@
     const cur = w.affection == null ? null : QC.parseCmp(Array.isArray(w.affection) ? w.affection[0] : w.affection);
     const cb = h("input", { type: "checkbox", checked: !!cur });
     const op = select([[">=", "at least"], ["<", "below"]], cur && cur.op === "<" ? "<" : ">=", () => save(), "Comparison");
-    const num = h("input", { type: "number", class: "num", min: 0, max: QC.AFFECTION_MAX, value: cur ? cur.value : 3, "aria-label": "Affection" });
-    op.disabled = num.disabled = !cur;
-    function save() { if (cb.checked) w.affection = op.value + Math.max(0, Math.min(QC.AFFECTION_MAX, parseInt(num.value, 10) || 0)); else delete w.affection; changed(true); }
-    cb.onchange = save; num.onchange = save;
-    return h("div", { class: "qm-field" }, h("label", { class: "qm-check" }, cb, ` Only if ${QC.npcName(m, st.npc)}'s affection is`), h("div", { class: "qm-row" }, op, num));
+    const num = h("input", { type: "number", class: "num", min: 0, max: QC.AFFECTION_MAX, value: cur ? cur.value : "", "aria-label": "Affection" });
+    const threshold = h("div", { class: "qm-row", hidden: !cb.checked }, op, num);
+    function save() {
+      if (cb.checked && num.value !== "") w.affection = op.value + Math.max(0, Math.min(QC.AFFECTION_MAX, parseInt(num.value, 10)));
+      else delete w.affection;
+      changed(false);
+    }
+    cb.onchange = () => { threshold.hidden = !cb.checked; if (cb.checked) num.focus(); else { num.value = ""; save(); } };
+    num.onchange = save;
+    return h("div", { class: "qm-field" }, h("label", { class: "qm-check" }, cb, ` Only if ${QC.npcName(m, st.npc)}'s affection is`), threshold);
   }
   /** after the story: an actor's affection goes up, down, or is set (onEnd.affection) */
   function affectionEnd(m, st) {
@@ -1290,6 +1298,7 @@
       !!w.follower || !!w.hour || moreConditions || !!w.where && Object.keys(w.where).length > 0 ||
       groups.some(([id, s]) => U().requirementWords(CheckCore.effective(scripts(), s), id).length));
     conditions.classList.add("qm-conditions");
+    updateConditionSummary(conditions.querySelector("summary"), m, st);
     const destinationCompletes = QC.stageOf(q, e.stage)?.complete;
     const afterwards = [e.stage != null && !destinationCompletes && `Stage ${e.stage}`,
       e.complete && !destinationCompletes && "completes quest", QC.cooldownOf(st) && QC.cooldownWords(st)].filter(Boolean);
@@ -1305,6 +1314,7 @@
       h("div", { class: "qm-grid" },
         ...words,
         storyPicker(m, st),
+        st.npc ? h("label", { class: "qm-check" }, follower, ` ${who} follows the player`) : null,
         summonField(m, st, st, () => { if (followOption) followOption.hidden = !!st.summon; }),
         kind === "talk" || (QC.storiesOf(st).length && kind !== "event") ? more(st,
           h("summary", { "data-section": "Start options", text: "Start options" + [
@@ -1336,7 +1346,6 @@
       h("h4", { text: kind === "event" ? "Run this start when" : kind === "spell" ? "Use this spell when" : interact ? "Show this prompt when" : "Show this line when" }),
       stageCond(m, qk, q, st), whereCond(m, st),
       kind === "event" && st.on === "hour" ? null : hourCond(st),
-      h("label", { class: "qm-check" }, follower, ` ${who} follows the player`),
       more(st, "Game and mod conditions", moreConditions,
             formCond(m, st),
             pairingCond(m, st),
