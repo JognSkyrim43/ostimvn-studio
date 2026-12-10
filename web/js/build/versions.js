@@ -148,7 +148,8 @@
       const summons = BuildUtil.questSummons(current, sid);
       await Store.loadCastNpcs([], summons.map(({ base }) => ({ id: base })));
       if (Store.state.pack !== pack || all()[sid] !== target) return;
-      const choices = summons.filter(({ as, base }) => !Object.hasOwn(cast, as) && !excluded.has(base.toLowerCase()))
+      const choices = summons.filter(({ as, base }) =>
+        String(cast[as]?.id || "").toLowerCase() !== base.toLowerCase() && !excluded.has(base.toLowerCase()))
         .map((summon) => ({ summon, actor: Store.npc(summon.base) })).filter(({ actor }) => actor);
       let npc = await QuestMode.pickCharacter(excluded, "Add an actor", false, choices.map(({ actor }) => actor));
       if (!npc || Store.state.pack !== pack || all()[sid] !== target) return;
@@ -156,6 +157,19 @@
       const linked = choices.find(({ actor }) => actor.id.toLowerCase() === npc.id.toLowerCase())
         || (BuildUtil.characterType(npc) !== "npc" && matching.length === 1 ? matching[0] : null);
       if (linked) npc = linked.actor;
+      if (linked && Object.hasOwn(cast, linked.summon.as)) {
+        const role = linked.summon.as;
+        if (sid === ctx.mainOf(sid)) keepInherited(sid, ["cast"]);
+        cast[role] = { ...cast[role], id: linked.summon.base, name: npc.name };
+        target.cast = cast;
+        const slots = CheckCore.pairingSlots(current.pairing);
+        if (slots) target.pairing = BuildUtil.authoredPairing(slots);
+        ctx.changed(sid);
+        ctx.rerender();
+        ctx.refreshStory();
+        document.querySelector(".for-btn")?.focus();
+        return;
+      }
       function assign(character) {
         const role = BuildUtil.newCastRole(cast, character);
         cast[role] = character ? { id: character.id, name: character.name } : {};
