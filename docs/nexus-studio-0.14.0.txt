@@ -1,0 +1,7 @@
+OStim VN Studio 0.14.0
+
+- Fewer options on screen. Extra settings are under More, with examples and the tutorial on the home page.
+- Choose “The player only watches” and add Join in or Leave choices. Watch stories with NPC-only casts work with OStim VN 0.13.0.
+- Summon a creature on quest start and use it as an actor. Summoned creatures need OStim VN core 0.14.
+- Check export warnings and the exact Mod Organizer 2 folder before installing. Translate explains how to localize quest text after export.
+- Fixed cast positions in watch stories, scene and portrait picking, and undo history after opening Settings.

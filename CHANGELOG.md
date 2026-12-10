@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+- Fewer options on screen. Common controls stay in view, and extra settings are folded under **More** or in their own sections. Examples and the tutorial are on the home page.
+- Tick **The player only watches** to make a watch story. Give the player **Join in** and **Leave** choices. Watch stories with NPC-only casts work with OStim VN 0.13.0.
+- Summon a creature when a quest starts and use it as an actor in the story. Summoned creatures need the next OStim VN core (0.14).
+- Studio shows export warnings and the exact Mod Organizer 2 destination before you confirm an install.
+- The **Translate** page explains which story text you can translate there and how to localize quest text in the exported plugin.
+- Fixed cast positions when switching to watch mode, scene and portrait picking, and undo history after opening Settings.
+
 ## 0.13.1
 
 - Find NPCs from your entire active load order in the character picker. Same-name creatures are grouped, and NPC results show their source plugins. Use **Replace character** to swap someone across a quest and its stories.
