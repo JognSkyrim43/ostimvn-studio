@@ -1,5 +1,5 @@
 /* Quest mode (js/quest/quest.js) and Play mode's quest panel (js/play/quest-preview.js). Tokens from studio.css. */
-#quest.qm { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100%; min-height: 0; }
+#quest.qm { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 0; }
 #quest.qm[hidden] { display: none; }
 .qm > * { min-height: 0; min-width: 0; }
 .qm .dim { color: var(--dim); }
