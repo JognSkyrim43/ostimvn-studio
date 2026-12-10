@@ -16,7 +16,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
-const VERSION: u64 = 3;
+const VERSION: u64 = 4;
 /// The fixture the find tools answer from in mock mode.
 pub const FIXTURE: &str = include_str!("../../../tools/lib/game-fixture.json");
 const FIXTURE_NOTE: &str = "Demo data (the Studio mock)";
@@ -577,11 +577,18 @@ impl Indexer<'_> {
                 let full = lstr(first(&subs, b"FULL").map(|i| &subs[i]), 0);
                 match label {
                     b"NPC_" => {
-                        let fl = subs.iter().find(|s| &s.t == b"ACBS" && s.d.len() >= 4).map(|s| u32le(s.d, 0)).unwrap_or(0);
+                        let acbs = first(&subs, b"ACBS").map(|i| subs[i].d).unwrap_or_default();
+                        let fl = if acbs.len() >= 4 { u32le(acbs, 0) } else { 0 };
                         let race = subs.iter().find(|s| &s.t == b"RNAM" && s.d.len() >= 4).map(|s| id_of(u32le(s.d, 0))).unwrap_or_default();
-                        // SNAM is faction form id and signed rank. PotentialFollowerFaction marks recruitable NPCs.
-                        let follower = subs.iter().any(|s| &s.t == b"SNAM" && s.d.len() >= 5 && (s.d[4] as i8) >= 0
-                            && id_of(u32le(s.d, 0)).eq_ignore_ascii_case("Skyrim.esm|05C84D"));
+                        // An NPC with "Use Factions" inherits its memberships from the template.
+                        let inherits_factions = acbs.len() >= 20 && u16le(acbs, 18) & 0x04 != 0;
+                        let follower = (!inherits_factions).then(|| subs.iter().any(|s| {
+                            if &s.t != b"SNAM" || s.d.len() < 5 || (s.d[4] as i8) < 0 {
+                                return false;
+                            }
+                            let faction = id_of(u32le(s.d, 0));
+                            faction.eq_ignore_ascii_case("Skyrim.esm|05C84D") || faction.eq_ignore_ascii_case("Skyrim.esm|05C84E")
+                        }));
                         npcs.push(json!({ "id": id, "edid": edid, "name": full, "female": fl & 1 != 0, "unique": fl & 0x20 != 0, "race": race, "follower": follower }));
                     }
                     b"LCTN" => places.push(json!({ "id": id, "edid": edid, "name": full })),
