@@ -141,7 +141,7 @@
     }
 
     // ------------------------------------------------------------ dialogue rows
-    function portraitEmotions(actors, line, i) {
+    function portraitEmotions(s, actors, line, i) {
       const existing = BuildUtil.isObj(line.emotions) ? line.emotions : {};
       const summary = h("summary");
       function updateCount() {
@@ -150,9 +150,13 @@
       }
       updateCount();
       const targets = [...new Set(actors.concat(Object.keys(existing)))];
+      const role = (w) => BuildUtil.partnerRole(s, w) || w;
       return h("details", { class: "portrait-emotions" }, summary, targets.map((actor) => {
+        const speakerEmotion = line.emotion && role(actor) === role(line.who) ? line.emotion : "";
         const input = h("input", { class: "emo", list: "bl-emotions", placeholder: "Keep current",
-          value: Object.hasOwn(existing, actor) ? existing[actor] : "", "aria-label": whoLabel(actor) + " portrait emotion on line " + (i + 1) });
+          value: speakerEmotion || existing[actor] || "", disabled: !!speakerEmotion,
+          title: speakerEmotion ? "Set by this line’s Portrait emotion" : null,
+          "aria-label": whoLabel(actor) + " portrait emotion on line " + (i + 1) });
         input.classList.toggle("set", !!input.value);
         input.oninput = () => {
           const current = BuildUtil.isObj(line.emotions) ? line.emotions : {};
@@ -185,11 +189,24 @@
         if (!line || typeof line !== "object") { box.append(h("div", { class: "ln bad", text: "Line " + (i + 1) + " is not { who, text }: fix it in Import text." })); return; }
         const who = h("select", { class: "who " + whoClass(s, line.who), "aria-label": "Speaker of line " + (i + 1) },
           speakers(effective, line.who).map((w) => h("option", { value: w, text: whoLabel(w), selected: w === line.who })));
-        who.onchange = () => { line.who = who.value; ReviewKey.assignId(line); who.className = "who " + whoClass(effective, line.who); ctx.changed(); };
         const tf = textField(line, "text", { dialogue: true, key: bid + ":line:" + i, label: "Line " + (i + 1), ph: i === 0 && b.say.length === 1 ? "What is said" : "", cls: line.who === "narrator" ? "narr" : "" });
         const condition = conditionNote(line);
         if (condition) tf.append(condition);
-        tf.append(portraitEmotions(actors, line, i));
+        let portraits = portraitEmotions(effective, actors, line, i);
+        tf.append(portraits);
+        const refreshPortraits = () => {
+          const next = portraitEmotions(effective, actors, line, i);
+          next.open = portraits.open;
+          portraits.replaceWith(next);
+          portraits = next;
+        };
+        who.onchange = () => {
+          line.who = who.value;
+          ReviewKey.assignId(line);
+          who.className = "who " + whoClass(effective, line.who);
+          refreshPortraits();
+          ctx.changed();
+        };
         const ta = tf.input;
         ta.addEventListener("keydown", (e) => {
           const atStart = ta.selectionStart === 0 && ta.selectionEnd === 0, atEnd = ta.selectionStart === ta.value.length;
@@ -208,7 +225,8 @@
           if (value) line.emotion = value;
           else if (value === "") delete line.emotion;
           if (line.emotion && ![...emo.options].some((o) => o.value === line.emotion)) emo.add(new Option(line.emotion, line.emotion), emo.options.length - 1);
-          emo.value = line.emotion || ""; emo.classList.toggle("set", !!emo.value); ReviewKey.assignId(line); ctx.changed();
+          emo.value = line.emotion || ""; emo.classList.toggle("set", !!emo.value);
+          refreshPortraits(); ReviewKey.assignId(line); ctx.changed();
         };
         const face = h("input", { class: "emo face" + (line.expression ? " set" : ""), placeholder: "OStim expression", list: "bl-faces", value: line.expression || "", "aria-label": "OStim expression of line " + (i + 1),
           title: "In game the speaker's face plays this OStim expression when the line shows (kiss, moan, spank, climax)" });
@@ -378,7 +396,8 @@
     function clothesBlock(s, bid, b) {
       const C = window.OsvClothes;
       if (!C) return null;
-      const who = ["everyone", "player"].concat(Object.keys(s.cast || {}).filter((r) => r !== "player"), ["partner", "partner2"]);
+      const effective = CheckCore.effective(Store.scripts(), s) || s;
+      const who = ["everyone", ...speakerRoles(effective)];
       const name = (w) => (w === "everyone" ? "Everyone" : whoLabel(w));
       const rowsOf = (k) => { const v = b[k]; if (v == null) return []; return v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v) : [["everyone", v]]; };
       const write = (k, rows) => {
@@ -403,8 +422,10 @@
           const rows = rowsOf(k);
           box.append(h("div", { class: "set-lbl", text: label, title: help }));
           rows.forEach((r, i) => {
+            const alias = BuildUtil.partnerRole(effective, r[0]);
             const sel = h("select", { "aria-label": label + ": who", onchange: () => { rows[i][0] = sel.value; write(k, rows); sum.textContent = summary(); } },
-              who.concat(who.includes(r[0]) ? [] : [r[0]]).map((w) => h("option", { value: w, text: name(w), selected: w === r[0] })));
+              (who.includes(r[0]) ? who : who.includes(alias) ? who.map((w) => w === alias ? r[0] : w) : [...who, r[0]])
+                .map((w) => h("option", { value: w, text: name(w), selected: w === r[0] })));
             const all = r[1] === "all" || r[1] === true;
             const list = all ? [] : [].concat(r[1]).map(String);
             const mode = h("select", { "aria-label": label + ": what", onchange: () => { rows[i][1] = mode.value === "all" ? "all" : ["top"]; write(k, rows); sum.textContent = summary(); render(); } },
@@ -534,10 +555,10 @@
         const seq = h("input", { class: "v", value: b.sequence || "", placeholder: "Enter an OStim sequence ID", "aria-label": "Sequence",
           title: "A file in SKSE/Plugins/OStim/sequences (from an animation pack), without .json" });
         seq.onchange = () => { const v = seq.value.trim(); if (v) b.sequence = v; else delete b.sequence; ctx.changed(); upd(); render(); };
-        box.append(h("div", { class: "set-lbl", text: "Play an OStim sequence" }), h("div", { class: "row pp-row" }, seq),
-          b.sequence ? h("p", { class: "help" + (b.scene || b.choices ? " bad" : ""), text: b.scene || b.choices
+        box.append(h("div", { class: "set-lbl", text: "Play an OStim sequence" }), h("div", { class: "row pp-row" }, seq));
+        if (b.sequence) box.append(h("p", { class: "help" + (b.scene || b.choices ? " bad" : ""), text: b.scene || b.choices
             ? "A step with a sequence has no scene and no choices: the sequence moves the scene, and when it ends the story goes on by itself."
-            : "OStim plays it; Next waits, and when it ends the story goes on by itself. The lines can be read meanwhile." }) : null);
+            : "OStim plays it; Next waits, and when it ends the story goes on by itself. The lines can be read meanwhile." }));
       }
       render();
       return h("details", { class: "bopts bactors", open: ACTOR_KINDS.some(([k]) => b[k] != null) || b.onClimax != null || b.sequence != null }, sum,

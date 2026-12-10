@@ -689,7 +689,12 @@
       };
       if (s0.mute != null && Actions) { const p = Actions.parse("mute", s0.mute); p.errors.forEach((e) => err(W + " mute", e)); p.entries.forEach((e) => whoOk(W + " mute", e.who)); }
       onClimax(W + " onClimax", s0.onClimax);
-      if (!s.title) warn(W, "no title"); else if (!isVersion || s0.title != null) checkText(W + " title", s.title, false);
+      if (!s.title) warn(W, "no title");
+      else if (!isVersion || s0.title != null) {
+        checkText(W + " title", s.title, false);
+        if (plain(s.title).trim() === "New story" && Object.values(beats).some((b) => Array.isArray(b?.say) && b.say.some((l) => plain(l?.text).trim())))
+          warn(W + " title", 'the placeholder title "New story" appears in game. Enter the title players should see.');
+      }
       for (const [, name] of unrecruitableFollowers(s, opts.npcOf)) {
         warn(W + " Only if", `“Following you” requires ${name} to follow the player. The current load order doesn’t list ${name} as a follower or someone you can recruit. Change “Following you” in Story Settings or choose another character.`);
       }

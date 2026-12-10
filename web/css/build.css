@@ -338,7 +338,7 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .bl-who:has(.vp-placement) { max-height: 55vh; }
 .vp-placement p { margin: 4px 0 8px; font-size: 12.5px; }
 .vp-positions { display: grid; gap: 8px; max-width: 760px; padding: 0; margin: 10px 0; list-style: none; }
-.vp-positions li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.vp-positions li { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .vp-slot-info, .vp-assignment, .vp-player-sex { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .vp-assignment select { max-width: 100%; min-width: 0; }
 .vp-positions .vp-mismatch { border-color: currentColor; }

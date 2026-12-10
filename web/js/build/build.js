@@ -60,6 +60,12 @@
         BuildUtil.askScenes(ids);
         result = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
           sceneAssets: Store.state.sceneAssets, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
+        const quests = Store.quests(false);
+        if (quests) for (const item of QuestCore.check(quests, { scripts: Store.scripts(), npcOf: Store.npc }).items) {
+          if (!item.scriptId) continue;
+          result.items.push({ ...item, beatId: "" });
+          result.warnings++;
+        }
         // an empty line or choice is work in progress, not a fault: a warning that says what to do (a new story starts with one)
         for (const i of result.items) if (i.level === "error" && i.msg === "no text" && / (line|choice) \d+$/.test(i.where)) {
           i.level = "warn"; i.msg = / line \d+$/.test(i.where) ? "is empty: type what is said, or remove the line" : "is empty: type what the player picks";

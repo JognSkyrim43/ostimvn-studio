@@ -106,7 +106,8 @@
     const startScene = CheckCore.startScene(effective, Store.state.scenes);
     const startCount = beatId !== effective.start ? BuildUtil.slots(startScene).length : 0;
     const castCount = CheckCore.castRoles(effective).length;
-    const listedCount = castCount ? castCount + Number(!effective.watch) : 0;
+    const listedCount = castCount ? castCount + Number(!effective.watch)
+      : !effective.watch && BuildUtil.questSpeaker(effective, Store.state.scriptId)?.id ? 2 : 0;
     const actorCount = startCount || listedCount;
     const pairingCount = CheckCore.pairingSlots(pairing)?.length;
     const pairingNote = listedCount && pairingCount > listedCount
@@ -221,8 +222,9 @@
         active.append(h("button", { text: label + " ×", title: "Clear " + f.label, onclick: () => { f.reset(); search.focus(); } }));
       }
       active.hidden = !enabled.length;
-      if (!layout && !q && !activity) list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
-        h("span", { class: "nm", text: "Keep the current scene" }), h("span", { class: "dim", text: "only dialogue in this scene step" })));
+      if (!layout && !q && !activity && (prev || beat.scene)) list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
+        h("span", { class: "nm", text: prev ? "Keep the current scene" : "Clear the opening scene" }),
+        h("span", { class: "dim", text: prev ? "only dialogue in this scene step" : "uses the scene where the story starts" })));
       rows.slice(0, 120).forEach(({ id, scene: s, base }) => {
         const r = reachOf(id), desc = descLine(s), slots = BuildUtil.slotTag(id), furniture = BuildUtil.sceneFurniture(id);
         list.append(h("button", { class: "sp-row" + (id === beat.scene ? " on" : ""), title: id, onclick: () => pick(id) },
@@ -270,9 +272,12 @@
     const r = anchor.getBoundingClientRect(), W = Math.min(560, innerWidth - 24);
     el.style.width = W + "px";
     el.style.left = Math.max(12, Math.min(r.left, innerWidth - W - 12)) + "px";
-    const below = innerHeight - r.bottom - 12, above = r.top - 56;
-    if (below >= 320 || below >= above) { el.style.top = r.bottom + 4 + "px"; el.style.maxHeight = Math.max(220, below) + "px"; }
-    else { el.style.bottom = innerHeight - r.top + 4 + "px"; el.style.maxHeight = above + "px"; }
+    const dock = parseFloat(getComputedStyle(document.body).getPropertyValue("--tour-height")) || 0;
+    const limit = innerHeight - dock - 8;
+    const aboveEdge = Math.min(r.top - 4, limit), belowEdge = r.bottom + 4;
+    const below = limit - belowEdge, above = aboveEdge - 52;
+    if (below >= 320 || below >= above) { el.style.top = belowEdge + "px"; el.style.maxHeight = Math.max(0, below) + "px"; }
+    else { el.style.bottom = innerHeight - aboveEdge + "px"; el.style.maxHeight = Math.max(0, above) + "px"; }
     st.outside = (e) => { if (!el.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) close(); };
     st.key = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     addEventListener("pointerdown", st.outside, true); addEventListener("keydown", st.key, true);
