@@ -64,7 +64,7 @@
       const e = CheckCore.effective(scripts(), s);
       const gates = U().requirementWords(e, id);
       if (e.pairing != null) gates.unshift("Cast " + U().pairingName(e.pairing));
-      const label = storyTitle(s.versionOf || id) + (s.versionOf ? " · " + U().pairingName(s.pairing) : "");
+      const label = storyTitle(s.versionOf || id);
       return [label, gates];
     });
     return [...(start.length ? [start.join(", ")] : []), ...groups.filter(([, g]) => g.length).map(([label, gates]) => label + " · " + gates.join(", "))];
@@ -1289,8 +1289,9 @@
       !!w.follower || !!w.hour || moreConditions || !!w.where && Object.keys(w.where).length > 0 ||
       groups.some(([id, s]) => U().requirementWords(CheckCore.effective(scripts(), s), id).length));
     conditions.classList.add("qm-conditions");
-    const afterwards = [e.stage != null && `Stage ${e.stage}`, (e.complete || QC.stageOf(q, e.stage)?.complete) && "completes quest",
-      QC.cooldownOf(st) && QC.cooldownWords(st)].filter(Boolean);
+    const destinationCompletes = QC.stageOf(q, e.stage)?.complete;
+    const afterwards = [e.stage != null && !destinationCompletes && `Stage ${e.stage}`,
+      e.complete && !destinationCompletes && "completes quest", QC.cooldownOf(st) && QC.cooldownWords(st)].filter(Boolean);
     const extraEffects = Object.keys(e).filter((key) => !["stage", "complete"].includes(key));
     const effectNames = { flags: "Flags", quests: "Other quest stages", globals: "Globals", affection: "Affection",
       transform: "Change form", turnBack: "Turn back", summon: "Summon an actor" };
@@ -1315,8 +1316,8 @@
       h("div", { class: "qm-col" },
           field("This quest after the start", thenStage),
           more(st, h("summary", { "data-section": "Afterwards", text: "Afterwards" + (afterwards.length ? " · " + afterwards.join(", ") : "") }),
-            !!e.summon || !!QC.cooldownOf(st) || !!e.complete && !QC.stageOf(q, e.stage)?.complete,
-            !QC.stageOf(q, e.stage)?.complete ? h("label", { class: "qm-check" }, complete, " Complete the quest") : null,
+            !!e.summon || !!QC.cooldownOf(st) || !!e.complete && !destinationCompletes,
+            !destinationCompletes ? h("label", { class: "qm-check" }, complete, " Complete the quest") : null,
             againField(st),
             summonField(m, st, e),
             h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: "Flags" }), flagRows(e.flags, "end", setObj(e, "flags"))),
