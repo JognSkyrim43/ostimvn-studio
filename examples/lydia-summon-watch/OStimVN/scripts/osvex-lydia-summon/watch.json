@@ -1,6 +1,6 @@
 {
   "osvex-lydia-summon-watch": {
-    "title": "By the atronach's light",
+    "title": { "en": "By the atronach's light", "ru": "В свете атронаха" },
     "watch": true,
     "trigger": "quest",
     "pairing": [{ "type": "atronachflame" }, { "sex": "F" }],
@@ -20,17 +20,26 @@
         "say": [
           {
             "who": "narrator",
-            "text": "From the trail, you watch Lydia shield her eyes from the glow.",
+            "text": {
+              "en": "From the trail, you watch Lydia shield her eyes from the glow.",
+              "ru": "Стоя на тропе, вы видите, как Лидия прикрывает глаза от яркого света."
+            },
             "id": "cffb84a9-4536-493d-ad68-95a37f03f01b"
           }
         ],
-        "choices": [{ "text": "Keep watching", "next": "end" }, { "text": "Leave", "next": "leave" }]
+        "choices": [
+          { "text": { "en": "Keep watching", "ru": "Продолжить наблюдать" }, "next": "end" },
+          { "text": { "en": "Leave", "ru": "Уйти" }, "next": "leave" }
+        ]
       },
       "end": {
         "say": [
           {
             "who": "narrator",
-            "text": "Lydia takes one last look down the trail.",
+            "text": {
+              "en": "Lydia takes one last look down the trail.",
+              "ru": "Лидия бросает последний взгляд вдоль тропы."
+            },
             "id": "89826919-13be-4baf-aea1-923da148d197"
           }
         ],
@@ -40,7 +49,10 @@
         "say": [
           {
             "who": "narrator",
-            "text": "You leave Lydia to finish looking.",
+            "text": {
+              "en": "You leave Lydia to finish looking.",
+              "ru": "Вы уходите, оставляя Лидию осматривать тропу."
+            },
             "id": "af031388-1450-4a09-a711-0a5977c0faf8"
           }
         ],

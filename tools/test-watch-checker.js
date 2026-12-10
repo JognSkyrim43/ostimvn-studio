@@ -100,8 +100,10 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
   joined.pairing = "MFF";
   ok("join catches a pairing that drops the creature", checks().some((i) => i.level === "error" && i.msg.includes("watch cast plus the player")));
   joined.pairing = [{ type: "atronachflame" }, { sex: "F" }, { sex: "M" }];
-  joined.cast.a = { id: "Skyrim.esm|000001" };
-  ok("join catches a changed named actor", checks().some((i) => i.level === "error" && i.msg.includes("different character")));
+  joined.cast = { a: watch.cast.b, b: watch.cast.a };
+  ok("join allows the same actors with swapped role names", checks().length === 0);
+  joined.cast = { a: watch.cast.a, newcomer: { id: "Skyrim.esm|000001" } };
+  ok("join catches a required new actor even with a new role key", checks().some((i) => i.level === "error" && i.msg.includes("Skyrim.esm|000001")));
 }
 
 // versions take watch and public from their main story (spec/script.schema.json x-inherited, as the DLL)

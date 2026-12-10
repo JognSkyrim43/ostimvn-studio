@@ -897,14 +897,34 @@ console.log("example packs");
   ok(choice?.actors.length === 2 && choice.actors[choice.roles.flame].id === base &&
     !choice.actors.some((a) => a.player), "a summoned actor fills the watch cast without seating the player");
   const done = QC.talk(m, fresh, quest, start, "end", undefined, "end", undefined, ctx, choice?.actors);
-  ok(Object.keys(done.summons?.[quest] || {}).join(",") === "branch,second", "the beat summons replace common summons and the start summon leaves");
+  ok(Object.keys(done.summons || {}).join(",") === "branch,second", "the beat summons replace common summons and the start summon leaves");
   st.endings.end = { summon: { base, as: "branch" } };
   const single = QC.talk(m, fresh, quest, start, "end", undefined, "end", undefined, ctx, choice?.actors);
-  ok(single.summons[quest].branch.dismiss === "end", "a beat's summon replaces all common summon fields");
+  ok(single.summons.branch.dismiss === "end", "a beat's summon replaces all common summon fields");
   ok(QC.check(m, { ...ctx, missingNpc: () => true }).items.some((x) => x.level === "error" && x.msg.includes("not an actor base")),
     "resolved non-actor or missing summon base gets a plain-language error");
-  ok(QC.check(m, { ...ctx, scenes: {} }).items.some((x) => x.msg.includes("No scene fits flame atronach")),
-    "an unavailable creature scene is reported");
+  const noSceneWarning = (sceneMap) => QC.check(m, { ...ctx, scenes: sceneMap }).items.some((x) => x.msg.includes("No scene fits flame atronach"));
+  ok(!noSceneWarning({}) && QC.available(m, fresh, { ...ctx, scenes: {} }).find((x) => x.start === start).version.id === st.story,
+    "an empty scene map leaves summon playback and scene warnings unverified");
+  ok(noSceneWarning({ unrelated: { actors: [{ intendedSex: "female" }] } }), "a loaded index without a compatible scene is reported");
+  const human = { ...scripts[st.story], watch: false, pairing: "MF", cast: { lydia: { id: m.npcs.lydia.id } }, setup: {} };
+  ok(QC.check(m, { ...ctx, scenes: undefined, scripts: { [st.story]: human } }).items.some((x) => x.msg.includes("no version for a female player")),
+    "a summon start still warns if only a male player can use its story");
+  const followup = { ...st, id: "followup", summon: undefined, onEnd: {}, endings: {} };
+  const nextQuest = "trail";
+  m.quests[nextQuest] = { ...m.quests[quest], fids: {}, starts: [followup] };
+  st.endings.end.summon.as = "flame";
+  const parked = QC.talk(m, QC.initial(m, { followers: { lydia: true } }), quest, start,
+    "end", undefined, "end", undefined, ctx, choice.actors);
+  const later = (state, questKey, sc) => QC.available(m, state, { ...ctx, scripts: sc }).find((x) => x.quest === questKey && x.start === "followup");
+  const acrossQuests = later(parked, nextQuest, scripts);
+  ok(acrossQuests.shown && acrossQuests.version.id === st.story, "a later quest in the same pack can claim a summon by its cast role");
+  const after = QC.talk(m, parked, nextQuest, "followup", "end", undefined, "end", undefined, ctx, acrossQuests.choices[0]?.actors);
+  ok(!after.summons.flame, "the parked summon is dismissed after the other quest uses it");
+  m.quests[quest].starts.push(followup);
+  const watch = scripts[st.story];
+  const renamed = { ...watch, cast: { lydia: watch.cast.lydia, creature: {} }, setup: { ...watch.setup, positions: ["creature", "lydia"] } };
+  ok(!later(parked, quest, { [st.story]: renamed }).version.id, "a parked summon cannot fill a differently named role");
   st.summon.at = "missing";
   ok(QC.check(m, ctx).items.some((x) => x.level === "error" && x.msg.includes("missing is unavailable")),
     "an unavailable summon anchor is rejected");

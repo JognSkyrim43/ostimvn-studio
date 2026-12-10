@@ -23,5 +23,33 @@
       },
       "for": "The idle scene's animation assets."
     }
-  ]
+  ],
+  "translatedFrom": {
+    "ru": {
+      "osvex-lydia-summon-watch/title": [
+        "By the atronach's light",
+        "В свете атронаха"
+      ],
+      "osvex-lydia-summon-watch/light/line/0": [
+        "From the trail, you watch Lydia shield her eyes from the glow.",
+        "Стоя на тропе, вы видите, как Лидия прикрывает глаза от яркого света."
+      ],
+      "osvex-lydia-summon-watch/light/choice/0": [
+        "Keep watching",
+        "Продолжить наблюдать"
+      ],
+      "osvex-lydia-summon-watch/light/choice/1": [
+        "Leave",
+        "Уйти"
+      ],
+      "osvex-lydia-summon-watch/end/line/0": [
+        "Lydia takes one last look down the trail.",
+        "Лидия бросает последний взгляд вдоль тропы."
+      ],
+      "osvex-lydia-summon-watch/leave/line/0": [
+        "You leave Lydia to finish looking.",
+        "Вы уходите, оставляя Лидию осматривать тропу."
+      ]
+    }
+  }
 }

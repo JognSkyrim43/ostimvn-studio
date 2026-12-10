@@ -804,7 +804,8 @@
     return h("div", { class: "qm-field" }, h("span", { class: "qm-lbl", text: "If the story ends on a beat" }), box,
       h("p", { class: "qm-help", text: "Added to the effects above when the story ends on that end beat (Extend a mod adds \"original\": their own scene)." }));
   }
-  function summonField(m, st, owner) {
+  function summonField(m, st, owner, onChange) {
+    const beforeStory = owner === st && QC.storiesOf(st).length > 0;
     const details = h("details", { class: "qm-more qm-summon" });
     const summary = h("summary");
     const body = h("div", { class: "qm-flags" });
@@ -831,6 +832,7 @@
         if (!next.length) delete owner.summon;
         else owner.summon = Array.isArray(owner.summon) || next.length > 1 ? next : next[0];
         if (!QC.isStageOnlyEvent(st)) delete st.parallelStages;
+        onChange?.();
         changed(false);
         draw();
       };
@@ -844,10 +846,20 @@
           ...entries.slice(0, index).filter((x) => x?.as).map((x) => [x.as, labelOf(x.base) || x.as])];
         if (item?.at && !anchors.some(([key]) => key === item.at)) anchors.push([item.at, item.at]);
         const role = h("input", { value: item?.as || "", "aria-label": "Summoned actor's cast role" });
+        const feedback = h("span", { class: "qm-help bad", role: "status", hidden: true });
+        role.oninput = () => {
+          role.removeAttribute("aria-invalid");
+          feedback.hidden = true;
+        };
         role.onchange = () => {
-          if (QC.KEY.test(role.value) && role.value !== "player" && !entries.some((x, i) => i !== index && x?.as === role.value)) {
-            write(entries.map((x, i) => i === index ? { ...x, as: role.value } : x?.at === item?.as ? { ...x, at: role.value } : x));
-          } else role.value = item?.as || "";
+          const issue = QC.summonRoleIssue(role.value, entries.some((x, i) => i !== index && x?.as === role.value));
+          if (issue) {
+            role.setAttribute("aria-invalid", "true");
+            feedback.textContent = issue;
+            feedback.hidden = false;
+            return;
+          }
+          write(entries.map((x, i) => i === index ? { ...x, as: role.value } : x?.at === item?.as ? { ...x, at: role.value } : x));
         };
         body.append(h("div", { class: "qm-row" },
           h("button", { class: "link", "data-summon-base": item?.base || null, text: labelOf(item?.base) || item?.base || "Choose creature…", onclick: async () => {
@@ -856,9 +868,12 @@
           } }),
           h("button", { class: "x", text: "×", "aria-label": "Remove summon", onclick: () => write(entries.filter((_, i) => i !== index)) })),
           field("Appears near", select(anchors, item?.at || "player", (v) => update("at", v, "player"), "Appears near")),
-          field("Cast role", role),
+          field("Cast role", role), feedback,
           field("Summon effect", select([["conjure", "On"], ["none", "Off"]], item?.fx || "conjure", (v) => update("fx", v, "conjure"), "Summon effect")),
-          field("After the story", select([["end", "Leaves"], ["never", "Stays"]], item?.dismiss || "end", (v) => update("dismiss", v, "end"), "Summoned creature after the story")));
+          field(beforeStory ? "After this story" : "Dismiss the creature",
+            select(beforeStory ? [["end", "Leaves"], ["never", "Stays"]]
+              : [["end", "After a later story uses it or on reload"], ["never", "Never"]],
+            item?.dismiss || "end", (v) => update("dismiss", v, "end"), "Summoned creature dismissal")));
       });
       if (entries.length < 4) body.append(h("button", { class: "add", text: "+ Choose a creature", onclick: async () => {
         const npc = await pickCharacter(new Set(), "Choose a creature", true);
@@ -1187,7 +1202,10 @@
           field("They reply", text(st.reply, (v) => { st.reply = v; changed(false); }, { area: true, placeholder: "What the actor answers", max: 1000 }))];
     const follow = h("input", { type: "checkbox", checked: st.follow !== false });
     follow.onchange = () => { st.follow = follow.checked; changedStart(st); };
-    const moreOptions = !!st.refuse || (kind === "talk" && (st.topicPriority != null || st.follow === true));
+    const followOption = kind === "talk" && QC.storiesOf(st).length
+      ? h("div", { hidden: !!st.summon }, h("label", { class: "qm-check" }, follow, " Offer Follow me before the story"))
+      : null;
+    const moreOptions = !!st.refuse || (kind === "talk" && (st.topicPriority != null || (!st.summon && st.follow === true)));
     const w = st.when;
     const moreConditions = !!(w.follower || w.hour || w.form || (w.pairing && w.pairing !== "any") || w.affection != null
       || [w.flags, w.quests, w.globals, w.factions].some((o) => Object.keys(o || {}).length));
@@ -1198,10 +1216,10 @@
       h("div", { class: "qm-grid" },
         ...words,
         storyPicker(m, st),
-        summonField(m, st, st),
+        summonField(m, st, st, () => { if (followOption) followOption.hidden = !!st.summon; }),
         kind === "talk" || (QC.storiesOf(st).length && kind !== "event") ? more(st, "More start options", moreOptions,
           kind === "talk" ? topicPriorityField(st) : null,
-          kind === "talk" && QC.storiesOf(st).length ? h("label", { class: "qm-check" }, follow, " Offer Follow me before the story") : null,
+          followOption,
           QC.storiesOf(st).length ? field(interact ? "If no story can play now, a notice says" : "If no story can play now, they say", text(st.refuse, (v) => { if (v) st.refuse = v; else delete st.refuse; changed(false); }, { placeholder: "Not now." })) : null) : null),
       h("div", { class: "qm-cols" },
         h("div", { class: "qm-col" }, h("h4", { text: kind === "event" ? "It happens only when" : kind === "spell" ? "The spell works when" : interact ? "The prompt shows when" : "The line shows when" }),

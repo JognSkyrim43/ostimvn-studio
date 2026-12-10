@@ -816,11 +816,6 @@
           if (tgt) {
             const e = effective(all, tgt);
             if (e.watch === true) err(T, `join: '${t.story}' is a watch story; the next story has the player in it (a normal story)`);
-            for (const [role, c] of Object.entries(e.cast || {})) {
-              const watched = s.cast?.[role];
-              if (typeof c?.id === "string" && c.id !== "player" && typeof watched?.id === "string" && watched.id.toLowerCase() !== c.id.toLowerCase())
-                err(T, `join: '${t.story}' names a different character for '${role}'. Use the same actors in both stories.`);
-            }
           }
         }
         for (const k of Object.keys(t)) if (!THEN_KEYS.includes(k)) warn(T, `unknown field '${k}' (${THEN_KEYS.join(", ")})`);
@@ -834,6 +829,11 @@
         const here = pairingSlots(s.pairing) ? sortedKey(s.pairing) : "";
         const joins = t.join === true && watch;
         const ids = (x) => { const m = mainOf2(x); return [m].concat(Object.keys(all).filter((k) => all[k] && all[k].versionOf === m)); };
+        const named = (story) => castRoles(story).map((role) => story.cast[role])
+          .filter((c) => typeof c?.id === "string" && c.id && !c.optional).map((c) => c.id);
+        const watchNames = new Set(castRoles(s).map((r) => s.cast[r]?.id).filter((id) => typeof id === "string").map((id) => id.toLowerCase()));
+        const unknownWatchSlots = Math.max(0, (source?.length || castRoles(s).length) - named(s).length);
+        const missingJoin = (story) => named(story).filter((id) => !watchNames.has(id.toLowerCase()));
         // does some version of story x take these actors (the same pairing, any order)? null when it can't be told
         const takes = (x) => {
           if (joins) {
@@ -860,13 +860,19 @@
         };
         if (!all[t.story]) warn(T, `story '${t.story}' is not in this mod: it plays only when its pack is installed (else the fallback, else the scene ends)`);
         else {
+          if (joins) {
+            const missing = ids(t.story).map((v) => missingJoin(effective(all, all[v])))
+              .reduce((best, names) => names.length < best.length ? names : best);
+            if (missing.length > unknownWatchSlots)
+              (t.fallback ? warn : err)(T, `join: '${t.story}' requires ${missing.join(", ")}, outside the watch cast. Use the same actors in both stories.`);
+          }
           if (takes(t.story) === false) (joins && !t.fallback ? err : warn)(T, `no version of '${t.story}' is for ${castWords}: in game the fallback plays, else the scene ends`);
           const f = typeof t.furniture === "string" ? t.furniture : furnOf(t.story);
           if (t.furniture && furnOf(t.story) && furnOf(t.story) !== t.furniture) warn(T, `furniture '${t.furniture}', but '${t.story}' is set up for a ${furnOf(t.story)}`);
           sceneOn(t.story, f, "story");
           const need = Object.entries(effective(all, all[t.story]).cast || {}).filter(([, c]) => c && c.id && c.id !== "player" && !c.optional).map(([, c]) => c.id);
           const have = new Set(Object.values(s.cast || {}).map((c) => c && c.id).filter(Boolean));
-          need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same people play on`));
+          if (!joins) need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same people play on`));
         }
         if (t.fallback != null && typeof t.fallback === "string" && t.fallback) {
           if (!all[t.fallback]) warn(T, `fallback '${t.fallback}' is not in this mod`);

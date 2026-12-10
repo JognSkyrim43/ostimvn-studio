@@ -204,7 +204,8 @@ Leave the creature's pairing sex at **Any** unless your scene requires a specifi
 
 Use the same controls under **When the story reaches its end** to place a creature for a later story. Under **More
 effects**, select an ending beat to give it its own summon. A beat's summon replaces the common ending's summon.
-An ending creature set to leave stays available until the next story that uses it or until the next load.
+An ending or storyless summon can stay until a later story uses it or the game reloads. Choose **Never** under
+**Dismiss the creature** to keep it.
 
 Summon requires OStim VN API 4. Saving a quest with a summon sets the pack's minimum API to 4. In `quests.json`,
 the effect is `summon` on the start, in `onEnd`, or in `endings.<beat>`:
