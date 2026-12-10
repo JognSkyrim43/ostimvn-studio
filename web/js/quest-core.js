@@ -263,7 +263,10 @@
   }
   const OP_WORDS = { ">=": "at least", "<=": "at most", "==": "", "!=": "not", ">": "past", "<": "before" };
   function stageWords(c) { const { op, value } = parseCmp(c); return (OP_WORDS[op] ? OP_WORDS[op] + " " : "") + value; }
-  const hourWords = (h) => `${String(h).padStart(2, "0")}:00`;
+  const hourWords = (h) => {
+    const minutes = Math.floor(Number(h) * 60);
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  };
 
   // ---------------------------------------------------------------- dialogue conditions
   /** the conditions a start's dialogue line gets in the plugin (INFO CTDA), in order. `or`: OR with the next one
@@ -1752,5 +1755,5 @@
  KEY, CHAR, CMP, FID, PLUGIN, FOLLOWER_FACTION, FIRST_ID, LAST_ID,
     empty, normalize, stagesOf, firstStage, stageOf, parseCmp, compare, conditionsOf, evalConditions, gateValue, versionFor, pairSexes,
     check, assignIds, initial, startAfter, startsWithGame, globalSetOk, GLOBAL_SET, available, eventStarts, isStageOnlyEvent, externalKey,
-    talk, setStage, applyEnd, objectiveState, journal, startConditions, storyConditions, describe, edidPrefix, camel, npcName, hex6 };
+    talk, setStage, applyEnd, objectiveState, journal, hourWords, startConditions, storyConditions, describe, edidPrefix, camel, npcName, hex6 };
 });

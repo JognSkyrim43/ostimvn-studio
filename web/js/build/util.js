@@ -396,9 +396,13 @@
   U.hours = (value, change) => {
     const on = Array.isArray(value);
     const cb = h("input", { type: "checkbox", checked: on });
-    const selector = (name, picked) => h("select", { "aria-label": name, disabled: !on },
-      Array.from({ length: Number(picked) === 24 ? 25 : 24 }, (_, hour) =>
-        new Option(String(hour).padStart(2, "0") + ":00", hour, false, Number(picked) === hour)));
+    const selector = (name, picked) => {
+      const hours = Array.from({ length: 24 }, (_, hour) => hour);
+      if (Number.isFinite(picked) && picked >= 0 && picked <= 24 && !hours.includes(picked)) hours.push(picked);
+      hours.sort((a, b) => a - b);
+      return h("select", { "aria-label": name, disabled: !on },
+        hours.map((hour) => new Option(QuestCore.hourWords(hour), hour, false, Number(picked) === hour)));
+    };
     const from = selector("From", value?.[0] ?? 18), to = selector("To", value?.[1] ?? 4);
     const range = h("div", { class: "qm-row", hidden: !on }, from, " to ", to);
     const save = () => {

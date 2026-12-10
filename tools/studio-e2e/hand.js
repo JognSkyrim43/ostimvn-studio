@@ -328,7 +328,7 @@ async function extendPath(B) {
   ok(st0.onEnd.globals && st0.onEnd.globals["Mock Romance.esp|000D64"] === "days+1", "a global set after the story (a cooldown)", st0.onEnd.globals);
   const mira = Object.entries(m.m.npcs).find(([, n]) => n.id === "Mock Romance.esp|000D63");
   const st1 = mira && m.q.starts.find((s) => s.npc === mira[0]);
-  ok(!!st1 && st1.when.quests && st1.when.quests[id] === ">=30", "New line for Mira: their person as an actor, a start with their topic's stage condition", st1 && st1.when);
+  ok(!!st1 && st1.when.quests && st1.when.quests[id] === ">=30", "New line for Mira: their character as an actor, a start with their topic's stage condition", st1 && st1.when);
   await B.key("Escape");
   const built = await B.eval(`(() => { const r = Esp.build(Store.quests(false), Esp.packOptions(Store.state.pack.meta)); return { masters: r.masters, lint: Esp.lint(Esp.parse(r.bytes)).filter((x) => x.level === "error").map((x) => x.where + ": " + x.msg) }; })()`);
   ok(built.masters.includes("Mock Romance.esp") && !built.lint.length, "the plugin export has the mod as a master and lints clean", built);
