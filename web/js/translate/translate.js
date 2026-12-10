@@ -16,15 +16,17 @@
   let fillSum = () => {};   // the progress in the bar, filled again after an edit on the screen
 
   const main = () => U().mainLang();
-  const meta = () => (Store.state.pack && (Store.state.pack.meta = Store.state.pack.meta || {})) || {};
+  const meta = () => Store.translationMeta() || {};
   const name = (l) => U().langName(l);
+  const QUEST_LANGUAGE = "The exported plugin uses one language for quest titles, journal entries, objectives, dialogue topics and replies. To translate them, use a Skyrim plugin localization tool after your final export.";
 
   /** the record (pack.json "translatedFrom") changed: written with the next save */
   function metaChanged() { pending = true; }
   /** keys translated or checked just now in `lang`: they count as made from today's main text */
   function confirm(lang, keys) {
     if (!Store.state.pack || !lang || lang === main()) return;
-    meta().translatedFrom = TC().record(meta(), Store.scripts(), { main: main(), lang, confirm: keys });
+    const p = Store.state.pack;
+    p.meta = { ...p.meta, translatedFrom: TC().record(meta(), Store.scripts(), { main: main(), lang, confirm: keys }) };
     metaChanged();
   }
   async function writeMeta() {
@@ -83,7 +85,8 @@
     }
     sel.onchange = show;
     const el = h("div", { class: "md-field" }, h("label", { class: "md-field" }, h("span", { text: "Main language: the language the stories are written in" }), sel), box,
-      h("span", { text: "Translations into other languages: Mod menu > Translate." }));
+      h("span", { text: "Translate stories into other languages from Mod menu > Translate." }),
+      h("span", { class: "dim", text: QUEST_LANGUAGE }));
     return {
       el,
       /** puts the choice into the new pack.json (and, for "switch", into the stories: saved at once) -> false to stop */
@@ -117,7 +120,7 @@
     if (e.kind === "choice") return `Choice ${e.index + 1}`;
     return KIND[e.kind] || e.kind;
   }
-  const STATUS = { missing: "Not translated", outdated: "Original changed", done: "Translated" };
+  const statusLabel = (status, original) => ({ missing: "Not translated", outdated: `${name(original)} changed`, done: "Translated" })[status] || "";
 
   function pickTarget() {
     const have = TC().languages(Store.scripts(), main());
@@ -137,7 +140,7 @@
     const ro = p.editable === false || (Store.state.packs || []).some((x) => x.dir === p.dir && x.editable === false);
 
     // language picker: the mod's translations first, then the other languages
-    const sel = h("select", { "aria-label": "Translate into" });
+    const sel = h("select", { "aria-label": "Translate into", "aria-describedby": "tr-quest-language" });
     if (!target) sel.append(h("option", { value: "", text: "Pick a language…", selected: true }));
     const other = Object.keys(U().LANGS).filter((l) => l !== M && !have.includes(l));
     const og1 = h("optgroup", { label: "In this mod" }), og2 = h("optgroup", { label: have.length ? "Add a language" : "Languages" });
@@ -164,6 +167,8 @@
       U().clear(progress);
       if (!target) return;
       const s = TC().summary(TC().entries(Store.scripts(), { main: M, lang: target, meta: meta() }));
+      const option = og1.querySelector(`option[value="${target}"]`);
+      if (option) option.textContent = `${name(target)} (${s.done} of ${s.total})`;
       progress.append(h("b", { text: `${s.done} of ${s.total}` }), " translated",
         s.missing ? h("span", { class: "tr-n missing", text: ` · ${s.missing} not translated` }) : "",
         s.outdated ? h("span", { class: "tr-n outdated", text: ` · ${s.outdated} with a changed original` }) : "");
@@ -179,10 +184,10 @@
 
     const body = h("div", { class: "tr-body" });
     root.append(body);
+    body.append(h("p", { id: "tr-quest-language", class: "tr-note", text: QUEST_LANGUAGE }));
     body.append(h("p", { class: "tr-intro" },
       `Your stories are written in ${name(M)}. A translation is optional: a text without one shows in ${name(M)} in game. ` +
       "Here only the words of the translation change; scene steps, lines and choices are edited in Stories. To let an AI chat translate everything at once, use Export for an AI, then Import from an AI."));
-    body.append(h("p", { class: "tr-note dim", text: "This table translates stories. Quest dialogue, replies, journal entries and objectives go into a single-language plugin with Western European text encoding. Edit the source text in Quests. For Russian quest text, translate the exported plugin in a Skyrim plugin localization tool after your final export." }));
     if (ro) body.append(h("p", { class: "wn", text: "This mod is read-only (an example). Copy it to your mods (Mod menu) to translate it." }));
     if (!Object.keys(scripts).length) { body.append(h("p", { class: "tr-empty", text: "This mod has no stories yet. Write one in Stories first." })); return; }
     if (!target) { body.append(h("p", { class: "tr-empty", text: "Pick the language to translate into, at the top." })); return; }
@@ -215,12 +220,23 @@
 
   function row(e, ro, updateCount) {
     const { h } = U(), M = main(), L = target;
-    const chip = h("span", { class: "tr-st " + e.status, text: STATUS[e.status] || "" });
+    const chip = h("span", { class: "tr-st " + e.status, text: statusLabel(e.status, M) });
     const ta = h("textarea", { class: "tr-in", rows: 1, value: e.text, lang: L, spellcheck: true, disabled: ro, placeholder: `${name(L)}…`,
       "aria-label": `${label(e)}, ${name(L)}` });
     const ok = e.status === "outdated" && !ro ? h("button", { class: "tr-ok", text: "Still correct", title: `The ${name(L)} text fits the changed ${name(M)} text: mark it translated`,
-      onclick: () => { confirm(L, [e.key]); writeMeta(); setStatus("done"); ok.remove(); } }) : null;
-    function setStatus(st) { e.status = st; chip.className = "tr-st " + st; chip.textContent = STATUS[st] || ""; r.classList.toggle("todo", st !== "done"); fillSum(); updateCount(); }
+      onclick: () => { confirm(L, [e.key]); writeMeta(); setStatus("done"); } }) : null;
+    const before = e.status === "outdated" && e.previousSource != null ? h("div", { class: "tr-before" },
+      h("div", { class: "dim tr-src-label", text: `Previous ${name(M)}` }),
+      h("div", { dir: "auto", text: e.previousSource })) : null;
+    const currentLabel = before && h("div", { class: "dim tr-src-label", text: `Current ${name(M)}` });
+    function setStatus(st) {
+      e.status = st;
+      chip.className = "tr-st " + st;
+      chip.textContent = statusLabel(st, M);
+      r.classList.toggle("todo", st !== "done");
+      before?.remove(); currentLabel?.remove(); ok?.remove();
+      fillSum(); updateCount();
+    }
     const grow = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
     ta.addEventListener("input", () => {
       const v = ta.value.replace(/\r\n?/g, "\n");
@@ -231,12 +247,11 @@
       selfEdit = true;
       try { Store.changed(e.scriptId); } finally { selfEdit = false; }
       setStatus(v.trim() ? "done" : "missing");
-      if (ok && v.trim()) ok.remove();
       grow();
     });
     const r = h("div", { class: "tr-row" + (e.status !== "done" ? " todo" : "") },
       h("div", { class: "tr-what", text: label(e) }),
-      h("div", { class: "tr-src", lang: M, dir: "auto", text: e.source }),
+      h("div", { class: "tr-src", lang: M }, currentLabel, h("div", { dir: "auto", text: e.source }), before),
       h("div", { class: "tr-dst" }, ta),
       h("div", { class: "tr-state" }, chip, ok));
     requestAnimationFrame(grow);

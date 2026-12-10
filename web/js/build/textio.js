@@ -50,7 +50,7 @@
     const info = h("span", { class: "dim" });
     function fill() {
       const ids = scope === "script" ? [Store.state.scriptId] : Object.keys(Store.scripts());
-      const outdated = tr && window.TranslateCore ? new Set(TranslateCore.entries(Store.scripts(), { main, lang: L, meta: Store.state.pack.meta }).filter((e) => e.status === "outdated").map((e) => e.key)) : null;
+      const outdated = tr && window.TranslateCore ? new Set(TranslateCore.entries(Store.scripts(), { main, lang: L, meta: Store.translationMeta() }).filter((e) => e.status === "outdated").map((e) => e.key)) : null;
       ta.value = ScriptText.toText(Store.scripts(), { lang: L, ids, main, outdated }); ta.scrollTop = 0;
       info.textContent = `${ids.length} script${ids.length > 1 ? "s" : ""}, ${lines(ta.value)} lines, in ${BuildUtil.langName(L)}` + (tr ? ` with the ${BuildUtil.langName(main)} as # ${main}: comments` : "");
       seg.querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.v === scope); b.setAttribute("aria-checked", String(b.dataset.v === scope)); });

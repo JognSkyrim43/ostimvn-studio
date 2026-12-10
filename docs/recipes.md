@@ -790,12 +790,15 @@ node tools/check-scripts.js examples/recipe-translation/OStimVN/scripts/recipe-t
 OK (0 warning(s))
 ```
 
-In the Studio: write the stories in Stories (always in the main language), then **Mod menu > Translate…**. Pick the
-language to translate into: each text shows its English next to a field for the translation, marked "Not translated"
-or "Original changed" (the English changed after it was translated; **Still correct** keeps the translation). Only
-the words change there; scene steps, lines and choices stay as Stories has them. **Export for an AI** gives the whole
-mod as text with a prompt for an AI chat; **Import from an AI** takes the answer back. Play mode's **Preview
-language** plays the translation. To write a mod in German, pick German when you make it (or in Mod settings).
+**Translate** covers story text. Quest titles, journal entries, objectives, dialogue topics and replies use one
+language in the exported plugin. To translate those, use a Skyrim plugin localization tool after your final export.
+
+Write in the main language in **Stories**, then open **Mod menu > Translate…** and pick a language. **To do**
+includes missing translations and translations marked **English changed** (or the name of your main language).
+The row shows the previous and current source text when both are available. Update the translation or click
+**Still correct** to count it as done. **Export for an AI** gives you the story text and a translation prompt.
+**Import from an AI** brings the translation back. In **Play**, use **Preview language** to try it. To write a mod
+in German, pick German when you create it or in **Mod settings**.
 
 On the command line, the same text (`docs/script-text.md`):
 
