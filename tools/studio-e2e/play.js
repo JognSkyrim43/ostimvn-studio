@@ -382,6 +382,7 @@ async function playAndLayout(B, stamp) {
   ok(converted.prompt && !converted.hasBatch && converted.hasEffect && !converted.issues.length,
     "converting an opted-in event to Interact clears the batch field and exports a valid prompt", converted);
   await editorRenames(B);
+  await open(full, "play");
   await B.eval(`(() => {
     Store.state.scenes.e2e_pair_chair = { ...Store.state.scenes.fx_stand, furniture: "chair" };
     PlayMode.restart("e2e-watch", "", true);
@@ -394,7 +395,7 @@ async function playAndLayout(B, stamp) {
   await B.eval(`(${D}.choose(0), true)`);
   await waitFor(() => B.eval(`${D}.beatId === "join" && !${D}.moving`), 8000, "the watch ending");
   await B.eval(`(PlayMode.frame().contentDocument.getElementById("vnFinish").click(), true)`);
-  await waitFor(() => B.eval(`${D}.name === "e2e-join"`), 10000, "the story the player joins");
+  await waitFor(() => B.eval(`PlayMode.host.st?.script === "e2e-join" && ${D}.name === "e2e-join"`), 10000, "the story the player joins");
   ok(await B.eval(`PlayMode.host.st.actors.length === 2 && PlayMode.host.st.actors.some((a) => a.player) &&
     PlayMode.host.st.roles.guest === ${guest} && PlayMode.host.st.sceneId === "e2e_pair_chair"`),
     "Join in keeps the guest and adds the player to a compatible scene");
