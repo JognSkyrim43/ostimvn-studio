@@ -750,7 +750,7 @@
         const stories = [[id, s], ...Object.entries(all).filter(([, member]) => member?.versionOf === id)];
         for (const [sid, story] of stories) {
           const current = CheckCore.effective(all, story);
-          const slots = CheckCore.pairingSlots(story.pairing);
+          const slots = CheckCore.seatedSlots(all, story, Store.state.scenes);
           if (slots) {
             if (input.checked) {
               const roles = BuildUtil.positionRoles(current, true);
