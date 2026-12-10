@@ -281,7 +281,7 @@
       id: "scene", title: "Pick the first scene", story: true, mode: "build",
       text: () => S().state.mode !== "build" ? `Click ${lib.stepName("build")} at the top.`
         : document.querySelector(".sp") ? "Search the scene list and choose an animation."
-        : "Click Pick a scene on the first scene step and choose an animation.",
+        : "For a story where the player watches, tick The player only watches on the story card. Then click Pick a scene on the first scene step and choose an animation.",
       go: () => lib.toBuild(),
       goLabel: "Open Stories",
       target: () => S().state.mode !== "build" ? lib.step("build") : lib.pick(".sp input[type=search]", "section.beat .chip"),
