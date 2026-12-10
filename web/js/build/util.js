@@ -24,6 +24,19 @@
   U.placeName = (f) => (f === false ? "No furniture" : f && typeof f === "object" && f.type ? `A ${U.furnitureName(f.type)} nearby` + (f.required ? " (required)" : "") : "OStim decides");
   U.sceneFurniture = (id) => { const sc = Store.state.scenes[id]; return sc && typeof sc.furniture === "string" ? sc.furniture.toLowerCase() : ""; };
 
+  // The DLL ignores unknown names and counts aliases of the player as one actor.
+  U.positionRoles = (s, includeUnassigned = false) => {
+    const roles = (s.watch ? [] : ["player"]).concat(CheckCore.castRoles(s));
+    const positions = Array.isArray(s.setup?.positions) ? s.setup.positions : [];
+    const order = new Map();
+    for (const role of positions) {
+      const actor = s.cast?.[role]?.id === "player" ? "player" : role;
+      if (roles.includes(actor) && !order.has(actor)) order.set(actor, role);
+    }
+    if (includeUnassigned) for (const role of roles) if (!order.has(role)) order.set(role, role);
+    return [...order.values()];
+  };
+
   // h("div", { class: "x", onclick: fn, title: "t" }, child, ...) ; children: node | string | array | null
   U.h = function h(tag, props, ...kids) {
     const el = document.createElement(tag);
@@ -222,7 +235,11 @@
     input.addEventListener("input", clearIt);
   };
   // the screen's words for the files' terms: a beat is a "scene step" (checks, reports)
-  U.words = (t) => String(t == null ? "" : t).replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
+  U.words = (t) => String(t == null ? "" : t)
+    .replace("Declare it in pack.json requires.", "Use the scene picker to choose scenes that play without it.")
+    .replace(/Declare ([^.]+?) in pack\.json requires/g, "List $1 as a mod requirement")
+    .replace("give the beat a fallback without it", "pick a stand-in without it")
+    .replace(/\bbeats\b/g, "scene steps").replace(/\bbeat\b/g, "scene step").replace(/\bBeats\b/g, "Scene steps").replace(/\bBeat\b/g, "Scene step");
   // an in-page window (the .md styles of studio.css): U.dialog(title, body, foot) -> { box, close }; Esc closes
   const dialogs = [];
   U.dialog = function (title, body, foot, onClose) {
