@@ -728,6 +728,9 @@
       // the scenes against the pairing, or (no pairing) against the start scene's actor count
       // the scene the thread starts in (the start beat's; without one, the first scene: B)
       const startId = startScene(s, sceneData), startData = startId ? dataOf(sceneData, startId) : null;
+      const slots = pslots || (startData && sceneSlots(startData));
+      if (!watch && slots?.length && !slots.some((slot) => slot.type === "npc"))
+        err(W + " pairing", "The player needs a human slot. Choose a pairing and opening scene with room for the player, or make this a watch story.");
       const count = pslots ? pslots.length : startData && (startData.actors || []).length ? startData.actors.length : 0;
       others = count ? (watch ? count : count - 1) : null;
       const cast = castOf(s);

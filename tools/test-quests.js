@@ -910,6 +910,11 @@ console.log("example packs");
   const ctx = { scripts, scenes, npcOf: (id) => id === base ? { name: "Flame atronach", type: "atronachflame", female: true } : null };
   const nearbyWarning = (model) => QC.check(model, ctx).items.find((item) => item.msg.includes("also needs Flame atronach"));
   ok(!nearbyWarning(m), "the actor summoned by the start does not need a nearby condition");
+  const event = QC.normalize(m);
+  event.quests[quest].starts[0] = { id: start, on: "arrive", story: st.story, summon: { ...st.summon, at: "player" } };
+  const eventCheck = (watch) => QC.check(event, { ...ctx, scripts: { ...scripts, [st.story]: { ...scripts[st.story], watch } } });
+  ok(eventCheck(true).errors === 0 && eventCheck(false).items.some((item) => item.level === "error" && item.msg.includes("the start has no actor")),
+    "a summoned watch cast can start without a quest speaker while a regular paired story still needs one");
   const withoutSummon = QC.normalize(m);
   delete withoutSummon.quests[quest].starts[0].summon;
   ok(nearbyWarning(withoutSummon)?.scriptId === st.story, "the nearby warning identifies the story when the start does not summon the actor");

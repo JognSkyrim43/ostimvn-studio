@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1
+
+- Fixed actor references in summon starts and quest objective markers when another plugin overrides the actor. Open and export affected packs again to repair their references.
+- Fixed checks that could block valid watch stories with NPC-only casts.
+
 ## 0.14.0
 
 - Fewer options on screen. Common controls stay in view, and extra settings are folded under **More** or in their own sections. Examples and the tutorial are on the home page.

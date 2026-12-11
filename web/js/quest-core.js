@@ -1185,7 +1185,9 @@
     if (!st.npc && cc) for (const sid of plays) {
       const s = scripts[sid];
       if (!isObj(s)) continue;
-      const sl = cc.pairingSlots(cc.effective(scripts, s).pairing);
+      const story = cc.effective(scripts, s);
+      if (story.watch === true) continue;
+      const sl = cc.pairingSlots(story.pairing);
       if (!(sl && sl.length === 1)) add("error", `story '${sid}' needs a partner, and the start has no actor: pick the actor (they must be near when it happens), or play a story for the player alone`);
     }
     if (plays.length && st.npc && !(isObj(st.when.where) && typeof st.when.where.near === "number"))

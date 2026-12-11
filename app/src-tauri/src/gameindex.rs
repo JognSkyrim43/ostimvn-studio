@@ -421,7 +421,7 @@ pub fn exported_masters(plugin: &[u8]) -> Vec<String> {
 }
 
 /// every record in a group's bytes (nested groups walked): f(type, form id, its body, the topic it is under)
-fn walk(buf: &[u8], parent: u32, f: &mut dyn FnMut(&[u8], u32, Vec<u8>, u32, u32)) {
+fn walk(buf: &[u8], parent: u32, f: &mut dyn FnMut(&[u8], u32, &[u8], u32, u32)) {
     let mut o = 0usize;
     while o + 24 <= buf.len() {
         let t = &buf[o..o + 4];
@@ -438,10 +438,51 @@ fn walk(buf: &[u8], parent: u32, f: &mut dyn FnMut(&[u8], u32, Vec<u8>, u32, u32
         let fid = u32le(buf, o + 12);
         let end = (o + 24 + size).min(buf.len());
         let body = &buf[o + 24..end];
-        let data = if flags & 0x40000 != 0 { if body.len() > 4 { inflate(&body[4..]).unwrap_or_default() } else { Vec::new() } } else { body.to_vec() };
-        f(t, fid, data, parent, flags);
+        f(t, fid, body, parent, flags);
         o = end;
     }
+}
+
+fn record_data(body: &[u8], flags: u32) -> std::borrow::Cow<'_, [u8]> {
+    if flags & 0x40000 != 0 {
+        std::borrow::Cow::Owned(body.get(4..).and_then(inflate).unwrap_or_default())
+    } else {
+        std::borrow::Cow::Borrowed(body)
+    }
+}
+
+/// Recover the owner of an old actor ID from records in the named plugin. An ID
+/// with more than one possible owner (including the named file itself) is ambiguous.
+fn actor_origin(file: &Path, id: &str, placed: bool) -> Option<String> {
+    let (_, hex) = id.split_once('|')?;
+    let local = u32::from_str_radix(hex, 16).ok().filter(|_| hex.len() == 6)?;
+    let mut fh = std::fs::File::open(file).ok()?;
+    let total = fh.metadata().ok()?.len();
+    let h = read_at(&mut fh, 0, 24);
+    if h.len() != 24 || &h[..4] != b"TES4" { return None; }
+    let size = u32le(&h, 4) as usize;
+    let masters = master_names(&read_at(&mut fh, 24, size), "english");
+    if masters.is_empty() { return None; }
+    let mut owners = std::collections::BTreeSet::new();
+    let mut pos = 24 + size as u64;
+    while pos + 24 <= total {
+        let g = read_at(&mut fh, pos, 24);
+        if g.len() != 24 || &g[..4] != b"GRUP" { break; }
+        let size = u32le(&g, 4) as u64;
+        if size < 24 || pos + size > total { break; }
+        let wanted = if placed { matches!(&g[8..12], b"CELL" | b"WRLD") } else { &g[8..12] == b"NPC_" };
+        if wanted {
+            let buf = read_at(&mut fh, pos + 24, (size - 24) as usize);
+            walk(&buf, 0, &mut |t, fid, _, _, _| {
+                if t == (if placed { b"ACHR" } else { b"NPC_" }) && fid & 0xFFFFFF == local {
+                    owners.insert((fid >> 24) as usize);
+                }
+            });
+        }
+        pos += size;
+    }
+    if owners.len() != 1 { return None; }
+    Some(format!("{}|{}", masters.get(*owners.first()?)?, hex6(local)))
 }
 
 const GET_IS_ID: u16 = 72;
@@ -504,6 +545,7 @@ impl Indexer<'_> {
             let mut topics = Vec::new();
             for (_, buf) in &groups {
                 walk(buf, 0, &mut |t, fid, data, parent, flags| {
+                    let data = record_data(data, flags);
                     let subs = subrecords(&data);
                     if t == b"DIAL" {
                         let topic = lstr(first(&subs, b"FULL").map(|i| &subs[i]), 0);
@@ -565,9 +607,9 @@ impl Indexer<'_> {
         let (mut npcs, mut places, mut quests, mut races) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for (label, buf) in &groups {
             let mut recs: Vec<(u32, Vec<u8>)> = Vec::new();
-            walk(buf, 0, &mut |t, fid, data, _, _| {
+            walk(buf, 0, &mut |t, fid, data, _, flags| {
                 if t == label {
-                    recs.push((fid, data));
+                    recs.push((fid, record_data(data, flags).into_owned()));
                 }
             });
             for (fid, data) in recs {
@@ -851,8 +893,86 @@ pub struct Query {
 pub struct Cache {
     index: Option<(Src, Instant, Value)>,
     dialogue: Option<(Src, Instant, Value)>,
+    origins: Option<(Src, Instant, ActorOrigins)>,
 }
 const KEEP: Duration = Duration::from_secs(120);
+
+#[derive(Default)]
+pub struct ActorOrigins {
+    plugins: HashMap<String, (usize, PathBuf)>,
+    resolved: HashMap<(String, bool), Option<String>>,
+}
+
+impl Cache {
+    pub fn actor_origins(&mut self, src: &Src) -> &mut ActorOrigins {
+        if !self.origins.as_ref().is_some_and(|(s, t, _)| s == src && t.elapsed() < KEEP) {
+            self.origins = Some((src.clone(), Instant::now(), ActorOrigins {
+                plugins: plugins_in(&src.layers),
+                resolved: HashMap::new(),
+            }));
+        }
+        &mut self.origins.as_mut().unwrap().2
+    }
+}
+
+impl ActorOrigins {
+    fn field(&mut self, value: Option<&mut Value>, placed: bool) -> bool {
+        let Some(Value::String(id)) = value else { return false };
+        let Some((plugin, _)) = id.split_once('|') else { return false };
+        let Some((_, path)) = self.plugins.get(&plugin.to_lowercase()) else { return false };
+        let resolved = self.resolved.entry((id.to_lowercase(), placed))
+            .or_insert_with(|| actor_origin(path, id, placed));
+        if let Some(owner) = resolved {
+            *id = owner.clone();
+            return true;
+        }
+        false
+    }
+
+    pub fn stories(&mut self, stories: &mut Map<String, Value>) -> bool {
+        let mut changed = false;
+        for story in stories.values_mut() {
+            for role in object_values(story, "cast") {
+                changed |= self.field(role.get_mut("id"), false);
+            }
+        }
+        changed
+    }
+
+    fn summons(&mut self, owner: &mut Value) -> bool {
+        match owner.get_mut("summon") {
+            Some(Value::Array(items)) => items.iter_mut().fold(false, |changed, entry| {
+                self.field(entry.get_mut("base"), false) | changed
+            }),
+            Some(entry) => self.field(entry.get_mut("base"), false),
+            None => false,
+        }
+    }
+
+    pub fn quests(&mut self, model: &mut Value) -> bool {
+        let mut changed = false;
+        for npc in object_values(model, "npcs") {
+            changed |= self.field(npc.get_mut("id"), false);
+            changed |= self.field(npc.get_mut("ref"), true);
+        }
+        for quest in object_values(model, "quests") {
+            for start in quest.get_mut("starts").and_then(Value::as_array_mut).into_iter().flatten() {
+                changed |= self.summons(start);
+                if let Some(end) = start.get_mut("onEnd") {
+                    changed |= self.summons(end);
+                }
+                for end in object_values(start, "endings") {
+                    changed |= self.summons(end);
+                }
+            }
+        }
+        changed
+    }
+}
+
+fn object_values<'a>(value: &'a mut Value, field: &str) -> impl Iterator<Item = &'a mut Value> {
+    value.get_mut(field).and_then(Value::as_object_mut).into_iter().flat_map(|v| v.values_mut())
+}
 
 /// `src` None: the explicitly requested demo fixture. -> { source, list } or an error.
 pub fn query(cache: &mut Cache, src: Option<&Src>, a: &Query) -> Result<Value, String> {
@@ -1030,6 +1150,42 @@ mod tests {
         let r = query(&mut c, Some(&src), &q("place", "house")).unwrap();
         assert_eq!(r["list"][0]["name"], "Anna's House");
         assert!(d.path().join("cache").join("game-index.json").is_file());
+    }
+
+    #[test]
+    fn actor_overrides_use_the_defining_master() {
+        let d = tempfile::tempdir().unwrap();
+        let update = [
+            rec(b"TES4", 0, &sub(b"MAST", b"Skyrim.esm\0")),
+            grup(b"CELL", &grup(b"0000", &rec(b"ACHR", 0x000A2C94, &[]))),
+        ].concat();
+        let dragonborn = [
+            rec(b"TES4", 0, &[sub(b"MAST", b"Skyrim.esm\0"), sub(b"MAST", b"Dawnguard.esm\0")].concat()),
+            grup(b"NPC_", &rec(b"NPC_", 0x01000800, &[])),
+            grup(b"WRLD", &grup(b"0000", &[rec(b"ACHR", 0x01000801, &[]), rec(b"ACHR", 0x02000802, &[])].concat())),
+        ].concat();
+        std::fs::write(d.path().join("Update.esm"), update).unwrap();
+        std::fs::write(d.path().join("Dragonborn.esm"), dragonborn).unwrap();
+        let src = Src { layers: vec![("Data".into(), d.path().into())], profile: None, cache: d.path().join("cache"), language: "english".into() };
+        let mut cache = Cache::default();
+        let origins = cache.actor_origins(&src);
+        let mut model = json!({
+            "npcs": {
+                "lydia": { "id": "Skyrim.esm|0A2C8E", "ref": "Update.esm|0A2C94" },
+                "guide": { "id": "Dragonborn.esm|000800", "ref": "Dragonborn.esm|000801" },
+                "local": { "ref": "Dragonborn.esm|000802" }
+            },
+            "quests": { "visit": { "starts": [{ "summon": { "base": "Dragonborn.esm|000800", "at": "lydia" } }] } }
+        });
+        assert!(origins.quests(&mut model));
+        assert_eq!(model["npcs"]["lydia"]["ref"], "Skyrim.esm|0A2C94");
+        assert_eq!(model["npcs"]["guide"], json!({ "id": "Dawnguard.esm|000800", "ref": "Dawnguard.esm|000801" }));
+        assert_eq!(model["npcs"]["local"]["ref"], "Dragonborn.esm|000802");
+        assert_eq!(model["quests"]["visit"]["starts"][0]["summon"], json!({ "base": "Dawnguard.esm|000800", "at": "lydia" }));
+        let mut stories = json!({ "visit": { "cast": { "guide": { "id": "Dragonborn.esm|000800" } } } });
+        assert!(origins.stories(stories.as_object_mut().unwrap()));
+        assert_eq!(stories["visit"]["cast"]["guide"]["id"], "Dawnguard.esm|000800");
+        assert!(!origins.quests(&mut model));
     }
 
     #[test]

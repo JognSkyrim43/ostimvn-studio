@@ -417,7 +417,18 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
         ("/api/studio/packs", "GET") => return json_resp(200, &studio::packs(l)),
         ("/api/studio/pack", "GET") => {
             return match studio::pack(l, &qget("dir")) {
-                Some(v) => json_resp(200, &v),
+                Some(mut v) => {
+                    if let Some(source) = app.source() {
+                        let src = crate::gameindex::source_of(&source, &l.state);
+                        let mut cache = app.game_index.lock().unwrap();
+                        let origins = cache.actor_origins(&src);
+                        origins.quests(&mut v["quests"]);
+                        for stories in v["files"].as_object_mut().into_iter().flat_map(|files| files.values_mut()).filter_map(Value::as_object_mut) {
+                            origins.stories(stories);
+                        }
+                    }
+                    json_resp(200, &v)
+                }
                 None => json_resp(404, &json!({ "error": "no such pack" })),
             }
         }
@@ -428,7 +439,13 @@ pub fn route(app: &Arc<App>, req: &Req) -> Resp {
             let ids: Vec<String> = qget("ids").split(',').filter(|i| !i.is_empty() && i.chars().count() <= 120).take(200).map(str::to_owned).collect();
             return json_resp(200, &app.with_game(|g| g.scene_ids(&ids)));
         }
-        ("/api/studio/export", "POST") => return reply(studio::export(l, &body!(), app.scene_assets().as_deref())),
+        ("/api/studio/export", "POST") => {
+            let body = body!();
+            let src = app.source().map(|s| crate::gameindex::source_of(&s, &l.state));
+            let scene_assets = app.scene_assets();
+            let mut cache = app.game_index.lock().unwrap();
+            return reply(studio::export(l, &body, scene_assets.as_deref(), src.as_ref().map(|s| cache.actor_origins(s))));
+        }
         ("/api/studio/mod-file", "POST") => return reply(studio::mod_file(l, &body!())),
         ("/api/scripts", _) => return json_resp(200, &studio::all_scripts(l)),
         ("/mcp", "POST") => {

@@ -1,0 +1,4 @@
+OStim VN Studio 0.14.1
+
+- Fixed actor references in summon starts and quest objective markers when another plugin overrides the actor. Open and export affected packs again to repair their references.
+- Fixed checks that could block valid watch stories with NPC-only casts.

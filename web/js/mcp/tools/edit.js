@@ -22,6 +22,7 @@ function defaultStart(S, slots) {
 tool("new_story", "Make a new story (or a version of one for other actors) from a template: one start beat that ends, already valid. The pack is made when it doesn't exist (a plain name goes to out/studio/<name>).\n" +
   'Example: {"pack": "my-stories", "id": "mymod-evening-walk", "title": "An evening walk", "pairing": "MF", "partner": "Lydia", "start_scene": "OStim2PStandingApartMF", "start_beat": "meet", "lines": [{"who": "lydia", "text": "You\'re quiet tonight, {player}."}]}\n' +
   'partner: a character name or id ("Lydia", "Skyrim.esm|0A2C8E"); she becomes a cast role (role: "lydia") that lines can use as "who". Leave it out for a story with any partner (lines then use "partner").\n' +
+  'For a watch story, set "watch": true and name every cast role in "cast", for example {"lydia": {"id": "Skyrim.esm|0A2C8E"}, "flame": {}}. The pairing counts only the actors in the scene.\n' +
   'Version: {"pack": "my-stories", "version_of": "mymod-evening-walk", "pairing": "FF", "start_scene": "<a scene for two women>"} copies the main story\'s beats when start_scene is left out.\n' +
   "Without start_scene a scene that fits the pairing is picked (no furniture, base OStim and standing first); without pairing it is taken from the start scene's slots.",
   { pack: P, id: { type: "string", description: 'new story id, lower-case kebab-case, prefixed with your mod: "mymod-evening-walk"' }, title: TEXT, pairing: PAIRING,
@@ -29,6 +30,8 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
     start_scene: { type: "string", description: "the first beat's OStim scene id (find_scenes); not a transition. Left out: a standing scene that fits is picked" }, start_beat: { type: "string", description: 'the first beat\'s id, default "start"' }, lines: LINES,
     trigger: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: 'manual (default), quest, scene, test' },
     public: { type: "boolean", description: "true when nearby witnesses should stay. Versions inherit it by default." },
+    watch: { type: "boolean", description: "true for a story the player watches. Versions inherit it." },
+    cast: { type: "object", description: 'cast roles, each with an optional character id, e.g. {"lydia":{"id":"Skyrim.esm|0A2C8E"},"flame":{}}' },
     version_of: { type: "string", description: "make a version of this story for another pairing" }, file: { type: "string", description: 'pack file, default "<id>.json" (a version goes into its main story\'s file)' },
     pack_name: { type: "string", description: "display name of a new pack" }, author: { type: "string", description: "the author of a new pack" }, language: LANGUAGE, allow_errors: ALLOW },
   ["pack"],
@@ -36,6 +39,8 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
     const ex = { pack: "my-stories", id: "mymod-evening-walk", title: "An evening walk", pairing: "MF", partner: "Lydia", start_scene: "OStim2PStandingApartMF", lines: [{ who: "lydia", text: "You're quiet tonight, {player}." }] };
     const cc = D.CheckCore(), S = await D.scenes();
     if (a.public !== undefined && typeof a.public !== "boolean") throw new UserError("public must be true or false", 'use "public": true for nearby witnesses', ex);
+    if (a.watch !== undefined && typeof a.watch !== "boolean") throw new UserError("watch must be true or false", 'use "watch": true for a watch story', ex);
+    if (a.cast !== undefined && !isObj(a.cast)) throw new UserError("cast must be an object", 'use "cast": {"guide": {}, "scout": {}}', ex);
     let slots = null;
     if (a.pairing != null) { const e = cc.pairingError(a.pairing); if (e) throw new UserError("pairing: " + e, 'use "MF", "FF", "MM", "M" (the player alone), "MFF", or [{"sex":"F"},{"type":"troll"}]', ex); slots = cc.pairingSlots(a.pairing); }
     const start = a.start_scene ? sceneId(S, a.start_scene, "start_scene", ex) : null;
@@ -55,6 +60,8 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
         if (scripts[id]) throw new UserError(`the pack already has '${id}'`, "pick another id", ex);
         const v = { versionOf: main, pairing: a.pairing };
         if (a.public !== undefined) v.public = a.public;
+        if (a.watch !== undefined) v.watch = a.watch;
+        if (a.cast !== undefined) v.cast = a.cast;
         if (start) {
           v.start = sb; v.beats = { [sb]: { scene: start, say: lines(Object.assign({}, scripts, { [id]: v }), id, a.lines, ex), end: true } };
           if (!v.beats[sb].say.length) v.beats[sb].say = [{ who: "narrator", text: "TODO: write the opening line." }];
@@ -72,6 +79,8 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
       if (!start) did.push(`start scene: ${scene} (picked: give start_scene to choose)`);
       const s = { title };
       if (a.public !== undefined) s.public = a.public;
+      if (a.watch !== undefined) s.watch = a.watch;
+      if (a.cast !== undefined) s.cast = a.cast;
       let p = a.pairing;
       if (p == null) { p = cc.pairingValue(cc.sceneSlots(S.checkMap[scene]).map((x) => ({ type: x.type, sex: x.sex }))); if (p != null) did.push(`pairing ${j(p)} (${cc.pairingName(p)}), from the start scene's slots`); }
       if (p != null) s.pairing = p;
@@ -79,7 +88,7 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
       if (ch) {
         let role = a.role ? String(a.role).trim() : String(ch.name || "partner").split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9_-]/g, "");
         if (!/^[a-z][a-z0-9_-]*$/.test(role) || cc.WHO.test(role)) role = "companion";
-        s.cast = { [role]: { id: ch.id } };
+        s.cast = { ...s.cast, [role]: { id: ch.id } };
         did.push(`cast: '${role}' is ${ch.name || ch.id} (${ch.id}); lines use "who": "${role}" and {${role}}`);
       }
       // a start scene on furniture: the story plays there (one story, one furniture; docs/reference.md section 10)

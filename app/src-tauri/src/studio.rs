@@ -389,7 +389,7 @@ fn output_error(e: io::Error) -> Reply {
 }
 
 /// POST /api/studio/export { dir, name, questFiles? }: publish the saved pack and its built plugin together.
-pub fn export(l: &Layout, j: &Value, scene_assets: Option<&Path>) -> Reply {
+pub fn export(l: &Layout, j: &Value, scene_assets: Option<&Path>, mut origins: Option<&mut crate::gameindex::ActorOrigins>) -> Reply {
     let rel = j.get("dir").and_then(Value::as_str).unwrap_or("");
     let name = j.get("name").and_then(Value::as_str).unwrap_or("");
     let Some((d, _)) = studio_dir(l, rel).filter(|(d, _)| d.is_dir()) else { return err(404, "no such pack", None) };
@@ -474,7 +474,16 @@ pub fn export(l: &Layout, j: &Value, scene_assets: Option<&Path>) -> Reply {
     // The authoring model keeps the meeting editor settings. The game reads the generated
     // onEnd.globals effects and the plugin conditions, so the published JSON follows core's schema.
     let mut runtime_quests = Value::Object(quests.clone());
-    let mut runtime_changed = false;
+    let mut runtime_changed = origins.as_mut().is_some_and(|o| o.quests(&mut runtime_quests));
+    if let Some(origins) = origins {
+        for (file, stories) in &mut files {
+            if origins.stories(stories) {
+                if let Err(e) = fs::write(dst.join(file), pretty(&Value::Object(stories.clone()))) {
+                    return output_error(e);
+                }
+            }
+        }
+    }
     for quest in runtime_quests.get_mut("quests").and_then(Value::as_object_mut).into_iter().flat_map(|q| q.values_mut()) {
         for start in quest.get_mut("starts").and_then(Value::as_array_mut).into_iter().flatten() {
             if let Some(start) = start.as_object_mut() {
@@ -875,7 +884,7 @@ mod tests {
         ] } } });
         fs::write(pack.join("quests.json"), pretty(&quests)).unwrap();
 
-        let (status, response) = export(&layout, &json!({ "dir": "my-packs/test-pack", "name": "Test Pack" }), None);
+        let (status, response) = export(&layout, &json!({ "dir": "my-packs/test-pack", "name": "Test Pack" }), None, None);
         assert_eq!(status, 200, "{response}");
         let folder = Path::new(response["path"].as_str().unwrap());
         let published: Value = serde_json::from_slice(&fs::read(folder.join("OStimVN/scripts/test-pack/quests.json")).unwrap()).unwrap();

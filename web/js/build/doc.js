@@ -756,7 +756,7 @@
           const current = CheckCore.effective(all, story);
           const slots = CheckCore.seatedSlots(all, story, Store.state.scenes);
           if (slots) {
-            if (input.checked) {
+            if (input.checked && slots.length > CheckCore.castRoles(current).length) {
               const roles = BuildUtil.positionRoles(current, true);
               const opening = CheckCore.sceneSlots(CheckCore.firstScene(current, Store.state.scenes)?.[1]);
               const seating = BuildUtil.castSeating(current, roles, opening, BuildUtil.questSpeaker(current, sid));
@@ -767,7 +767,7 @@
                 const pairing = BuildUtil.authoredPairing(slots.filter((_, i) => i !== index));
                 if (pairing == null) delete story.pairing; else story.pairing = pairing;
               }
-            } else {
+            } else if (!input.checked) {
               story.pairing = BuildUtil.authoredPairing([{ type: "npc", sex: "*" }, ...slots]);
             }
           }

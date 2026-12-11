@@ -235,6 +235,7 @@ function topGroups(fd, start, want) {
     const h = readAt(fd, pos, 24);
     if (h.toString("latin1", 0, 4) !== "GRUP") break;
     const size = h.readUInt32LE(4), label = h.toString("latin1", 8, 12);
+    if (size < 24 || pos + size > total) break;
     if (want.has(label)) out.push({ label, buf: readAt(fd, pos + 24, size - 24) });
     pos += size;
   }
@@ -246,7 +247,12 @@ function walk(buf, fn, stack) {
   stack = stack || [];
   while (o + 24 <= buf.length) {
     const type = buf.toString("latin1", o, o + 4), size = buf.readUInt32LE(o + 4);
-    if (type === "GRUP") { walk(buf.subarray(o + 24, o + size), fn, stack.concat([{ type: buf.readUInt32LE(o + 12), label: buf.readUInt32LE(o + 8) }])); o += size; continue; }
+    if (type === "GRUP") {
+      if (size < 24 || o + size > buf.length) break;
+      walk(buf.subarray(o + 24, o + size), fn, stack.concat([{ type: buf.readUInt32LE(o + 12), label: buf.readUInt32LE(o + 8) }]));
+      o += size;
+      continue;
+    }
     const flags = buf.readUInt32LE(o + 8), fid = buf.readUInt32LE(o + 12);
     const at = o + 24;
     fn(type, fid, () => recordSubs(buf, at, size, flags), stack);
@@ -355,6 +361,41 @@ function pluginFiles(src) {
   for (const L of layers) for (const [k, f] of L.files) if (/\.(esm|esp|esl)$/.test(k) && !where.has(k)) where.set(k, f);
   const order = loadOrder(src, new Set(where.keys()));
   return { layers, order, where };
+}
+
+/** Resolve old actor IDs using the named plugin's records and TES4 master table. */
+function actorOrigins(src) {
+  if (!src || src.snapshot) return (id) => id;
+  const { where } = pluginFiles(src);
+  const resolved = new Map();
+  return (id, placed = false) => {
+    const match = typeof id === "string" && /^([^|]+)\|([0-9a-f]{6})$/i.exec(id);
+    const file = match && where.get(match[1].toLowerCase());
+    if (!file) return id;
+    const key = id.toLowerCase() + (placed ? ":ref" : ":base");
+    if (!resolved.has(key)) {
+      let fd, owner;
+      try {
+        fd = fs.openSync(file, "r");
+        const hd = header(fd);
+        if (hd?.masters.length) {
+          const local = parseInt(match[2], 16), owners = new Set();
+          const groups = new Set(placed ? ["CELL", "WRLD"] : ["NPC_"]);
+          for (const g of topGroups(fd, hd.end, groups)) walk(g.buf, (type, fid) => {
+            if (type === (placed ? "ACHR" : "NPC_") && (fid & 0xffffff) === local) owners.add(fid >>> 24);
+          });
+          if (owners.size === 1) owner = hd.masters[owners.values().next().value];
+          if (owner) owner += "|" + hex6(local);
+        }
+      } catch (e) {
+        // Without the original record, keep the ID supplied by the author.
+      } finally {
+        if (fd !== undefined) fs.closeSync(fd);
+      }
+      resolved.set(key, owner);
+    }
+    return resolved.get(key) || id;
+  };
 }
 
 function build(src, opts = {}) {
@@ -487,7 +528,7 @@ function query(src, kind, a) {
   return { source, warning, list: f(ix, a.query || "", limit) };
 }
 
-module.exports = { build, query, sourceOf, characters, places, quests, dialogue, layersOf, loadOrder, pluginFiles, readPlugin, parseStrings, lz4Frame, score, VERSION };
+module.exports = { build, query, sourceOf, characters, places, quests, dialogue, layersOf, loadOrder, pluginFiles, readPlugin, parseStrings, lz4Frame, score, VERSION, actorOrigins };
 
 // ---------------------------------------------------------------- command line (by hand)
 //   node tools/lib/game-index.js build

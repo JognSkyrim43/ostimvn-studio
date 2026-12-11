@@ -252,13 +252,19 @@ function fixtureCharacters() {
 }
 /** characters: the game's DLL web server when the game runs, else the preview server's mock, else the mock's fixture */
 async function characters(q, limit) {
+  const normalize = (c) => {
+    const id = actorOrigin(c.id), ref = actorOrigin(c.ref, true);
+    return id === c.id && ref === c.ref ? c : {
+      ...c, id, plugin: id.split("|")[0], formId: id.split("|")[1], ...(ref ? { ref } : {}),
+    };
+  };
   if (SNAPSHOT) {
     const { list } = SNAPSHOT.read("characters.json");
-    return { source: SNAPSHOT.context().source, list: GI.characters({ npcs: list }, q, limit || 50) };
+    return { source: SNAPSHOT.context().source, list: GI.characters({ npcs: list.map(normalize) }, q, limit || 50) };
   }
   const qs = `?q=${encodeURIComponent(q || "")}&limit=${limit || 50}`;
   for (const [url, label] of [[GAME_URL, "the game (OStimVN.dll web server)"], [SERVE_URL, "the Studio server's mock (tools/ui-serve.ps1, the app)"]]) {
-    try { const list = await getJson(url + "/api/characters" + qs, 700); if (Array.isArray(list)) return { source: label, list }; } catch (e) { /* next */ }
+    try { const list = await getJson(url + "/api/characters" + qs, 700); if (Array.isArray(list)) return { source: label, list: list.map(normalize) }; } catch (e) { /* next */ }
   }
   const s = String(q || "").toLowerCase();
   const list = fixtureCharacters().filter((c) => (s ? c.name.toLowerCase().includes(s) || c.id.toLowerCase().includes(s) : c.unique));
@@ -269,6 +275,15 @@ async function characters(q, limit) {
 
 const GI = require(path.join(ROOT, "tools", "lib", "game-index.js"));
 const GAME_SRC = GI.sourceOf(CONFIG);
+let actorOrigins, originsAt = 0;
+function actorOrigin(id, placed) {
+  if (typeof id !== "string" || !id.includes("|")) return id;
+  if (!actorOrigins || Date.now() - originsAt >= 120000) {
+    actorOrigins = GI.actorOrigins(GI.sourceOf(CONFIG, { live: true }));
+    originsAt = Date.now();
+  }
+  return actorOrigins(id, placed);
+}
 /** the load order's characters ("npc"), places, quests or dialogue: { source, list } (dialogue: { source, total, lines }) */
 async function gameIndex(kind, a) { return GI.query(GAME_SRC, kind, a); }
 /** "<plugin>|<6 hex>" -> the console's form id in this load order (tools/lib/console-ids.js), or null */
@@ -369,6 +384,11 @@ function loadPack(dir) {
     try {
       const data = parseJson(text);
       if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error('not a JSON object { "<script id>": script }');
+      for (const s of Object.values(data)) {
+        for (const role of Object.values(s?.cast || {})) {
+          if (typeof role?.id === "string") role.id = actorOrigin(role.id);
+        }
+      }
       files[f] = { text, data };
       for (const [id, s] of Object.entries(data)) { scripts[id] = s; owner[id] = f; }
     } catch (e) { broken[f] = e.message; }
@@ -479,7 +499,12 @@ function parseJsonSafe(t) { try { return t == null ? {} : parseJson(t) || {}; } 
     file changed on disk since it was loaded. -> [file names written] */
 function savePack(pack, changed, newFile) {
   if (!writable(pack.dir)) throw new UserError(`the pack '${pack.rel}' is outside the folders this server writes (${ISOLATED() ? STUDIO_DIR() + "/" : "scripts/, out/, examples/<mod>/OStimVN/scripts/"})`, "copy the story into a pack under out/studio/ with write_story, or open a pack outside the repo with open_pack {\"path\": \"<absolute folder>\"}");
-  return saveScriptFiles(pack, changed, newFile);
+  const written = saveScriptFiles(pack, changed, newFile);
+  if (Object.values(changed).some((story) => story?.watch === true) && !(pack.meta.api >= 3)) {
+    const meta = readJson(path.join(pack.dir, "pack.json"));
+    if (meta && !(meta.api >= 3)) saveMeta(pack.dir, { ...meta, api: 3 });
+  }
+  return written;
 }
 
 function saveReview(pack, changed, explicitPath) {
@@ -537,7 +562,26 @@ const packMeta = (dir) => readJson(path.join(dir, "pack.json"));
 function loadQuests(dir) {
   const f = questFile(dir);
   if (!fs.existsSync(f)) return null;
-  try { return parseJson(readText(f)); }
+  try {
+    const model = parseJson(readText(f));
+    for (const npc of Object.values(model?.npcs || {})) {
+      if (typeof npc?.id === "string") npc.id = actorOrigin(npc.id);
+      if (typeof npc?.ref === "string") npc.ref = actorOrigin(npc.ref, true);
+    }
+    const normalizeSummons = (owner) => {
+      for (const summon of [].concat(owner?.summon || [])) {
+        if (typeof summon?.base === "string") summon.base = actorOrigin(summon.base);
+      }
+    };
+    for (const quest of Object.values(model?.quests || {})) {
+      for (const start of Array.isArray(quest?.starts) ? quest.starts : []) {
+        normalizeSummons(start);
+        normalizeSummons(start?.onEnd);
+        Object.values(start?.endings || {}).forEach(normalizeSummons);
+      }
+    }
+    return model;
+  }
   catch (e) { throw new UserError(`${relOf(f)} does not load: ${e.message}`, "fix it in a text editor (the tools never overwrite a file that doesn't load)"); }
 }
 /** writes pack.json whole (the main language, the translation record) */
