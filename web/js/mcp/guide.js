@@ -118,6 +118,26 @@ What you want -> the built-in for it
   player gets the place the lines describe.
 - Remember a choice for a later story -> "sets" on the choice, requires.flags on the later story.
 
+Watch from a seat, and swap places (API 5; the pack's api is raised when you save)
+- A watch story can seat the player in a chair or on a bench near the actors, in a one-actor scene of their own:
+  edit_story {"set": {"setup": {..., "seat": {"who": "player", "furniture": "chair",
+  "scene": {"M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF"}}}}}. furniture "chair" tries a bench when no
+  chair is free; "bench" only a bench (chair scenes play on benches, bench scenes not on chairs); "none" = standing.
+  find_scenes {"seat": "M"} finds seat scenes. Optional: "undress", "required": true (no free seat ends the story;
+  default: the player stays standing and it plays as a plain watch), "radius".
+- The camera shows the actors by default (focus "main"). A beat with "focus": "seat" turns it to the player on the
+  seat; it holds until a beat sets "focus": "main" again. The player can switch it too (a button and a key).
+- A beat "seat" moves the seat: {"seat": {"scene": {"M": ..., "F": ...}, "speed": 1, "climax": "now", "undress": "all"}}.
+  The scene carries forward; speed, climax, undress and dress happen once. Lines, faces and climax for "player"
+  are allowed in a watch story only with a player seat.
+- Swap places: one of the actors gets up and takes the player's seat, and the player takes their place in the scene.
+  new_story {"pack": "my-stories", "swap_to": {"from": "mymod-watch", "role": "farkas", "beat": "swap"}} makes the
+  story that goes on (the same cast, setup.seat.who "farkas", trigger "quest") and gives the watch's end beat
+  "then": {"story": "mymod-watch-swap", "swap": "farkas"}. That story is a normal player story; "who": "farkas" speaks
+  from the seat, and its beat "seat" moves farkas. Its pairing is for a player of farkas's sex; check asks for a
+  version for the other sex (without it the swap is refused for them and the beat stays). would_play shows "seat" and
+  "swap" for both outcomes. There is no swap back.
+
 Furniture and chains
 - One story plays on one kind of furniture: edit_story {"set": {"setup": {"furniture": {"type": "bed"}}}}. Every beat
   then uses scenes for it (standing scenes also play on a bed). find_scenes {"furniture": "chair"} finds them.

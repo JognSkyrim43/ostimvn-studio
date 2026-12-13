@@ -25,6 +25,7 @@ To use a recipe:
 | 9 | A portrait pack | `examples/custom-follower` (Ingrid's portraits) |
 | 10 | A flame atronach (creature versions per player sex, one named creature, a solo stand-in; Requires OCreatures) | `examples/ember-flame-atronach` |
 | 11 | A story on a bench, standing when there is none (furniture fallback) | `examples/jenassa-showcase` |
+| 12 | Watch from a seat, then swap places (API 5) | `ostimvn-core/tests/packs/ostimvn-dev` (`osvdev-watch-seat.json`, `osvdev-watch-swap.json`) |
 
 The tutorial's finished story (`examples/tutorial-first-story`) shows a character cast, an FF version and a
 fallback in one file. Solo stories (the player alone): `ostimvn-core/docs/api.md`, "Solo stories", and the dev test
@@ -1033,6 +1034,77 @@ warn  script 'jenassa-showcase-hearth-standing' beat 'close': scene 'OARE_Standi
 warn  script 'jenassa-showcase-hearth-standing' beat 'embers': scene 'OARE_StandingHolding' is from an animation pack, not base OStim: add a "fallback" base scene so this beat can change scenes without the pack
 4 scripts, 126 texts
 OK (4 warning(s))
+```
+
+## 12. Watch from a seat, then swap places
+
+From OStim VN's own dev tests (`ostimvn-core/tests/packs/ostimvn-dev`, `osvdev-watch-seat.json` and
+`osvdev-watch-swap.json`). The fields: `docs/reference.md` section 10, "Watch from a seat, and swap places".
+
+**The seat.** A watch story with `setup.seat`: the player sits in a chair (a bench when no chair is free) near Farkas
+and Lydia, in a one-actor scene for their sex. The camera starts on the actors (`focus` `main` is the default); a beat
+with `"focus": "seat"` turns it to the player, and a later `"focus": "main"` turns it back. A beat `seat` moves the
+seat: `{"speed": 1}`, or `{"climax": "now"}` for the player's climax while the actors go on. With no free seat the
+player stands and the story plays as a plain watch (`"required": false`).
+
+**The swap.** The end beat `swap` has `"then": {"story": "osvdev-watch-swap-to", "swap": "farkas"}`: Farkas gets up
+and takes the chair, and the player takes his place. `osvdev-watch-swap-to` is a player story with the same cast,
+`setup.seat.who` `farkas` (his seat scene by his sex) and pairing `MF`: Lydia plus the player in Farkas's slot. A male
+player fits that slot, so OStim keeps the scene (same node). The FF story `osvdev-watch-swap-ff` shows the other case:
+a male player in Aela's place needs an MF next story, so the scene is rebuilt in its opening scene.
+
+In the Studio: Story settings → Seat (Who sits, furniture, the M and F opening scenes, clothes, "Only start if a seat
+is free"); each scene step's Seat row (scene, speed, Climax now, clothes, Camera shows); the end beat's destination
+"Swap places · farkas takes the seat · Create another story…". MCP: `new_story {"swap_to": {"from":
+"osvdev-watch-swap", "role": "farkas", "beat": "swap"}}` makes the next story and links the beat.
+
+`osvdev-watch-swap.json` (lines shortened):
+
+```json
+{
+  "osvdev-watch-swap": {
+    "watch": true, "pairing": "MF",
+    "cast": { "farkas": { "id": "Skyrim.esm|01A692" }, "lydia": { "id": "Skyrim.esm|0A2C8E" } },
+    "setup": { "positions": ["farkas", "lydia"], "undress": false,
+               "seat": { "who": "player", "furniture": "chair", "radius": 1500, "required": false,
+                         "scene": { "M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF" } } },
+    "start": "door",
+    "beats": {
+      "door": { "scene": "OStim2PStandingHugMF", "say": [ "..." ], "choices": [ "...", "..." ] },
+      "swap": { "say": [ "..." ], "end": true, "then": { "story": "osvdev-watch-swap-to", "swap": "farkas" } }
+    }
+  },
+  "osvdev-watch-swap-to": {
+    "trigger": "test", "pairing": "MF",
+    "cast": { "player": { "id": "player" }, "lydia": { "id": "Skyrim.esm|0A2C8E" }, "farkas": { "id": "Skyrim.esm|01A692" } },
+    "setup": { "positions": ["player", "lydia"], "furniture": false,
+               "seat": { "who": "farkas", "furniture": "chair", "scene": { "M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF" } } },
+    "start": "hello",
+    "beats": {
+      "hello": { "scene": "OStim2PStandingHugMF", "say": [ "..." ], "next": "seat" },
+      "seat":  { "seat": { "speed": 1 }, "say": [ "..." ], "next": "bye" },
+      "bye":   { "scene": "OStim2PStandingApartMF", "say": [ "..." ], "end": true }
+    }
+  }
+}
+```
+
+Test in game: `OSVCall watch osvdev-watch-seat` and `OSVCall watch osvdev-watch-swap` near a chair (Breezehome);
+`OSVCall focus main|seat` is the player's camera switch. In the Studio's Play mode, "a free chair or bench is near"
+under Game state turns the seat off.
+
+Checker (the pack needs `"api": 5`; the swap warnings are on purpose: these tests are for a male player, and
+`nofit` tests a refusal):
+
+```
+node tools/check-scripts.js <a folder with pack.json, osvdev-watch-seat.json, osvdev-watch-swap.json>
+warn  script 'osvdev-watch-seat-join' beat 'hello': scene 'Billyy3pffmstand-1' is from an animation pack, not base OStim: add a "fallback" base scene so this beat can change scenes without the pack
+warn  script 'osvdev-watch-swap' beat 'swap' then: swap: no version of 'osvdev-watch-swap-to' is for a female player in farkas's place (Woman + Woman): for them the swap is refused and the beat stays. Add a version for that pairing
+warn  script 'osvdev-watch-swap' beat 'nofit' then: swap: no version of 'osvdev-watch-swap-nofit' is for a male player in farkas's place (Woman + Man): for them the swap is refused and the beat stays. Add a version for that pairing
+warn  script 'osvdev-watch-swap-ff' beat 'swap' then: swap: no version of 'osvdev-watch-swap-ff-to' is for a female player in aela's place (Woman + Woman): for them the swap is refused and the beat stays. Add a version for that pairing
+warn  pack 'ostimvn-dev': Scene assets: Billyy3pffmstand-1 uses a male body animation. Use a compatible male body setup or choose another scene. Declare it in pack.json requires.
+7 scripts, 75 texts; translated: ru 23/75
+OK (5 warning(s))
 ```
 
 ## She remembers

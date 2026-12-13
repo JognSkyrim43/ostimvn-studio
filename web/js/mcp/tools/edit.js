@@ -19,12 +19,58 @@ function defaultStart(S, slots) {
   return c.length ? c[0].id : null;
 }
 
+/** new_story "swap_to": the player story that goes on after a swap (docs/reference.md section 10, Swap places): the
+    watch's cast, its pairing (the player in the leaver's slot, so the same sexes), setup.seat.who = the leaver with
+    the watch's seat; optionally links the watch's end beat. The Studio's "Swap places · Create another story…" (build.js swapTo) */
+function swapStory(scripts, pack, a, start, sb, ex) {
+  const cc = D.CheckCore(), sw = a.swap_to;
+  const sex = Object.assign({}, ex, { swap_to: { from: "mymod-watch", role: "farkas", beat: "swap" } });
+  delete sex.version_of;
+  if (!isObj(sw)) throw new UserError('swap_to must be {"from": "<watch story>", "role": "<cast role>"}', "role: who gets up and takes the player's seat", sex);
+  const from = String(sw.from || "").trim(), role = String(sw.role || "").trim();
+  if (!isObj(scripts[from])) throw new UserError(`no story '${from}' in ${pack.rel}`, `use one of: ${Object.keys(scripts).filter((k) => isObj(scripts[k]) && scripts[k].watch).join(", ") || "(no watch story)"}`, sex);
+  const w = cc.effective(scripts, scripts[from]);
+  if (!w.watch || !cc.playerSeat(w)) throw new UserError(`'${from}' is not a watch story with a seat for the player`, 'give it one: edit_story {"set": {"setup": {..., "seat": {"who": "player", "furniture": "chair", "scene": {"M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF"}}}}}', sex);
+  const roles = cc.castRoles(w);
+  if (!roles.includes(role)) throw new UserError(`'${role}' is not a cast role of '${from}'`, `use one of: ${roles.join(", ")}`, sex);
+  const main = scripts[from].versionOf || from;
+  let id = a.id ? String(a.id).trim() : "";
+  if (!id) { id = `${main}-swap`; for (let n = 2; scripts[id]; n++) id = `${main}-swap-${n}`; }
+  if (!STORY_ID.test(id)) throw new UserError(`id '${id}' is not a story id`, "lower-case letters, digits and -", sex);
+  if (scripts[id]) throw new UserError(`the pack already has '${id}'`, "pick another id, or link it with edit_beat {\"set\": {\"then\": {\"story\": ..., \"swap\": ...}}}", sex);
+  const seat = cc.seatOf(w) || {};
+  const s = { title: a.title || (txt(w.title, mainOf(pack)) || from) + " · Swap places", trigger: "quest" };
+  if (w.cast) s.cast = clone(w.cast);
+  if (w.pairing != null) s.pairing = clone(w.pairing);
+  s.setup = { seat: { who: role, furniture: cc.seatFurniture(seat) === "bench" ? "bench" : "chair" } };
+  if (seat.scene != null) s.setup.seat.scene = clone(seat.scene);
+  if (w.setup && w.setup.furniture != null) s.setup.furniture = clone(w.setup.furniture);
+  s.start = sb;
+  const say = lines(Object.assign({}, scripts, { [id]: s }), id, a.lines, sex);
+  if (!say.length) say.push({ who: "narrator", text: "TODO: write the first line after the swap." });
+  say.forEach(ReviewKey.assignId);
+  s.beats = { [sb]: Object.assign(start ? { scene: start } : {}, { say, end: true }) };
+  const changed = { [id]: s }, did = [`made '${id}': the story after ${role} takes the player's seat (the same cast, ${cc.pairingName(s.pairing)} with the player in ${role}'s place; trigger "quest": only the swap starts it)`];
+  if (!start) did.push("its first beat has no scene: the scene that plays goes on (give start_scene for a scene of its own; a rebuild opens in it)");
+  if (sw.beat != null) {
+    const bid = String(sw.beat).trim(), wb = isObj(scripts[from].beats) ? scripts[from].beats[bid] : null;
+    if (!isObj(wb)) throw new UserError(`'${from}' has no beat '${bid}'`, `beats: ${Object.keys(scripts[from].beats || {}).join(", ")}`, sex);
+    if (wb.next != null) throw new UserError(`'${bid}' goes on to '${nextText(wb.next)}': a swap ends the watch`, "link the watch's last beat, or a beat a choice leads to", sex);
+    delete wb.choices; delete wb.prompt; wb.end = true; wb.then = { story: id, swap: role };
+    changed[from] = scripts[from];
+    did.push(`'${from}' beat '${bid}' now ends with the swap (then: {"story": "${id}", "swap": "${role}"})`);
+  } else did.push(`link it: edit_beat {"story": "${from}", "beat": "<end beat>", "set": {"end": true, "then": {"story": "${id}", "swap": "${role}"}}}`);
+  return { changed, file: pack.owner[from], did, focus: Object.keys(changed),
+    next: `write what happens after the swap: add_beat {"pack": "${pack.rel}", "story": "${id}", "id": "<next>", "after": "${sb}", ...} ("who": "${role}" speaks from the seat; a beat "seat" moves them); then check {"pack": "${pack.rel}", "story": "${from}"}` };
+}
+
 tool("new_story", "Make a new story (or a version of one for other actors) from a template: one start beat that ends, already valid. The pack is made when it doesn't exist (a plain name goes to out/studio/<name>).\n" +
   'Example: {"pack": "my-stories", "id": "mymod-evening-walk", "title": "An evening walk", "pairing": "MF", "partner": "Lydia", "start_scene": "OStim2PStandingApartMF", "start_beat": "meet", "lines": [{"who": "lydia", "text": "You\'re quiet tonight, {player}."}]}\n' +
   'partner: a character name or id ("Lydia", "Skyrim.esm|0A2C8E"); she becomes a cast role (role: "lydia") that lines can use as "who". Leave it out for a story with any partner (lines then use "partner").\n' +
   'For a watch story, set "watch": true and name every cast role in "cast", for example {"lydia": {"id": "Skyrim.esm|0A2C8E"}, "flame": {}}. The pairing counts only the actors in the scene.\n' +
   'Version: {"pack": "my-stories", "version_of": "mymod-evening-walk", "pairing": "FF", "start_scene": "<a scene for two women>"} copies the main story\'s beats when start_scene is left out.\n' +
-  "Without start_scene a scene that fits the pairing is picked (no furniture, base OStim and standing first); without pairing it is taken from the start scene's slots.",
+  "Without start_scene a scene that fits the pairing is picked (no furniture, base OStim and standing first); without pairing it is taken from the start scene's slots.\n" +
+  `Swap places (a seated watch, API 5): {"pack": "my-stories", "swap_to": {"from": "mymod-watch", "role": "farkas", "beat": "swap"}} makes the story that goes on after farkas takes the player's seat: the same cast, the pairing of the watch (the player in farkas's place), "setup.seat.who": "farkas" with the watch's seat scene, and links the watch's end beat "beat" to it ("then": {"story", "swap"}). Without start_scene its first beat keeps the scene that plays. A player of the other sex needs a version (check says which).`,
   { pack: P, id: { type: "string", description: 'new story id, lower-case kebab-case, prefixed with your mod: "mymod-evening-walk"' }, title: TEXT, pairing: PAIRING,
     partner: { type: "string", description: 'a character name or id for the cast ("Lydia"); list_characters finds them. Leave out for any partner' }, role: { type: "string", description: "the cast role name for partner (default: the name's first word, lower case)" },
     start_scene: { type: "string", description: "the first beat's OStim scene id (find_scenes); not a transition. Left out: a standing scene that fits is picked" }, start_beat: { type: "string", description: 'the first beat\'s id, default "start"' }, lines: LINES,
@@ -32,7 +78,9 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
     public: { type: "boolean", description: "true when nearby witnesses should stay. Versions inherit it by default." },
     watch: { type: "boolean", description: "true for a story the player watches. Versions inherit it." },
     cast: { type: "object", description: 'cast roles, each with an optional character id, e.g. {"lydia":{"id":"Skyrim.esm|0A2C8E"},"flame":{}}' },
-    version_of: { type: "string", description: "make a version of this story for another pairing" }, file: { type: "string", description: 'pack file, default "<id>.json" (a version goes into its main story\'s file)' },
+    version_of: { type: "string", description: "make a version of this story for another pairing" },
+    swap_to: { type: "object", description: 'make the next story of a swap: {"from": "<watch story>", "role": "<the cast role who takes the seat>", "beat": "<the end beat of the watch to link>" (optional)}',
+      properties: { from: { type: "string" }, role: { type: "string" }, beat: { type: "string" } } }, file: { type: "string", description: 'pack file, default "<id>.json" (a version goes into its main story\'s file)' },
     pack_name: { type: "string", description: "display name of a new pack" }, author: { type: "string", description: "the author of a new pack" }, language: LANGUAGE, allow_errors: ALLOW },
   ["pack"],
   async (a) => {
@@ -50,6 +98,7 @@ tool("new_story", "Make a new story (or a version of one for other actors) from 
     if (!BEAT_ID.test(sb)) throw new UserError(`start_beat '${sb}' is not a beat id`, 'use letters, digits, _ and - (e.g. "meet")', ex);
     return edit(a, ex, (scripts, pack) => {
       const did = [];
+      if (a.swap_to != null) return swapStory(scripts, pack, a, start, sb, ex);
       if (a.version_of) {
         const main = String(a.version_of).trim();
         if (!isObj(scripts[main])) throw new UserError(`no story '${main}' in ${pack.rel}`, `use one of: ${Object.keys(scripts).join(", ") || "(none)"}`, { pack: pack.rel, version_of: "mymod-evening-walk", pairing: "FF" });
@@ -158,8 +207,13 @@ const BEAT_EXTRAS = 'Optional extras, only if the story wants them (each runs wh
   '- expression: a face (kiss, moan...); excitement: 0-100; climax: "hold", "allow" or "now"\n' +
   '- equip / unequip: an OStim object (strapon, light, book...); mute: true / false\n' +
   '- onClimax: {"<who>": "<beat>"} goes to that beat when they climax and cuts Back history; sequence: an OStim sequence id instead of a scene\n' +
-  '- noBack: true makes this beat the earliest one Back can reach';
+  '- noBack: true makes this beat the earliest one Back can reach\n' +
+  '- seat / focus (a seated watch, API 5): the seat scene, speed, climax "now", undress / dress; focus "main" (the actors, default) or "seat" (the player)';
 const NO_BACK = { type: "boolean", description: "true: this beat becomes the earliest beat Back can reach" };
+// a seated watch (API 5, docs/reference.md section 10): the seat thread's beat fields and the camera's focus
+const SEAT_BEAT = { anyOf: [{ type: "string" }, { type: "object" }],
+  description: 'a seated watch (setup.seat): the scene and actions of the seat from this beat on: {"scene": "<one-actor scene>" or {"M": "<id>", "F": "<id>"}, "speed": 1, "climax": "now", "undress": "all", "dress": "all"}; a string is short for {"scene": ...}. In the next story of a swap it is the actor who took the seat' };
+const FOCUS = { type: "string", enum: ["main", "seat"], description: 'a seated watch: what the camera shows from this beat on: "main" (the scene of the actors, the default) or "seat" (the player on the seat)' };
 // faces, excitement, climax, equip objects, moans, onClimax, sequence (view/js/actions.js, docs/reference.md 9d)
 const ACT_EX = { expression: { lydia: "kiss" }, excitement: { lydia: 60 }, climax: { player: "hold" }, equip: { lydia: "strapon" }, unequip: { lydia: "strapon" }, mute: { lydia: true } };
 const PER_ACTOR = (what) => ({ description: what + '; a bare value for everyone, or per actor {"lydia": ..., "player": ..., "everyone": ...}' });
@@ -186,6 +240,20 @@ function onClimax(v, beats, ex) {
 }
 function sequenceId(v, ex) {
   if (typeof v !== "string" || !D.CheckCore().Actions.NAME.test(v)) throw new UserError("sequence must be an OStim sequence id", ACT_SCHEMA.sequence.description, Object.assign({}, ex, { set: { sequence: "OCR_FM_CaressHug" } }));
+  return v;
+}
+
+function seatBeat(v, ex) {
+  const cc = D.CheckCore(), sx = Object.assign({}, ex, { seat: { scene: { M: "OStimChair1PSittingM", F: "OStimChair1PSittingF" }, speed: 1 } });
+  if (typeof v === "string") return v;
+  if (!isObj(v)) throw new UserError("seat must be a scene id or an object", SEAT_BEAT.description, sx);
+  for (const k of Object.keys(v)) if (!cc.SEAT_BEAT_KEYS.includes(k)) throw new UserError(`seat: '${k}' is not a seat field`, `fields: ${cc.SEAT_BEAT_KEYS.join(", ")}`, sx);
+  if (v.climax != null && v.climax !== "now") throw new UserError('seat.climax must be "now"', "the player (or the actor on the seat) climaxes when the beat shows", sx);
+  for (const k of ["undress", "dress"]) if (v[k] != null) clothes(v[k], "seat." + k, ex);
+  return v;
+}
+function focusOf(v, ex) {
+  if (v !== "main" && v !== "seat") throw new UserError('focus must be "main" or "seat"', FOCUS.description, Object.assign({}, ex, { focus: "seat" }));
   return v;
 }
 
@@ -281,7 +349,7 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
   BEAT_EXTRAS,
   { pack: P, story: STORY, id: { type: "string", description: 'new beat id, e.g. "talk"' }, after: { type: "string", description: "the beat it follows (it takes over that beat's next or end)" }, scene: SCENE,
     fallback: FALLBACK, lines: LINES, next: NEXT, end: { type: "boolean", description: "true: this beat ends the story" },
-    positions: POSITIONS, speed: SPEED, prompt: TEXT, sets: SETS, hold: { type: "number", description: "dev tests only: seconds to wait after the last line" }, undress: CLOTHES, dress: CLOTHES, ...ACT_SCHEMA, noBack: NO_BACK, move_to: MOVE, allow_errors: ALLOW, dry_run: DRY },
+    positions: POSITIONS, speed: SPEED, prompt: TEXT, sets: SETS, hold: { type: "number", description: "dev tests only: seconds to wait after the last line" }, undress: CLOTHES, dress: CLOTHES, ...ACT_SCHEMA, noBack: NO_BACK, seat: SEAT_BEAT, focus: FOCUS, move_to: MOVE, allow_errors: ALLOW, dry_run: DRY },
   ["pack", "story", "id"],
   async (a) => {
     const ex = { pack: "my-stories", story: "mymod-evening-walk", id: "talk", after: "meet", scene: "OStim2PStandingHoldingMF", lines: [{ who: "player", text: "Just thinking." }] };
@@ -304,6 +372,8 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
         b.noBack = a.noBack;
       }
       if (a.positions !== undefined) b.positions = a.positions;
+      if (a.seat != null) b.seat = seatBeat(a.seat, ex);
+      if (a.focus != null) b.focus = focusOf(a.focus, ex);
       if (a.undress != null) b.undress = clothes(a.undress, "undress", ex);
       if (a.dress != null) b.dress = clothes(a.dress, "dress", ex);
       for (const k of ["expression", "excitement", "climax", "equip", "unequip", "mute"]) if (a[k] != null) b[k] = actions(a[k], k, ex);
@@ -349,9 +419,10 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
 
 tool("edit_beat", "Change, rename or delete one beat.\n" +
   'Example: {"pack": "my-stories", "story": "mymod-evening-walk", "beat": "talk", "set": {"scene": "OStim2PStandingHugMF", "speed": 1}}\n' +
-  'Fields for "set": scene, positions, fallback, speed, say (all lines), next, end, then, choices, prompt, sets, test, hold, undress, dress, expression, excitement, climax, equip, unequip, mute, onClimax, sequence, noBack, leave, memory. Setting next, end or choices drops the other two.\n' +
+  'Fields for "set": scene, positions, fallback, speed, say (all lines), next, end, then, choices, prompt, sets, test, hold, undress, dress, expression, excitement, climax, equip, unequip, mute, onClimax, sequence, noBack, leave, memory, seat, focus. Setting next, end or choices drops the other two.\n' +
   'then (on an end beat): the same actors go on to another story, on other furniture: {"story": "mymod-by-the-fire", "furniture": "chair", "fallback": "mymod-standing-end"} (guide {"topic": "features"}, Furniture and chains).\n' +
   'leave: true on a watch story\'s end beat lets the NPCs carry on after the player leaves.\n' +
+  'Swap places (a seated watch, API 5): {"end": true, "then": {"story": "<next story>", "swap": "<cast role>"}}: that actor takes the seat of the player and the player takes their place; the next story has "setup.seat.who": that role (new_story "swap_to" makes it).\n' +
   'memory (on an end beat): what SkyrimNet NPCs remember when the story ends here, instead of the story\'s memory, so each route reports its own outcome: {"memory": "{lydia} turned {player} down at the Bannered Mare."}\n' +
   '"remove": ["fallback"]. "rename": "new-id" (links follow). "delete": true (only when no beat links to it).\n' +
   BEAT_EXTRAS,
@@ -385,6 +456,8 @@ tool("edit_beat", "Change, rename or delete one beat.\n" +
         if (k === "sets") sets(v, ex);
         if (k === "noBack" && typeof v !== "boolean") throw new UserError("noBack must be true or false", NO_BACK.description, Object.assign({}, ex, { set: { noBack: true } }));
         if (["expression", "excitement", "climax", "equip", "unequip", "mute"].includes(k)) actions(v, k, ex);
+        if (k === "seat") seatBeat(v, ex);
+        if (k === "focus") focusOf(v, ex);
         if (k === "onClimax") onClimax(v, beats, ex);
         if (k === "sequence") { sequenceId(v, ex); if (b.scene != null && !(a.remove || []).includes("scene")) did.push('note: the beat has a scene too; a sequence beat has none: "remove": ["scene"]'); }
         if (k === "next") { checkNext(v, beats, ex); delete b.end; delete b.choices; delete b.prompt; }
@@ -403,6 +476,13 @@ tool("edit_beat", "Change, rename or delete one beat.\n" +
           if (!isObj(v) || typeof v.story !== "string" || !v.story) throw new UserError('then needs {"story": "<story id>"}', "furniture (an OStim type: bed, chair, table...) and fallback (a story) are optional", Object.assign({}, ex, { set: { end: true, then: tex } }));
           if (!b.end && a.set.end !== true) throw new UserError(`'${bid}' is not an end beat: only a story's end leads on`, 'set "end": true with it', Object.assign({}, ex, { set: { end: true, then: tex } }));
           if (!scripts[v.story]) did.push(`note: '${v.story}' is not in this pack; it plays only when its pack is installed`);
+          if (v.swap != null) {
+            const sw = Object.assign({}, ex, { set: { end: true, then: { story: "mymod-watch-swap", swap: "farkas" } } });
+            if (v.join != null || v.furniture != null) throw new UserError("then.swap goes with neither join nor furniture", 'use {"story": "<next story>", "swap": "<role>"}', sw);
+            const es = cc.effective(scripts, s);
+            if (!es.watch || !cc.playerSeat(es)) throw new UserError("only a watch story with a seat for the player can swap places", 'give the story a seat first: edit_story {"set": {"setup": {..., "seat": {"who": "player", "furniture": "chair", "scene": {"M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF"}}}}}', sw);
+            if (!scripts[v.story]) did.push(`make the next story with new_story {"swap_to": {"from": "${id}", "role": "${v.swap}"}, "id": "${v.story}"}`);
+          }
         }
         if (k === "choices") {
           if (!Array.isArray(v) || !v.length) throw new UserError("choices must be a non-empty list", '[{"text": "Hug her", "next": "hug"}]; or use set_choice for one choice', ex);

@@ -117,7 +117,7 @@ const opts = D.checkOptions(S);
 
 // the checks themselves are in the Studio's shared checker
 let result;
-try { result = CheckCore.check(scripts, Object.assign(opts, { lines, packOf: (id) => packOf[id] || "", mainOf: (id) => langOf[id] || "en", requiresOf: (id) => requirementsOf[id] })); }
+try { result = CheckCore.check(scripts, Object.assign(opts, { lines, packOf: (id) => packOf[id] || "", mainOf: (id) => langOf[id] || "en", requiresOf: (id) => requirementsOf[id], apiOf: (id) => packOf[id] ? packApiOf[packOf[id]] || 1 : null })); }
 catch (e) { err("checker", "stopped on an unexpected value: " + (e && e.stack || e)); result = { items: [], langs: new Set(["en"]), texts: [] }; }
 for (const i of CheckCore.groupSceneAssets(result.items)) {
   (i.level === "error" ? err : warn)(i.where, i.msg);

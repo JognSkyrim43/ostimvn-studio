@@ -15,9 +15,10 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
   'positions (any of): missionary, cowgirl, doggystyle, standing, spooning, ... (scene_words lists them, with the real tag and action names). desc: "short" (default), "full" or "none".\n' +
   'Filters (all optional, combined): actors (count), pairing (fits in any order, as the game seats it; "in_order": true for exact slot order), types (["troll"]), furniture ("none", "bed", "chair", ...; subtypes count), ' +
   'actions (scene has all), actions_any, actions_within (every action of the scene is in the list; idle scenes too), tags, pack ("base" = base OStim), connects_from / connects_to (OStim moves), ' +
-  'fits_story ({"pack", "story"}: fits that story\'s actors and furniture), bed_safe (works on bed or floor: no furniture, every actor lying, kneeling or on all fours; lying first; for a story with Snap to nearby bed), previewed (has a 3D preview), include_transitions. Slots read "M + F"; a creature slot "troll" or "troll:F". Descriptions name the actors "the man", "the woman" in slot order.',
+  'fits_story ({"pack", "story"}: fits that story\'s actors and furniture), seat (true, "M" or "F": one-actor scenes for the seat of a seated watch, on a chair, or a bench with furniture "bench"), bed_safe (works on bed or floor: no furniture, every actor lying, kneeling or on all fours; lying first; for a story with Snap to nearby bed), previewed (has a 3D preview), include_transitions. Slots read "M + F"; a creature slot "troll" or "troll:F". Descriptions name the actors "the man", "the woman" in slot order.',
   { actors: { type: "integer", description: "number of actors" }, pairing: PAIRING, in_order: { type: "boolean", description: "true: the pairing in exact slot order" }, types: { type: "array", items: { type: "string" }, description: 'creature types the scene has, e.g. ["troll"] (list_actor_types)' },
     furniture: { type: "string", description: '"none", "bed", "chair", "bench", "table", ... (subtypes count)' },
+    seat: { anyOf: [{ type: "boolean" }, { type: "string", enum: ["M", "F"] }], description: 'scenes for the seat of a seated watch (setup.seat, or a beat "seat"): one actor on a chair (furniture "bench" for bench-only); "M" / "F" for that sex' },
     actions: { type: "array", items: { type: "string" }, description: 'the scene has all of these action types, e.g. ["kissing"] (scene_words lists them)' }, actions_any: { type: "array", items: { type: "string" }, description: "the scene has at least one of these action types" },
     actions_within: { type: "array", items: { type: "string" }, description: "every action of the scene is in this list (idle scenes too)" },
     tags: { type: "array", items: { type: "string" }, description: 'scene or actor tags it has, e.g. ["undressing"] (scene_words lists them)' }, pack: { type: "string", description: '"base" = base OStim, or part of an animation pack\'s name' },
@@ -39,7 +40,7 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
       add("pairing", (s) => (a.in_order ? cc.fitsSlots(a.pairing, cc.sceneSlots(s)) : !!cc.seatSlots(a.pairing, cc.sceneSlots(s))));
     }
     if (a.types) { const t = low(a.types); add("types", (s) => t.every((x) => s.actors.some((y) => (y.type || "npc") === x))); }
-    if (a.furniture) { const f = String(a.furniture).toLowerCase(); add("furniture", (s) => (f === "none" ? !s.furniture : !!s.furniture && cc.furnitureChildOf(s.furniture, f))); }
+    if (a.furniture && !a.seat) { const f = String(a.furniture).toLowerCase(); add("furniture", (s) => (f === "none" ? !s.furniture : !!s.furniture && cc.furnitureChildOf(s.furniture, f))); }
     if (a.actions) { const t = low(a.actions); add("actions", (s) => t.every((x) => s.actions.some((y) => y.type === x))); }
     if (a.actions_any) { const t = low(a.actions_any); add("actions_any", (s) => s.actions.some((y) => t.includes(y.type))); }
     if (a.actions_within) { const t = low(a.actions_within); add("actions_within", (s) => s.actions.every((y) => t.includes(y.type))); }
@@ -59,6 +60,7 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
       add("positions", (s) => (s.positions || []).some((x) => want.includes(x)));
     }
     if (a.bed_safe) add("bed_safe", (s) => cc.bedSafe(s));
+    if (a.seat) { const sx = a.seat === "M" || a.seat === "F" ? a.seat : "", sf = a.furniture && String(a.furniture).toLowerCase() === "bench" ? "bench" : "chair"; add("seat", (s) => !cc.seatSceneProblem(s, sf, sx)); }
     if (a.previewed != null) add("previewed", (s) => s.preview === !!a.previewed);
     if (a.connects_from) { const f = D.sceneOf(S, sceneId(S, a.connects_from, "connects_from", ex)); const set = new Set(movesOf(S, f).map((m) => m.id)); add("connects_from", (s) => set.has(s.id)); }
     if (a.connects_to) { const t = sceneId(S, a.connects_to, "connects_to", ex); add("connects_to", (s) => movesOf(S, s).some((m) => m.id === t)); }

@@ -984,6 +984,7 @@ async function furniture() {
   ok(r.isError && /one story plays on one furniture/.test(r.text), "add_beat refuses a bench scene in a bed story", r.text);
   await call("edit_story", { pack: PACK, story: "osvtest-bed", delete: true });
   await goingSomewhere();
+  await seatAndSwap();
   await readingHints();
   await jumpsAndRepeats();
 }
@@ -1030,6 +1031,38 @@ async function goingSomewhere() {
   r = await call("find_scenes", { fits_story: { pack: PACK, story: "osvtest-go" }, furniture: "bed", limit: 3 });
   ok(good(r) && /"other_furniture"/.test(r.text) && /move_to/.test(r.text), "find_scenes: scenes on other furniture point to move_to", r.text);
   for (const id of ["osvtest-go-bench-bed", "osvtest-go-bench", "osvtest-go"]) await call("edit_story", { pack: PACK, story: id, delete: true });
+}
+
+// a seated watch and swap places (API 5) through the tools, in a pack of its own (its pack.json is raised to api 5):
+// the seat survives the write, new_story swap_to makes the next story and links the end beat, beat seat / focus go
+// in, check is clean, and would_play's swap verdict follows the player's sex
+async function seatAndSwap() {
+  const SP = `out/mcp-seat-${process.pid}`;
+  try {
+    const seat = { who: "player", furniture: "chair", scene: { M: "OStimChair1PSittingM", F: "OStimChair1PSittingF" } };
+    let r = await call("write_story", { pack: SP, scripts: { "osvtest-seat": { title: "Seat", watch: true, pairing: "MF", trigger: "quest",
+      cast: { farkas: { id: "Skyrim.esm|01A692" }, lydia: { id: "Skyrim.esm|0A2C8E" } }, setup: { positions: ["farkas", "lydia"], seat },
+      start: "a", beats: { a: { scene: "OStim2PStandingApartMF", say: [{ who: "narrator", text: "You sit by the wall." }, { who: "farkas", text: "Stay a while." }], next: "b" },
+        b: { scene: "OStim2PStandingHugMF", say: [{ who: "lydia", text: "Your turn." }], end: true } } } } });
+    ok(good(r) && r.json.ok && JSON.parse(fs.readFileSync(path.join(ROOT, SP, "pack.json"), "utf8")).api >= 5, "seat: write_story keeps setup.seat and raises the pack to api 5", r.text);
+    r = await call("add_beat", { pack: SP, story: "osvtest-seat", id: "look", after: "a", lines: ["player: Not yet."], focus: "seat", seat: { speed: 1 } });
+    ok(good(r) && r.json.check.errors === 0, "seat: add_beat takes focus and seat", r.text);
+    r = await call("add_beat", { pack: SP, story: "osvtest-seat", id: "bad", after: "look", focus: "player" });
+    ok(r.isError && /focus must be "main" or "seat"/.test(r.text), "seat: a wrong focus is refused", r.text);
+    r = await call("new_story", { pack: SP, swap_to: { from: "osvtest-seat", role: "farkas", beat: "b" }, lines: ["farkas: Fine. Show me."] });
+    ok(good(r) && r.json.check.errors === 0, "swap: new_story swap_to makes the next story", r.text);
+    const all = JSON.parse(fs.readFileSync(path.join(ROOT, SP, "osvtest-seat.json"), "utf8"));
+    const next = all["osvtest-seat-swap"], end = all["osvtest-seat"].beats.b;
+    ok(next && !next.watch && next.trigger === "quest" && next.pairing === "MF" && next.setup.seat.who === "farkas" && next.cast.farkas
+      && end.end && end.then.story === "osvtest-seat-swap" && end.then.swap === "farkas", "swap: the next story seats farkas and the end beat swaps into it", JSON.stringify({ next, end }));
+    const vp = (sex) => call("would_play", { pack: SP, story: "osvtest-seat", player_sex: sex, actors: [{ name: "Farkas", sex: "M" }, { name: "Lydia", sex: "F" }] });
+    r = await vp("M");
+    ok(good(r) && r.json.seat && r.json.swap && r.json.swap[0].plays === true && /refused/.test(r.json.swap[0].other_sex), "would_play: a male player swaps; a female one is refused (no FF version)", r.text);
+    r = await vp("F");
+    ok(good(r) && r.json.swap && r.json.swap[0].plays === false, "would_play: a female player in farkas's place: no version", r.text);
+    r = await call("edit_beat", { pack: SP, story: "osvtest-seat", beat: "b", set: { then: { story: "osvtest-seat-swap", swap: "farkas", furniture: "bed" } } });
+    ok(r.isError && /neither join nor furniture/.test(r.text), "swap: then.swap with furniture is refused", r.text);
+  } finally { fs.rmSync(path.join(ROOT, SP), { recursive: true, force: true }); }
 }
 
 // how a story reads: warnings with a fix, never errors

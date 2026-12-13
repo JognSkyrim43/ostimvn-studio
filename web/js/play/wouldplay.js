@@ -66,6 +66,8 @@
     if (rq.condition != null) out.push({ key: "condition|" + rq.condition, label: `the conditions of perk ${rq.condition} pass` });
     const fur = furnitureOf(s);
     if (fur) out.push({ key: "furniture|" + fur, label: `a ${fur} is near (OStim's furniture search)` });
+    // a seated watch (API 5): the seat search finds a free chair or bench, or the player stands
+    if (s && s.watch === true && CC().hasSeat(s)) out.push({ key: "seat", label: "a free chair or bench is near (the player's seat)" });
     return out;
   };
   /** requires.where in words: "at an inn or a city, indoors, not sneaking" */

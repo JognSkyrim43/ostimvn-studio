@@ -27,7 +27,7 @@
         focusKey: (k, caret) => focus(k, caret),
         selectBeat(bid) { if (Store.state.beatId !== bid) Store.select(Store.state.scriptId, bid); },
         titleChanged() { renderList(); },
-        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, renameRole, newScript, dupScript, delScript, chainTo, joinTo,
+        newBeat, addAfter, addAtEnd, renameBeat, deleteBeat, renameScript, renameRole, newScript, dupScript, delScript, chainTo, joinTo, swapTo,
         mainOf, members,
         editPairing() { versions.open("edit"); whoEl.scrollIntoView({ block: "nearest" }); },
         canAddActor() { return versions.canAddActor(); },
@@ -262,12 +262,11 @@
         renderList();
         return nid;
       }
-      function joinTo() {
-        const sid = Store.state.scriptId, all = Store.scripts();
-        const watch = CheckCore.effective(all, all[sid]);
+      /** the watch story's cast for a story that follows it (a join or a swap): summoned roles get their actor's id,
+          and the actors' slots. -> { watch, cast, actorSlots, title } */
+      function watchCast(sid) {
+        const all = Store.scripts(), watch = CheckCore.effective(all, all[sid]);
         const slots = CheckCore.pairingSlots(watch.pairing) || CheckCore.sceneSlots(CheckCore.firstScene(watch, Store.state.scenes)?.[1]);
-        const id = freeId(mainOf(sid) + "-join");
-        const title = BuildUtil.titleOf(watch, BuildUtil.mainLang()) || "Untitled story";
         const cast = clone(watch.cast || {});
         const actorSlots = slots.length ? slots : CheckCore.castRoles(watch).map((role) =>
           BuildUtil.characterSlot(Store.npc(cast[role]?.id)) || { type: "npc", sex: "*" });
@@ -278,6 +277,32 @@
             cast[role] = { ...binding, id: bases[0], ...(npc?.name ? { name: npc.name } : {}) };
           }
         }
+        return { watch, cast, actorSlots, title: BuildUtil.titleOf(watch, BuildUtil.mainLang()) || "Untitled story" };
+      }
+      /** "Swap places · <role> takes the seat · Create another story…": a player story for the watch's actors with the
+          player in <role>'s place (the pairing for a player of that role's sex; the checker asks for a version for the
+          other sex), the same cast, and <role> on the seat (setup.seat.who). -> the new id */
+      function swapTo(role) {
+        const sid = Store.state.scriptId;
+        const { watch, cast, actorSlots, title } = watchCast(sid);
+        const id = freeId(mainOf(sid) + "-swap");
+        const seat = CheckCore.seatOf(watch) || {};
+        const sc = { title: title + " · Swap places", trigger: "quest", cast, start: "start",
+          beats: { start: { say: [ReviewKey.assignId({ who: "narrator", text: "" })], end: true } } };
+        const pairing = BuildUtil.authoredPairing(actorSlots);
+        if (pairing != null) sc.pairing = pairing;
+        sc.setup = { seat: { who: role, furniture: CheckCore.seatFurniture(seat) === "bench" ? "bench" : "chair" } };
+        if (seat.scene != null) sc.setup.seat.scene = clone(seat.scene);
+        if (watch.setup?.furniture != null) sc.setup.furniture = clone(watch.setup.furniture);
+        Store.state.pack.files[Store.writableFile(Store.fileOf(sid))][id] = sc;
+        Store.changed(id);
+        renderList();
+        return id;
+      }
+      function joinTo() {
+        const sid = Store.state.scriptId;
+        const { watch, cast, actorSlots, title } = watchCast(sid);
+        const id = freeId(mainOf(sid) + "-join");
         const pairing = BuildUtil.authoredPairing([{ type: "npc", sex: "*" }, ...actorSlots]);
         const sc = { title: title + " · Join in", trigger: "quest", cast, pairing, start: "start",
           beats: { start: { say: [ReviewKey.assignId({ who: "narrator", text: "" })], end: true } } };
@@ -361,6 +386,15 @@
           BuildUtil.remapRole(story, from, to);
           if (story === s && from === "player") s.cast[to] = { ...s.cast[to], id: "player" };
           if (story === s || prior !== JSON.stringify(story)) Store.changed(id);
+        }
+        // a swap's target seats the leaver by the same role name: rename it there too (its own cast, lines and seat)
+        const targets = new Set(ids.flatMap((id) => Object.values(all[id]?.beats || {}))
+          .filter((b) => b?.then?.swap === to && typeof b.then.story === "string").map((b) => mainOf(b.then.story)));
+        for (const main of targets) for (const id of members(main)) {
+          const story = all[id];
+          if (!story || CheckCore.seatRole(CheckCore.effective(all, story)) !== from || Object.hasOwn(story.cast || {}, to)) continue;
+          BuildUtil.remapRole(story, from, to);
+          Store.changed(id);
         }
         ctx.refreshStory();
       }

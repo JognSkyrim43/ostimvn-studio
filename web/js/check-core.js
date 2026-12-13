@@ -51,8 +51,8 @@
   const PAIRING = /^[MF*]+$/;
   const nextTargets = (next) => Array.isArray(next) ? next.map((n) => n && n.beat).filter((n) => typeof n === "string") : typeof next === "string" ? [next] : [];
   const BEAT_KEYS = ["scene", "positions", "fallback", "speed", "say", "next", "choices", "prompt", "end", "then", "sets", "test", "hold", "undress", "dress",
-    "expression", "excitement", "climax", "equip", "unequip", "mute", "onClimax", "sequence", "noBack", "leave", "memory"];
-  const THEN_KEYS = ["story", "furniture", "ref", "radius", "fallback", "join"];
+    "expression", "excitement", "climax", "equip", "unequip", "mute", "onClimax", "sequence", "noBack", "leave", "memory", "seat", "focus"];
+  const THEN_KEYS = ["story", "furniture", "ref", "radius", "fallback", "join", "swap"];
   const REQUIRE_KEYS = ["quest", "global", "follower", "rank", "item", "hour", "flags", "condition", "nearby", "furniture", "where"];
   // requires.where: the kinds of place (each a Skyrim.esm location keyword, LocType*: spec/places.json, the DLL's list),
   // the weathers, and the player's situation
@@ -153,8 +153,13 @@
   }
   const castOf = (s) => (s && s.cast && typeof s.cast === "object" && !Array.isArray(s.cast) ? s.cast : {});
   const seatingFields = { positions: "Actor positions", dominant: "Lead actors" };
-  /** the cast roles of a script that are not the player, in cast (file) order */
-  const castRoles = (s) => { const c = castOf(s); return Object.keys(c).filter((r) => r !== "player" && !(c[r] && c[r].id === "player")); };
+  /** setup.seat (API 5, docs/api.md section 12 "Seat and focus"): the object, or null */
+  const seatOf = (s) => { const v = s && s.setup && typeof s.setup === "object" ? s.setup.seat : null; return v && typeof v === "object" && !Array.isArray(v) ? v : null; };
+  /** the cast role who sits in a swap target's seat (setup.seat.who in a player story), or "": that actor is bound by
+      FormID from the swap and is not in the main scene (plan B5) */
+  const seatRole = (s) => { const v = seatOf(s); return v && !(s && s.watch === true) && typeof v.who === "string" && v.who && v.who !== "player" ? v.who : ""; };
+  /** the cast roles of a script that are not the player (nor a swap target's seat role), in cast (file) order */
+  const castRoles = (s) => { const c = castOf(s), seat = seatRole(s); return Object.keys(c).filter((r) => r !== "player" && !(c[r] && c[r].id === "player") && r !== seat); };
   /** the actors in the order a mod passes them (StartScript: the player first, then the others): the player, then the
       cast roles in cast order. Role names. */
   const givenRoles = (s) => s?.watch ? castRoles(s) : ["player"].concat(castRoles(s));
@@ -172,7 +177,7 @@
       not the player, in the given order. actors: [{ player, id }]. -> { ok, roles: { role: actor index, -1 when the
       player is not among them }, detail } */
   function bindCast(s, actors) {
-    const cast = castOf(s), roles = {}, used = new Set(), keys = Object.keys(cast);
+    const cast = castOf(s), roles = {}, used = new Set(), seat = seatRole(s), keys = Object.keys(cast).filter((r) => r !== seat);
     const pi = actors.findIndex((a) => a && a.player);
     const idOf = (c) => (c && typeof c === "object" && typeof c.id === "string" ? c.id : "");
     for (const r of keys) if (r === "player" || idOf(cast[r]) === "player") roles[r] = pi;
@@ -466,6 +471,97 @@
     MEMORY_NOT_NAMES, LEVEL_WORDS, BODY_MOD, FURN_WORDS, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe
   } = Scenes;
 
+  // ---------------------------------------------------------------- seat and swap (API 5: docs/api.md section 12,
+  // "Seat and focus"; the swap: core's watch-chair plan, section 4)
+  const SEAT_KEYS = ["who", "furniture", "ref", "radius", "scene", "undress", "required"];
+  const SEAT_BEAT_KEYS = ["scene", "speed", "climax", "undress", "dress"];
+  const SEAT_FURNITURE = ["chair", "bench", "none"];
+  /** a seat's furniture: chair (a bench when no chair is free; the default), bench, or none (no seat: standing) */
+  const seatFurniture = (seat) => (seat && typeof seat.furniture === "string" ? seat.furniture : "chair");
+  /** the story has a seat thread: setup.seat with furniture other than none */
+  const hasSeat = (s) => { const v = seatOf(s); return !!v && seatFurniture(v) !== "none"; };
+  /** a watch story that seats the player */
+  const playerSeat = (s) => !!(s && s.watch === true && hasSeat(s) && (seatOf(s).who == null || seatOf(s).who === "player"));
+  /** a beat's seat as an object ({ scene } for the short form, a string), or null */
+  const beatSeat = (b) => (b && typeof b.seat === "string" ? { scene: b.seat } : b && b.seat && typeof b.seat === "object" && !Array.isArray(b.seat) ? b.seat : null);
+  /** a seat scene (an id, or { M, F }) for an actor's sex; the other sex's when that one is missing (the overlay's
+      Director.seatScene does the same) */
+  function seatSceneFor(scene, sex) {
+    if (typeof scene === "string") return scene;
+    if (!scene || typeof scene !== "object" || Array.isArray(scene)) return "";
+    return scene[sex] || scene[sex === "F" ? "M" : "F"] || "";
+  }
+  /** a seat scene as [sex, id] entries; sex "" for a plain id (it serves both) */
+  const seatSceneEntries = (scene) => (typeof scene === "string" && scene ? [["", scene]]
+    : scene && typeof scene === "object" && !Array.isArray(scene) ? Object.entries(scene).filter(([k, v]) => (k === "M" || k === "F") && typeof v === "string" && v) : []);
+  /** "" when a seat scene value has the right shape, else why */
+  function seatSceneError(scene) {
+    if (typeof scene === "string") return scene ? "" : "scene is empty: choose a scene";
+    if (!scene || typeof scene !== "object" || Array.isArray(scene)) return 'scene must be a scene id or one per sex: { "M": "<id>", "F": "<id>" }';
+    const keys = Object.keys(scene);
+    if (!keys.length) return 'scene is empty: give { "M": "<id>", "F": "<id>" }';
+    const bad = keys.find((k) => k !== "M" && k !== "F");
+    if (bad) return `scene: '${bad}' is not M or F (one scene per sex: { "M": "<id>", "F": "<id>" })`;
+    if (keys.some((k) => typeof scene[k] !== "string" || !scene[k])) return "scene: each entry must be a scene id";
+    return "";
+  }
+  /** why scene data d can't play as a seat on `furniture` (chair: a chair, or a bench when no chair is free; bench) for
+      an actor of `sex` ("M", "F", or "" for either): { kind: "actors" | "furniture" | "sex" | "transition", msg }, or
+      null (it can, or d is unknown). Chair scenes play on benches too (bench is a chair subtype) */
+  function seatSceneProblem(d, furniture, sex) {
+    if (!d) return null;
+    if (d.destination) return { kind: "transition", msg: "is a transition (OStim moves on by itself): use the scene it leads to" };
+    const sl = sceneSlots(d);
+    if (sl.length && sl.length !== 1) return { kind: "actors", msg: `has ${sl.length} actors: a seat scene is for one actor` };
+    if (sl.length === 1 && (sl[0].type || "npc") !== "npc") return { kind: "actors", msg: `is for a ${sl[0].type}: a seat scene is for a human actor` };
+    const f = typeof d.furniture === "string" ? d.furniture.toLowerCase() : "";
+    const want = furniture === "bench" ? "bench" : "chair";
+    if (!f || f === "none") return { kind: "furniture", msg: `has no furniture: a seat scene plays on a ${want}` };
+    if (!furnitureChildOf(want, f))
+      return { kind: "furniture", msg: want === "chair" && furnitureChildOf(f, "chair")
+        ? `is on a ${f}: the seat looks for a chair first, where a ${f} scene can't play. Use a chair scene (they play on benches too), or set the seat's furniture to bench`
+        : `is on a ${f}: the seat is a ${want}` };
+    if (sex && sl.length === 1 && sl[0].sex !== "*" && sl[0].sex !== sex) return { kind: "sex", msg: `is for ${sl[0].sex === "M" ? "a man" : "a woman"}` };
+    return null;
+  }
+  /** the actors after a swap: the watch's slots with the leaver's slot taken by a player of `playerSex`. leaverSex
+      "M" / "F", or "" when unknown (then any human slot may be the leaver). -> candidate slot lists, one per distinct
+      outcome ([] when no slot can be the leaver) */
+  function swapActors(watchSlots, leaverSex, playerSex) {
+    const out = [], seen = new Set();
+    (watchSlots || []).forEach((x, i) => {
+      if ((x.type || "npc") !== "npc") return;
+      if (leaverSex && x.sex && x.sex !== "*" && x.sex !== leaverSex) return;
+      const rest = watchSlots.filter((_, k) => k !== i).map((y) => ({ type: y.type || "npc", sex: y.sex || "*" }));
+      rest.push({ type: "npc", sex: playerSex || "*" });
+      const key = rest.map((y) => y.type + ":" + y.sex).sort().join();
+      if (!seen.has(key)) { seen.add(key); out.push(rest); }
+    });
+    return out;
+  }
+  /** does a version of story `target` take a swap's actors for a player of `playerSex` (the target's pairing, any
+      order, as the DLL's ArrangeSwap + CheckJoinVersion)? true / false, or null when it can't be told */
+  function swapFits(all, target, watchSlots, leaverSex, playerSex, sceneData) {
+    const candidates = swapActors(watchSlots, leaverSex, playerSex);
+    if (!candidates.length || !all[target]) return null;
+    const main = typeof all[target].versionOf === "string" ? all[target].versionOf : target;
+    const ids = [main].concat(Object.keys(all).filter((k) => all[k] && all[k].versionOf === main));
+    return candidates.some((actors) => ids.some((v) => {
+      const e = all[v] && typeof all[v] === "object" ? effective(all, all[v]) : null;
+      if (!e || e.watch === true) return false;
+      const next = pairingSlots(e.pairing) || sceneSlots(firstScene(e, sceneData)?.[1]);
+      return !next.length || fitsAnyOrder(actors, next);
+    }));
+  }
+  /** the OStim VN API a story needs in pack.json: 5 for a seat, focus or swap, 3 for a watch story, else 0 */
+  function storyApi(s) {
+    if (!s || typeof s !== "object") return 0;
+    const beats = s.beats && typeof s.beats === "object" ? Object.values(s.beats) : [];
+    if ((s.setup && typeof s.setup === "object" && s.setup.seat !== undefined) || beats.some((b) => b && typeof b === "object" &&
+      (b.seat !== undefined || b.focus !== undefined || (b.then && typeof b.then === "object" && b.then.swap !== undefined)))) return 5;
+    return s.watch === true ? 3 : 0;
+  }
+
   function check(scripts, opts) {
     opts = opts || {};
     const isBase = opts.isBase || ((id) => /^OStim/i.test(id));
@@ -485,6 +581,29 @@
     const err = (where, msg) => { errors++; items.push({ level: "error", where, msg, scriptId: cur.scriptId, beatId: cur.beatId }); };
     const warn = (where, msg, fields) => { warnings++; items.push({ level: "warn", where, msg, scriptId: cur.scriptId, beatId: cur.beatId, ...fields }); };
     const isKnown = (n) => KNOWN.test(n) || roleNames.has(n);
+    // the seat (API 5): a role's sex from its character ("" when unknown), a seat's clothes value, its scenes
+    const sexOfRole = (story, role) => {
+      const id = castOf(story)[role]?.id, npc = typeof id === "string" && id !== "player" && opts.npcOf ? opts.npcOf(id) : null;
+      return npc && npc.female != null ? (npc.female ? "F" : "M") : "";
+    };
+    function seatClothes(where, v) {
+      if (v == null || typeof v === "boolean") return;
+      if (typeof v === "object" && !Array.isArray(v)) return err(where, 'is for the seated actor alone: true, "all", "top", "bottom" or a list of parts');
+      if (Clothes) Clothes.parse(v).errors.forEach((e) => err(where, e));
+    }
+    function seatScenesFit(where, scene, furniture, sex) {
+      for (const [k, id] of seatSceneEntries(scene)) {
+        const hit = findScene(sceneData, id), d = hit && hit[1];
+        const label = k ? `the ${k === "M" ? "man's" : "woman's"} scene '${id}'` : `scene '${id}'`;
+        if (!d) { if (sceneData && Object.keys(sceneData).length) warn(where, `${label} is not in the scene list: without it the seat doesn't start and the player stands`); continue; }
+        if (hit[0] !== id) warn(where, `scene id case: use '${hit[0]}' (${label})`);
+        const p = seatSceneProblem(d, furniture, k || sex);
+        if (p) { err(where, `${label} ${p.msg}` + (p.kind === "sex" && k ? `: put it under ${k === "M" ? "F" : "M"}, or choose a scene for ${k === "M" ? "a man" : "a woman"}` : "")); continue; }
+        const one = sceneSlots(d)[0];
+        if (!k && !sex && one && one.sex !== "*")
+          warn(where, `${label} is for ${one.sex === "M" ? "a man" : "a woman"}: a ${one.sex === "M" ? "female" : "male"} player doesn't sit down (OStim keeps intended sexes). Give one scene per sex: { "M": "<id>", "F": "<id>" }`);
+      }
+    }
     const stageSaid = new Set();   // a stage-like flag is named once per script
     // a text's words in the main language (for the hints on length and repeats)
     const plain = (t) => (typeof t === "string" ? t : t && typeof t === "object" && !Array.isArray(t) ? String(t[mainHere()] || t.en || Object.values(t)[0] || "") : "");
@@ -705,6 +824,37 @@
         const sb = (s.beats || {})[s.start];
         if (sb && Array.isArray(sb.say) && sb.say.length && !sb.say.some((l) => l && (l.who || "narrator") === "narrator")) warn(W + ` beat '${s.start}'`, "the first beat has no narrator line: the player appears in the scene from nowhere. Open with the narrator saying where the watcher stands and what they hear or see");
       }
+      // the seat (API 5, docs/api.md section 12 "Seat and focus"): the player's in a watch story; in a player story the
+      // seat of the NPC who left the scene in a swap
+      const seat = seatOf(s), seatWho = seatRole(s);
+      if (s.setup && typeof s.setup === "object" && s.setup.seat !== undefined && (!isVersion || (s0.setup && typeof s0.setup === "object" && s0.setup.seat !== undefined))) {
+        const SW = W + " Seat", v = s.setup.seat;
+        if (!seat) err(SW, 'must be { "who": "player", "furniture": "chair", "scene": { "M": "<id>", "F": "<id>" } }');
+        else {
+          for (const k of Object.keys(v)) if (!SEAT_KEYS.includes(k)) err(SW, `unknown field '${k}' (${SEAT_KEYS.join(", ")}): OStim VN turns the story off`);
+          const f = seatFurniture(v);
+          if (!SEAT_FURNITURE.includes(f)) err(SW, `furniture '${v.furniture}' is not chair, bench or none`);
+          if (watch) { if (v.who != null && v.who !== "player") err(SW, `who '${v.who}': in a watch story the seat is the player's ("who": "player")`); }
+          else if (v.who == null || v.who === "player") err(SW, "the player sits only in a watch story. In a player story the seat is for the actor who leaves the scene in a swap: set who to that cast role");
+          else if (!Object.hasOwn(castOf(s), v.who)) err(SW, `who '${v.who}' is not a cast role: add the actor who takes the seat to the cast`);
+          if (v.ref != null && !(typeof v.ref === "string" && FORM.test(v.ref))) err(SW, `ref '${v.ref}' is not "<plugin>|<6 hex>" (a placed chair or bench)`);
+          if (v.radius != null && !(typeof v.radius === "number" && v.radius > 0)) err(SW, "radius must be a number above 0 (game units)");
+          if (v.required != null && typeof v.required !== "boolean") err(SW, "required must be true or false");
+          seatClothes(SW + " undress", v.undress);
+          if (SEAT_FURNITURE.includes(f) && f !== "none") {
+            if (v.scene == null) err(SW, "Choose the seat's opening scene" + (watch ? " (one for a male and one for a female player)" : ""));
+            else { const se = seatSceneError(v.scene); if (se) err(SW, se); else seatScenesFit(SW, v.scene, f, watch ? "" : sexOfRole(s, v.who)); }
+          }
+          const mainId = (x) => (all[x] && typeof all[x].versionOf === "string" ? all[x].versionOf : x);
+          if (seatWho && !isVersion && !Object.values(all).some((x) => x && typeof x === "object" && x.beats && typeof x.beats === "object" &&
+              Object.values(x.beats).some((b) => b && b.then && typeof b.then === "object" && b.then.swap != null && typeof b.then.story === "string" && mainId(b.then.story) === id)))
+            warn(SW, `only a swap seats ${seatWho}: no watch story's ending swaps into this story ("then": {"story": "${id}", "swap": "<role>"}), so the seat stays empty`);
+        }
+      }
+      if (opts.apiOf && storyApi(s) >= 5) {
+        const api = opts.apiOf(id);
+        if (api != null && !(api >= 5)) err(W, `a seat, focus or swap needs "api": 5 in pack.json (it says ${api || "nothing"}): an older OStim VN turns the story off`);
+      }
       // the story's moans and onClimax (view/js/actions.js)
       const whoOk = (where, who) => { if (who !== "everyone" && !roleNames.has(who) && !/^(player|partner\d*)$/.test(who)) err(where, `'${who}' is not player, partner, partner2..., a cast role or everyone`); };
       const onClimax = (where, v) => {
@@ -734,7 +884,7 @@
       const pslots = seatedSlots(all, s0, sceneData), pairing = pslots ? pairingName(s.pairing) : null;
       const first = pslots ? firstScene(s, sceneData) : null;
       if (pslots) {
-        const roles = Object.entries(s.cast || {}).filter(([r, c]) => r !== "player" && !(c && c.id === "player"));
+        const roles = castRoles(s).map((r) => [r, castOf(s)[r]]);
         const need = (watch ? 0 : 1) + roles.filter(([, c]) => !(c && c.optional)).length;
         if (need > pslots.length) err(W + " pairing", `the cast needs ${need} actors. The pairing '${pairing}' has ${pslots.length}. Remove an actor from Who or make them optional, or pick a pairing and scene with ${need} actors.` + (watch ? " For a watch story, count only the actors in the scene." : ""));
         else if (watch && roles.length < pslots.length) err(W + " pairing", `the pairing '${pairing}' has ${pslots.length} slots but the cast names ${roles.length} role${roles.length === 1 ? "" : "s"}: a watch story has no slot for the player, so every actor needs a cast role`);
@@ -771,7 +921,7 @@
       // no pairing: the start scene says how many actors a thread takes (the DLL refuses others: "actors"); a cast
       // bigger than that never binds (a solo scene with a cast role, say)
       if (!pslots && count) {
-        const need = (watch ? 0 : 1) + Object.entries(s.cast || {}).filter(([r, c]) => r !== "player" && !(c && c.id === "player") && !(c && c.optional)).length;
+        const need = (watch ? 0 : 1) + castRoles(s).filter((r) => !(castOf(s)[r] && castOf(s)[r].optional)).length;
         if (need > count) err(W + " cast", `the cast needs ${need} actors. The opening scene '${startData?.name || startId}' has ${count}. Remove an actor from Who or make them optional, or pick a scene with ${need} actors.`);
       }
       // (a manual story with no character in the cast is offered with any partner: that is a story for any partner, not
@@ -892,6 +1042,18 @@
             if (e.watch === true) err(T, `join: '${t.story}' is a watch story; the next story has the player in it (a normal story)`);
           }
         }
+        const swaps = t.swap !== undefined;
+        if (swaps) {
+          if (typeof t.swap !== "string" || !t.swap) err(T, 'swap: the cast role who leaves the scene for the seat, e.g. "swap": "farkas"');
+          else if (!watch) err(T, "swap is for a watch story's end beat: the player takes that actor's place in the scene");
+          else {
+            if (!playerSeat(s)) err(T, "swap needs the player in a seat: set Seat in Story settings (setup.seat)");
+            if (!castRoles(s).includes(t.swap)) err(T, `swap: '${t.swap}' is not a cast role in the scene`);
+          }
+          if (t.join === true) err(T, "a beat can't both join and swap");
+          if (t.furniture != null) err(T, "swap keeps the scene where it is: remove furniture");
+          if (b.leave) err(T, "a beat can't both leave and swap");
+        }
         for (const k of Object.keys(t)) if (!THEN_KEYS.includes(k)) warn(T, `unknown field '${k}' (${THEN_KEYS.join(", ")})`);
         if (typeof t.story !== "string" || !t.story) return err(T, "story: the id of the story that plays next");
         if (t.furniture != null && (typeof t.furniture !== "string" || !t.furniture)) err(T, "furniture must be an OStim furniture type (bed, chair, table...)");
@@ -933,7 +1095,29 @@
           if (m) warn(T, `${what} '${x}' starts in '${sid}', which ${m}`);
         };
         if (!all[t.story]) warn(T, `story '${t.story}' is not in this mod: it plays only when its pack is installed (else the fallback, else the scene ends)`);
-        else {
+        else if (swaps && watch && typeof t.swap === "string" && t.swap) {
+          // the swap's target: a player story whose seat (setup.seat.who) is the leaver, with a version for the new
+          // pairing per player sex (plan section 4: ArrangeSwap + CheckJoinVersion)
+          const leaver = t.swap, leaverId = castOf(s)[leaver]?.id;
+          const seatFor = (v) => {
+            const e = effective(all, all[v]), who = seatRole(e);
+            if (e.watch === true || !who || !hasSeat(e)) return false;
+            const theirs = castOf(e)[who]?.id;
+            return typeof leaverId === "string" && typeof theirs === "string" ? leaverId.toLowerCase() === theirs.toLowerCase() : who === leaver;
+          };
+          if (effective(all, all[t.story]).watch === true) err(T, `swap: '${t.story}' is a watch story; after a swap the player is in the scene (a player story)`);
+          else if (!ids(t.story).some(seatFor)) err(T, `swap: '${t.story}' has no seat for ${leaver}: set its Seat to ${leaver} (setup.seat "who": "${leaver}")`);
+          const npcSlots = (source || []).filter((x) => (x.type || "npc") === "npc"), one = new Set(npcSlots.map((x) => x.sex));
+          // the leaver's sex: their character, else the slot the story's positions put them in, else all slots alike
+          const at = positionedRoles(s).indexOf(leaver), bySlot = startData ? sceneSlots(startData) : source;   // positions follow the scene's slots
+          const slotSex = at >= 0 && bySlot && bySlot[at] && bySlot[at].sex !== "*" ? bySlot[at].sex : "";
+          const leaverSex = sexOfRole(s, leaver) || slotSex || (one.size === 1 && !one.has("*") ? [...one][0] : "");
+          const fit = { M: swapFits(all, t.story, source, leaverSex, "M", sceneData), F: swapFits(all, t.story, source, leaverSex, "F", sceneData) };
+          const words = (sex) => { const c = swapActors(source, leaverSex, sex)[0]; return c ? pairingName(pairingValue(c)) : ""; };
+          if (fit.M === false && fit.F === false) err(T, `swap: no version of '${t.story}' is for the player with the actors who stay (${words("M")} for a male player, ${words("F")} for a female one): add a version for the new pairing`);
+          else for (const sex of ["M", "F"]) if (fit[sex] === false)
+            warn(T, `swap: no version of '${t.story}' is for a ${sex === "M" ? "male" : "female"} player in ${leaver}'s place (${words(sex)}): for them the swap is refused and the beat stays. Add a version for that pairing`);
+        } else {
           if (joins) {
             const missing = ids(t.story).map((v) => missingJoin(effective(all, all[v])))
               .reduce((best, names) => names.length < best.length ? names : best);
@@ -1085,8 +1269,34 @@
         if (Array.isArray(b.say) && b.say.length && b.say.every((l) => l && opt(l.who)))
           warn(B, `every line is by an optional role (${[...new Set(b.say.map((l) => l.who))].join(", ")}): without that actor the beat shows no line`);
         checkSets(`${B} sets`, b.sets);
+        // the seat's beat fields (API 5): seat (scene, speed, climax, undress, dress) and focus (main / seat)
+        if (b.focus !== undefined && b.focus !== "main" && b.focus !== "seat") err(`${B} focus`, 'focus is "main" (the camera shows the scene) or "seat" (it shows the seat)');
+        if (b.seat !== undefined) {
+          const bs = beatSeat(b);
+          if (!bs) err(`${B} seat`, 'use a seat scene, or { "scene", "speed", "climax": "now", "undress", "dress" }');
+          else {
+            if (typeof b.seat === "object") for (const k of Object.keys(b.seat)) if (!SEAT_BEAT_KEYS.includes(k)) err(`${B} seat`, `unknown field '${k}' (${SEAT_BEAT_KEYS.join(", ")})`);
+            if (bs.scene != null) {
+              const se = seatSceneError(bs.scene);
+              if (se) err(`${B} seat`, se);
+              else if (hasSeat(s)) seatScenesFit(`${B} seat`, bs.scene, seatFurniture(seat), watch ? "" : sexOfRole(s, seatWho));
+            }
+            if (bs.speed != null && !(Number.isInteger(bs.speed) && bs.speed >= 0)) err(`${B} seat`, "speed must be a whole number from 0");
+            if (bs.climax != null && bs.climax !== "now") err(`${B} seat`, 'climax: only "now" (the seated actor climaxes and the seat goes on)');
+            seatClothes(`${B} seat undress`, bs.undress);
+            seatClothes(`${B} seat dress`, bs.dress);
+          }
+        }
+        if ((b.seat !== undefined || b.focus !== undefined) && !hasSeat(s))
+          warn(B, `${b.seat !== undefined ? "seat" : "focus"} needs a seat (Seat in Story settings, setup.seat): without one OStim VN skips it`);
         if (watch) {
-          const naming = (k, entries) => entries.forEach((e) => { if (e.who === "player") err(`${B} ${k}`, "'player' is not in a watch scene (no body to undress, dress, move or climax): name a cast role"); });
+          // with the player seated, the beat's own fields reach them for a face, a climax, undress and moans
+          const seated = playerSeat(s), SEATED = ["expression", "climax", "undress", "mute"];
+          const naming = (k, entries) => entries.forEach((e) => {
+            if (e.who !== "player" || (seated && SEATED.includes(k))) return;
+            err(`${B} ${k}`, seated ? `'player' sits in the seat: ${k} doesn't reach them. Use the scene step's Seat row, or name a cast role`
+              : "'player' is not in a watch scene (no body to undress, dress, move or climax): name a cast role, or seat the player (Seat in Story settings)");
+          });
           ["undress", "dress"].forEach((k) => { if (b[k] != null && Clothes) naming(k, Clothes.parse(b[k]).entries); });
           if (Actions) Actions.FIELDS.forEach((k) => { if (b[k] != null) naming(k, Actions.parse(k, b[k]).entries); });
           if (b.climax != null && Actions) {
@@ -1276,5 +1486,6 @@
 
   return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, firstScene, seatedSlots, coversP,
     findScene, startScene, fallbackOpening, beatScenes, beatSlots, indexPerms, castRoles, givenRoles, positionedRoles, bindCast, actorFits, seatOrder, unrecruitableFollowers,
-    typeName, slotName, pairingName, distance, nearest, WHO, ROLE, CHAR_ID, FORM, CMP, SCRIPT_KEYS, BEAT_KEYS, nextTargets, REQUIRE_KEYS, INHERITED, TRIGGERS, PAIRING, portraitEmotionErrors };
+    typeName, slotName, pairingName, distance, nearest, WHO, ROLE, CHAR_ID, FORM, CMP, SCRIPT_KEYS, BEAT_KEYS, nextTargets, REQUIRE_KEYS, INHERITED, TRIGGERS, PAIRING, portraitEmotionErrors,
+    SEAT_KEYS, SEAT_BEAT_KEYS, SEAT_FURNITURE, seatOf, seatRole, seatFurniture, hasSeat, playerSeat, beatSeat, seatSceneFor, seatSceneEntries, seatSceneError, seatSceneProblem, swapActors, swapFits, storyApi };
 });

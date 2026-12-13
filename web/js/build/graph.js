@@ -146,8 +146,9 @@
         g.append(sv("text", { x: 10, y: 19, class: "nid" }, cut(label, 29)));
         const sc = b.scene ? BuildUtil.sceneName(b.scene) : "stays in the scene";
         g.append(sv("text", { x: 10, y: 37, class: "nsc" }, cut(sc, 30)));
-        const tags = [id === script.start ? "Start" : "", b.end && (b.then?.story ? "continues in another story" : "story ends")].filter(Boolean);
-        if (tags.length) g.append(sv("text", { x: 10, y: 54, class: "ntag" }, tags.join(" · ")));
+        const tags = [id === script.start ? "Start" : "", b.end && (b.then?.swap != null && b.then?.story ? "swap places" : b.then?.story ? "continues in another story" : "story ends"),
+          b.seat !== undefined && "seat", b.focus === "seat" ? "camera: seat" : b.focus === "main" ? "camera: scene" : ""].filter(Boolean);
+        if (tags.length) g.append(sv("text", { x: 10, y: 54, class: "ntag" }, cut(tags.join(" · "), 34)));
         g.append(sv("title", {}, [label, b.scene, id].filter(Boolean).join("\n")));
         g.addEventListener("click", () => ctx.open(id));
         g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.open(id); } });

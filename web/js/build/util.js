@@ -194,9 +194,11 @@
     for (const k of ["title", "memory", "memoryInterrupted"]) text(s, k);
     for (const c of Object.values(s.cast || {})) if (U.isObj(c)) text(c, "name");
     for (const k of ["positions", "dominant"]) if (Array.isArray(s.setup?.[k])) s.setup[k] = s.setup[k].map(role);
+    if (U.isObj(s.setup?.seat) && s.setup.seat.who === from) s.setup.seat.who = to;   // a swap target's seat role
     for (const b of Object.values(s.beats || {})) {
       if (!U.isObj(b)) continue;
       if (Array.isArray(b.positions)) b.positions = b.positions.map(role);
+      if (U.isObj(b.then) && b.then.swap === from) b.then.swap = to;
       for (const k of ["prompt", "memory"]) text(b, k);
       for (const k of ["undress", "dress", "expression", "excitement", "climax", "equip", "unequip", "mute", "onClimax"]) keys(b, k);
       for (const p of [].concat(b.say || [], b.choices || [], Array.isArray(b.next) ? b.next : [])) {
@@ -318,6 +320,26 @@
     return a && a !== "pending" && /^OStim/i.test(id) && !a.base && Array.isArray(a.near) ? "missing" : "unknown";
   };
   U.sceneName = (id) => { const s = Store.state.scenes[id]; return s && s.name ? s.name : id; };
+  // ---------------------------------------------------------------- the seat (a seated watch, API 5)
+  /** the base OStim seat scenes a new seat starts with (docs: ostimvn-core resources.md, "Seat scenes") */
+  U.SEAT_SCENES = { M: "OStimChair1PSittingM", F: "OStimChair1PSittingF" };
+  /** a seat's furniture in words */
+  U.seatPlace = (seat) => { const f = CheckCore.seatFurniture(seat); return f === "none" ? "standing" : f === "bench" ? "a bench" : "a chair"; };
+  /** one sex's seat scene as a chip: opens the scene picker in seat mode. o: { script, beatId, label, sex, furniture,
+      value (the id or ""), same (offer "Same as before"), pick(id), changed(), done() } */
+  U.seatSceneButton = (o) => {
+    const known = o.value ? CheckCore.findScene(Store.state.scenes, o.value) : null;
+    const problem = known ? CheckCore.seatSceneProblem(known[1], o.furniture, o.sex) : null;
+    const btn = h("button", { class: "chip seat-chip" + (o.value ? "" : " none"), "aria-haspopup": "dialog", title: (o.value || "No scene of its own") + "\nClick to pick the seat's scene" },
+      h("span", { class: "chip-k", text: o.label }),
+      h("span", { class: "chip-n", text: o.value ? U.sceneName(o.value) : o.same ? "Same as before" : "Not set" }),
+      o.value && !known && Object.keys(Store.state.scenes || {}).length ? h("span", { class: "tag bad", text: "not in the scene list" }) : null,
+      problem ? h("span", { class: "tag bad", title: "This scene " + problem.msg, text: problem.kind === "sex" ? "other sex" : problem.kind === "furniture" ? "wrong furniture" : "not a seat scene" }) : null,
+      h("span", { class: "chip-act", text: o.value ? "Change" : "Pick" }));
+    btn.onclick = () => BuildScenePick.open(btn, { script: o.script, beatId: o.beatId, seat: { sex: o.sex, furniture: o.furniture, value: o.value, same: o.same, pick: o.pick },
+      changed: o.changed, done: o.done || (() => {}) });
+    return btn;
+  };
   // a scene's actor slots, in words: "Man + Woman", "Woman + Troll", "3 actors: Man + Woman + Anyone"
   U.slots = (id) => CheckCore.slotsOf(Store.state.scenes[id]);
   U.sceneSlots = (id) => CheckCore.sceneSlots(Store.state.scenes[id]);

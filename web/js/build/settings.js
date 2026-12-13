@@ -288,6 +288,74 @@
         tri("undress", "Clothes at the start", [["", "OStim's setting"], ["true", "Take everything off"], ["false", "Keep them on (OStim takes nothing off, all scene)"]]), tri("auto", "OStim auto mode"), tri("postDialogue", "OStim dialogue after"));
     }
 
+    // the seat (API 5, ostimvn-core docs/api.md section 12 "Seat and focus"): the player's in a watch story; in a
+    // player story that a swap leads to, the seat of the actor who left the scene (setup.seat.who)
+    function seatSection() {
+      const id = Store.state.scriptId, all = Store.scripts();
+      const swapBeat = Object.values(all).flatMap((x) => Object.values(x?.beats || {})).find((b) => b?.then?.swap != null && b.then.story === id);
+      const swapIn = !!swapBeat;
+      const v = CheckCore.seatOf(s);
+      if (!s.watch && !v && !swapIn) return null;
+      const npc = !s.watch;
+      const roles = CheckCore.castRoles({ ...s, setup: { ...s.setup, seat: undefined } });
+      const put = (seat) => {
+        s.setup = s.setup || {};
+        if (seat) s.setup.seat = seat; else delete s.setup.seat;
+        if (!Object.keys(s.setup).length) delete s.setup;
+        ch(); ctx.refresh();
+      };
+      const fresh = () => ({ who: npc ? (roles.includes(swapBeat?.then.swap) ? swapBeat.then.swap : roles[0] || "") : "player", furniture: "chair", scene: { ...BuildUtil.SEAT_SCENES } });
+      const name = (r) => BuildUtil.roleName(s, r, id);
+      const summary = !v ? (npc ? "not set" : "the player stands") : (npc ? name(v.who) + " sits" : "the player sits") + " · " + BuildUtil.seatPlace(v);
+      const on = h("input", { type: "checkbox", checked: !!v, onchange: (e) => put(e.target.checked ? fresh() : null) });
+      const kids = [h("label", { class: "chk" }, on, npc ? "The actor who leaves the scene in a swap sits down" : "The player sits down near the actors")];
+      if (v) {
+        if (npc) {
+          const who = h("select", { "aria-label": "Who sits", onchange: () => { v.who = who.value; ch(); ctx.refresh(); } },
+            [...new Set([...roles, ...(v.who ? [v.who] : [])])].map((r) => h("option", { value: r, text: name(r), selected: r === v.who })));
+          kids.push(row("Who sits", who, h("span", { class: "help", text: "This actor takes the seat when the player takes their place in the scene." })));
+        }
+        const furniture = CheckCore.seatFurniture(v);
+        const fsel = h("select", { "aria-label": "Seat furniture", onchange: () => { if (fsel.value === "chair") delete v.furniture; else v.furniture = fsel.value; ch(); ctx.refresh(); } },
+          [["chair", "A chair (a bench if no chair is free)"], ["bench", "A bench"], ["none", npc ? "None: the actor stands aside" : "None: the player stands"]]
+            .map(([k, t]) => h("option", { value: k, text: t, selected: k === furniture })));
+        kids.push(row("Furniture", fsel));
+        if (furniture !== "none") {
+          const scene = v.scene;
+          const value = (sex) => typeof scene === "string" ? scene : scene && typeof scene === "object" ? scene[sex] || "" : "";
+          const pick = (sex) => (sceneId) => {
+            const map = typeof scene === "string" ? { M: scene, F: scene } : { ...(scene && typeof scene === "object" ? scene : {}) };
+            if (sceneId) map[sex] = sceneId; else delete map[sex];
+            if (Object.keys(map).length) v.scene = map; else delete v.scene;
+          };
+          const chip = (sex, label) => BuildUtil.seatSceneButton({ script: s, beatId: s.start, label, sex, furniture, value: value(sex), pick: pick(sex), changed: ch, done: () => ctx.refresh() });
+          kids.push(h("div", { class: "set-row seat-scenes" }, h("span", { class: "set-lbl", text: "Opening scene" }), h("div", { class: "v seat-chips" }, chip("M", "Man"), chip("F", "Woman")),
+            h("span", { class: "help", text: npc ? "Picked by the seated actor's sex." : "Picked by the player's sex." })));
+          const undress = v.undress === true || v.undress === "all" ? "all" : Array.isArray(v.undress) && v.undress.length === 1 ? String(v.undress[0]) : typeof v.undress === "string" ? v.undress : v.undress == null || v.undress === false ? "" : "custom";
+          const usel = h("select", { "aria-label": "Clothes on the seat", onchange: () => {
+            if (usel.value === "") delete v.undress; else if (usel.value === "all") v.undress = true; else if (usel.value !== "custom") v.undress = [usel.value];
+            ch();
+          } }, [["", "Keep them on"], ["all", "Take everything off"], ["top", "Take off the top"], ["bottom", "Take off the bottom"], ...(undress === "custom" ? [["custom", "As set in the file"]] : [])]
+            .map(([k, t]) => h("option", { value: k, text: t, selected: k === undress })));
+          kids.push(row("Clothes", usel));
+          if (!npc) {
+            kids.push(h("label", { class: "chk", title: "Checked: with no free seat the story ends with a message. Unchecked: the player stays standing and the story plays as a plain watch." },
+              h("input", { type: "checkbox", checked: v.required === true, onchange: (e) => { if (e.target.checked) v.required = true; else delete v.required; ch(); } }), "Only start if a seat is free"));
+            const radius = h("input", { type: "number", class: "num", min: 1, value: v.radius == null ? "" : v.radius, placeholder: "1500", "aria-label": "Seat search radius",
+              oninput: () => { if (radius.value === "") delete v.radius; else v.radius = Number(radius.value); ch(); } });
+            const ref = h("input", { class: "v", value: v.ref || "", placeholder: "Plugin.esp|000000", "aria-label": "A placed chair or bench",
+              oninput: () => { if (ref.value.trim()) v.ref = ref.value.trim(); else delete v.ref; ch(); } });
+            kids.push(BuildUtil.fold(s, "seat search", { open: v.radius != null || v.ref != null }, h("summary", { text: "Where to look" + (v.radius != null ? " · " + v.radius + " units" : "") + (v.ref ? " · a placed seat" : "") }),
+              row("Radius", radius, h("span", { class: "help", text: "Around the first actor, in game units. Default 1500." })),
+              row("Placed seat", ref, h("span", { class: "help", text: "Optional: one chair or bench by its reference." }))));
+          }
+        }
+      }
+      const help = npc ? "When a watch story's ending swaps places, this actor goes to the player's seat. The camera shows the scene by default."
+        : "The player sits in a scene of their own while the actors play. The camera shows the actors by default; a scene step's Seat row can turn it to the player.";
+      return sec("seat", "Seat · " + summary, help, ...kids);
+    }
+
     // the whole story: moans, and where a climax leads (view/js/actions.js, docs/reference.md section 9d)
     function during() {
       const who = ["everyone", "player"].concat(Object.keys(s.cast || {}).filter((r) => r !== "player"), ["partner", "partner2"]);
@@ -333,7 +401,7 @@
       linked.length ? h("div", { class: "chks" }, linked.map((start, index) =>
         h("button", { text: index ? "Open “" + start.label + "” in Quests" : `Used by ${linked.length} ${linked.length === 1 ? "start" : "starts"} · open in Quests`,
           onclick: () => QuestMode.openConditions(start.quest, start.start, id) }))) : conditions(s, id, ch));
-    return h("div", { class: "set-grid" }, gatesEntry, when(), cast(), setup(), during(), flags());
+    return h("div", { class: "set-grid" }, gatesEntry, when(), cast(), setup(), seatSection(), during(), flags());
   }
 
   function clothesAtStart(s) {

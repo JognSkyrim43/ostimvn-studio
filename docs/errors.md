@@ -254,3 +254,35 @@ The current beat stays readable. Next closes the story without completing it unl
 Game reasons: `cell` (a cast actor is in another cell than the player), `busy` (a scene of the player or another watch runs),
 `not-watch` / `watch` (a watch story started in a player's scene, or the other way round), `join` (the player does not fit the
 next story's scene). In `OStimVN.log`: `watch start`, `watch bind`, `watch end (thread n): <why>`, `join: ...` and `camera: watch ...`.
+
+## Seat, focus and swap places (API 5)
+
+Fields: `docs/reference.md` section 10, "Watch from a seat, and swap places".
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `ERROR ... a seat, focus or swap needs "api": 5 in pack.json` | An older OStim VN turns the story off | Save the pack in the Studio (it raises `api`), or set `"api": 5` |
+| `ERROR ... setup.seat: must be { "who": "player", ... }`, `unknown field`, `furniture '<x>' is not chair, bench or none`, `radius ...`, `required ...`, `ref ...` | The DLL turns the story off on a wrong seat field | Use the fields in section 10 |
+| `ERROR ... who '<x>': in a watch story the seat is the player's` | A watch story seats only the player | Set Who sits to the player |
+| `ERROR ... the player sits only in a watch story` | A player story's seat is for the actor who left in a swap | Set `who` to that cast role, or remove the seat |
+| `ERROR ... who '<x>' is not a cast role` | The swap's next story must have the leaver in its cast | Add them to the cast |
+| `WARN ... only a swap seats <role>` | No watch story's end swaps into this story | Link it from a watch story's end beat with `then.swap`, or remove the seat |
+| `ERROR ... Choose the seat's opening scene` | No `scene` and furniture is not `none` | Pick one per sex (Story settings → Seat) |
+| `ERROR ... <scene> has 2 actors: a seat scene is for one actor`, `has no furniture`, `is on a bench: the seat looks for a chair first`, `is for a man` | The scene can't play on the seat | `find_scenes {"seat": "M"}`; a bench-only scene needs furniture `bench` |
+| `WARN ... <scene> is for a man: a female player doesn't sit down` | One plain id for one sex | Give `{ "M": ..., "F": ... }` |
+| `WARN ... <scene> is not in the scene list: without it the seat doesn't start` | The scene isn't installed | Pick an installed one |
+| `ERROR ... focus is "main" ... or "seat"` | A beat's `focus` has another value | `main` or `seat` |
+| `ERROR ... seat: use a seat scene, or { "scene", "speed", "climax": "now", "undress", "dress" }`, `climax: only "now"`, `speed must be a whole number` | A beat's `seat` is malformed | Use those fields |
+| `WARN ... seat needs a seat` / `focus needs a seat` | The story has no `setup.seat`; OStim VN skips the field | Add a seat, or remove the field |
+| `ERROR ... 'player' sits in the seat: <field> doesn't reach them` | `excitement` / `equip` for the seated player | Use the step's Seat row, or name a cast role |
+| `ERROR ... swap is for a watch story's end beat`, `swap needs the player in a seat` | `then.swap` outside a seated watch | Make it a watch story with a player seat |
+| `ERROR ... swap: '<role>' is not a cast role in the scene`, `a beat can't both join and swap`, `swap keeps the scene where it is: remove furniture`, `a beat can't both leave and swap` | The swap's fields clash | Keep `story` and `swap` only |
+| `ERROR ... swap: '<story>' is a watch story` | After a swap the player is in the scene | Use a player story |
+| `ERROR ... swap: '<story>' has no seat for <role>` | The next story doesn't seat the leaver | Set its Seat to that role, or make it with "Create another story…" / `new_story {"swap_to": ...}` |
+| `WARN ... swap: no version of '<story>' is for a male (female) player in <role>'s place` | For that player the swap is refused in game and the beat stays | Add a version for that pairing |
+| `ERROR ... swap: no version of '<story>' is for the player with the actors who stay` | No player can complete the swap | Fix the next story's pairing (the actors who stay plus the player) |
+
+Game reasons (corner message "You can't swap places. <reason>"): the scene ended, the seat is still starting, a fight,
+an actor too far away or in another cell, no version of the next story fits, its opening scene doesn't fit, no seat
+scene for the leaver, no free seat. In `OStimVN.log`: `seat: ...`, `focus: ...`, `swap: preflight ...`, `swap: refused: ...`,
+`swap: step N ...`, `swap: done ...`.

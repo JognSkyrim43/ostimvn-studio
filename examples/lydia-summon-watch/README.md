@@ -15,3 +15,18 @@ female slot. The Watch story uses OCreatures' `OCrAtronachFlameIdleFX`. Install 
 Run `node tools/build-examples.js` from the Studio checkout to produce the ESL-flagged
 `OSVEx_LydiaSummon.esp` and `SEQ/OSVEx_LydiaSummon.seq`. The plugin and SEQ go beside
 this example's `OStimVN/` folder in the mod.
+
+## A seat variant (API 5)
+
+The player can watch from a chair instead of standing. Add a seat to the Watch story's `setup` and raise
+`pack.json` to `"api": 5` (the Studio does both: Story settings → Seat):
+
+```json
+"seat": { "who": "player", "furniture": "chair", "required": false,
+          "scene": { "M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF" } }
+```
+
+With no free chair or bench near them, the player stands and the story plays as it does now.
+The camera still opens on Lydia and the atronach; give a beat `"focus": "seat"` to show the player, and
+`"focus": "main"` to turn back. A swap is not offered here: the next story would put the player in a scene with the
+atronach, which needs player + creature scenes. The seat and swap together: `docs/recipes.md` recipe 12.

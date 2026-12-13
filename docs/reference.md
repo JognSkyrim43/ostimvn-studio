@@ -326,6 +326,7 @@ Used by `StartScript`, `StartScriptWith` and `StartScriptNearby` (`ostimvn-core/
 | `undress` | boolean | OStim's setting | `false` | `true`: everyone fully undressed at the start (`OThreadBuilder.UndressActors`). `false`: OStim undresses nobody all scene, not even for a beat's `undress` (`NoUndressing`). Unset: OStim's settings (by default dressed at the start, undressed as the scenes need it). In the Studio: "Clothes at the start" |
 | `auto` | boolean | OStim's setting | `false` | `false`: OStim's auto mode off |
 | `postDialogue` | boolean | OStim's setting | `false` | `false`: no OStim post-scene dialogue |
+| `seat` | object | none | `{ "who": "player", "furniture": "chair", "scene": { "M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF" } }` | API 5. In a watch story: the player sits in a chair or on a bench near the cast, in a one-actor scene of their own. In the next story of a swap: the cast role who took the player's seat. See "Watch from a seat" below |
 
 Every beat's scene must fit the furniture: a bed scene needs `furniture` with a bed type; standing scenes also play
 on a bed; a chair scene needs a chair. The checker warns about mismatches.
@@ -345,6 +346,41 @@ and none `standing` or `handstanding`; scenes where an actor lies come first. Ta
 warns about a scene with a standing actor, a scene that doesn't tag every actor's posture, and a scene that needs a
 bed (it can't play on the floor). For a story that is part standing and part on a bed, keep it on the floor and move
 to the bed from an end beat with `then` and a `fallback` story; the checker warns about a move to a bed without one.
+
+### Watch from a seat, and swap places (API 5)
+
+The DLL side is `ostimvn-core/docs/api.md` section 12, "Seat and focus" and "Swap places". The pack needs `"api": 5`;
+the Studio raises it when it saves a story that uses a seat, a beat `seat` or `focus`, or `then.swap`.
+
+| Field | Type | Default | Behaviour |
+|---|---|---|---|
+| `seat.who` | `"player"` or a cast role | `"player"` | `player` in a watch story. In a player story: the role who sits after a swap (the story must be the target of a watch story's `then.swap`, else the checker warns that the seat stays empty) |
+| `seat.furniture` | `chair`, `bench`, `none` | `chair` | `chair` tries a bench when no chair is free. Chair scenes play on benches; bench scenes don't play on chairs. `none`: no seat, the player stands |
+| `seat.scene` | scene id, or `{ "M": id, "F": id }` | required (not with `none`) | The seat's opening scene, by the seated actor's sex. One actor, not a creature, on the seat's furniture. One plain id for one sex only: the other sex doesn't sit down (warning) |
+| `seat.undress` | `false`, `true`, `"top"`, `"bottom"`, a list of parts | `false` | The seated actor's clothes once seated |
+| `seat.required` | boolean | `false` | `true`: no free seat ends the story with a message. `false`: the player stays standing and the story plays as a plain watch |
+| `seat.radius` | number > 0 | `1500` | How far from the first cast actor to look |
+| `seat.ref` | `"<plugin>\|<6 hex>"` | none | A placed chair or bench to use |
+
+Beat fields (section 9) for a seat:
+
+| Field | Type | Behaviour |
+|---|---|---|
+| `seat` | scene id, or `{ "scene", "speed", "climax": "now", "undress", "dress" }` | The seat thread's step. The scene carries forward; speed, climax, undress and dress happen once. In a swap's next story it moves the actor on the seat |
+| `focus` | `"main"` or `"seat"` | What the camera shows from this beat on. Default `main`: the story opens on the actors. The player can switch it too (the page's button and key) |
+
+In a watch story with a player seat, `expression`, `climax`, `undress`, `dress` and `mute` may name `player` (they reach
+the seat). Without a seat that is an error, as before. `seat` and `focus` without a seat are warnings (skipped in game).
+
+**Swap places.** An end beat of a seated watch with `"then": { "story": "<next>", "swap": "<role>" }`: that actor gets up
+and takes the player's seat, and the player takes their place in the scene. `swap` goes with neither `join` nor
+`furniture`. The next story is a player story (not a watch) with `setup.seat.who` = that role (matched by the role's
+character id when both stories bind one). Its pairing is the actors who stay plus the player in the leaver's slot, so
+it depends on the player's sex: the checker tries both. No version for one sex is a warning (in game the swap is
+refused for them and the beat stays, with a corner message); no version for either is an error. The leaver's sex comes
+from their character, else the slot `setup.positions` puts them in. In the Studio: the end beat's destination "Swap
+places · <role> takes the seat", with "Create another story…" (the same cast, the watch's pairing, trigger `quest`,
+the watch's seat scene).
 
 ## 11. `requires`
 

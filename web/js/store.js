@@ -329,8 +329,9 @@
     if (changedFiles.size && !S.broken()["pack.json"]) {
       const original = p.meta;
       let meta = S.translationMeta();
-      if (Object.values(S.scripts()).some((story) => story?.watch === true) && !(meta?.api >= 3))
-        meta = { ...meta, api: 3 };
+      // the API the stories need: 3 for a watch story, 5 for a seat, focus or swap (CheckCore.storyApi)
+      const need = Math.max(0, ...Object.values(S.scripts()).map((story) => window.CheckCore.storyApi(story)));
+      if (need && !(meta?.api >= need)) meta = { ...meta, api: need };
       if (meta !== original) {
         // Keep the old source on disk before replacing it in a story file.
         const { r } = await put(p, "pack.json", () => meta, opts.auto);

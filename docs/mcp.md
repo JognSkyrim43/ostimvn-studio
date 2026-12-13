@@ -860,6 +860,23 @@ with its first NPC as `partner`, then `edit_story {"set": {"watch": true, "pairi
 and `leave` outside an end beat. Beat endings: `"end": true` (the scene stops), `"end": true, "leave": true`, and
 `"then": {"story": "...", "join": true}`. `would_play` takes the NPCs in the thread as its actors. The player is outside a watch story until a Join.
 
+### Watch from a seat, and swap places (API 5)
+
+A watch story can seat the player in a chair or on a bench near the actors (`docs/reference.md` section 10;
+`docs/recipes.md` recipe 12). The tools:
+
+- `edit_story {"set": {"setup": {..., "seat": {"who": "player", "furniture": "chair", "scene": {"M": "...", "F": "..."}}}}}`;
+  `find_scenes {"seat": "M"}` (or `"F"`, or `true`; with `"furniture": "bench"` for bench-only) lists seat scenes.
+- `add_beat` / `edit_beat` take `"focus": "main" | "seat"` (the camera; default `main`, the actors) and `"seat"`
+  (`{"scene", "speed", "climax": "now", "undress", "dress"}`, or a scene id).
+- `new_story {"swap_to": {"from": "<watch story>", "role": "farkas", "beat": "<end beat>"}}` makes the story after a
+  swap (the same cast, the watch's pairing with the player in farkas's place, `setup.seat.who` farkas, trigger
+  `quest`) and gives the end beat `"then": {"story": ..., "swap": "farkas"}`. `edit_beat` takes `then.swap` too.
+- `would_play` on a seated watch adds `seat` (the free-seat and no-seat outcomes; `"fail": ["seat"]` plays the
+  second) and `swap` (per swap ending: does the next story take the actors with the player in the leaver's place,
+  which version, and the other sex's verdict).
+- Saving raises the pack's `api` to 5. `check` reports a missing version per player sex (warning) or for both (error).
+
 With the next OStim VN core on OStim 7.5.2a, set `"climax": "now"` on the sex beat and use `next`, choices
 or `onClimax` to continue to an afterglow with dialogue before the end beat. Other OStim builds may end the
 scene right after the climax. The current beat stays readable. Next closes the story without completing it

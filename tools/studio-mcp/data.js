@@ -500,9 +500,11 @@ function parseJsonSafe(t) { try { return t == null ? {} : parseJson(t) || {}; } 
 function savePack(pack, changed, newFile) {
   if (!writable(pack.dir)) throw new UserError(`the pack '${pack.rel}' is outside the folders this server writes (${ISOLATED() ? STUDIO_DIR() + "/" : "scripts/, out/, examples/<mod>/OStimVN/scripts/"})`, "copy the story into a pack under out/studio/ with write_story, or open a pack outside the repo with open_pack {\"path\": \"<absolute folder>\"}");
   const written = saveScriptFiles(pack, changed, newFile);
-  if (Object.values(changed).some((story) => story?.watch === true) && !(pack.meta.api >= 3)) {
+  // the API the stories need: 3 for a watch story, 5 for a seat, focus or swap
+  const need = Math.max(0, ...Object.values(changed).map((story) => CheckCore().storyApi(story)));
+  if (need && !(pack.meta.api >= need)) {
     const meta = readJson(path.join(pack.dir, "pack.json"));
-    if (meta && !(meta.api >= 3)) saveMeta(pack.dir, { ...meta, api: 3 });
+    if (meta && !(meta.api >= need)) saveMeta(pack.dir, { ...meta, api: need });
   }
   return written;
 }

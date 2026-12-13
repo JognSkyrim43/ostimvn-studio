@@ -314,6 +314,85 @@
     }
     return failJoin("The player couldn’t join: " + failure + ".");
   }
+  // ---------------------------------------------------------------- the seat and the swap (API 5: ostimvn-core
+  // docs/api.md section 12 "Seat and focus"; the swap: core's watch-chair plan, section 4). The Studio has no chairs:
+  // Play's "a free chair or bench is near" (WouldPlay.game.pass.seat) says whether one is
+  const playerSex = () => { const x = window.PlayQuest?.state()?.playerSex; return x === "F" ? "F" : "M"; };
+  /** a watch story with a seat: the player sits (state.seat) or stands; -> false when the story can't start */
+  function sitDown(script) {
+    const st = H.st, seat = CheckCore.seatOf(script);
+    delete st.seat;
+    if (!script?.watch || !CheckCore.hasSeat(script)) return true;
+    if (window.WouldPlay?.game?.pass?.seat === false) {
+      if (seat.required === true) { log("seat: no free chair or bench near, and the story needs one (Only start if a seat is free): in game it ends with a message", "error"); return false; }
+      log("seat: no free chair or bench near: “You stay standing.” The story plays as a plain watch; seat and camera steps are skipped", "event");
+      return true;
+    }
+    const sex = playerSex(), scene = CheckCore.seatSceneFor(seat.scene, sex);
+    st.seat = { bound: true, who: "player", sex, scene, focus: "main", excitement: 0, climaxes: 0 };
+    log(`seat: the player sits on ${CheckCore.seatFurniture(seat) === "bench" ? "a bench" : "a chair"} (${scene ? nameOf(scene) : "no scene for a " + (sex === "F" ? "woman" : "man")}); the camera shows the scene`, "event");
+    return true;
+  }
+  function swapRefusal(t, all) {
+    const st = H.st, source = all[st.script];
+    if (!st.watch || !source || source.watch !== true) return "this ending swaps places in a watch story";
+    if (!st.seat?.bound) return "the player isn't seated";
+    const leaver = st.actors.find((a) => a.formId === st.roles?.[t.swap]);
+    if (!leaver) return `'${t.swap}' is not in the scene`;
+    if (!all[t.story]) return `'${t.story}' is not in this mod`;
+    return "";
+  }
+  /** the swap: the leaver takes the player's seat, the player their place, and the target story plays (same scene
+      when the player fits the slot, else a rebuild in game; here the stage shows the target's opening) */
+  function swapWatch(t, all) {
+    const why = swapRefusal(t, all);
+    if (why) return failJoin("Swap refused: " + why + ".");
+    const st = H.st, scenes = Store.state.scenes || {}, source = Store.scripts();
+    const leaver = st.actors.find((a) => a.formId === st.roles[t.swap]);
+    const sex = playerSex();
+    const player = { formId: 20, id: "player", name: st.player?.name || "Player", sex, female: sex === "F", type: "npc", player: true, excitement: st.seat.excitement || 10, climaxes: st.seat.climaxes || 0 };
+    const actors = st.actors.map((a) => a === leaver ? player : { ...a, sex: a.female ? "F" : "M", type: a.type || "npc" });
+    const members = [t.story, ...Object.keys(source).filter((id) => source[id]?.versionOf === t.story)];
+    let failure = "no version fits the player and the actors who stay";
+    for (const id of members) {
+      const next = all[id];
+      if (!next || next.watch || H.order(next).length !== actors.length) continue;
+      const pairing = CheckCore.seatedSlots(source, source[id], scenes);
+      const scene = CheckCore.startScene(next, scenes, H.standIns ? known : () => true) || st.sceneId;
+      const opening = info(scene);
+      if (!opening) { failure = "the next story needs an opening scene"; continue; }
+      const slots = CheckCore.sceneSlots(opening);
+      const fit = CheckCore.seatOrder(next, actors, { pairing, start: slots });
+      if (!fit.order || slots.length !== actors.length) continue;
+      const here = CheckCore.sceneSlots(info(st.sceneId)), at = st.actors.indexOf(leaver);
+      const mode = here[at] && CheckCore.slotFits(here[at], { type: "npc", sex }) ? "same" : "rebuild";
+      const seatRole = CheckCore.seatRole(CheckCore.effective(source, next)), seat = CheckCore.seatOf(CheckCore.effective(source, next));
+      const my = ++moveTok;
+      st.script = "";
+      push("state");
+      setTimeout(async () => {
+        if (my !== moveTok || !st.active) return;
+        st.actors = fit.order.map((index, i) => ({ ...actors[index], female: actors[index].sex === "*" ? slots[i].sex === "F" : actors[index].sex === "F" }));
+        stageSlots = slots;
+        setStageActors(st.actors);
+        if (scene !== st.sceneId) { await show(scene, { speedIdx: 0 }); if (my !== moveTok || !st.active) return; setScene(scene, false); }
+        const leaverSex = leaver.female ? "F" : "M";
+        st.seat = seatRole && seat && CheckCore.hasSeat(CheckCore.effective(source, next))
+          ? { bound: true, who: seatRole, formId: leaver.formId, name: leaver.name, sex: leaverSex, scene: CheckCore.seatSceneFor(seat.scene, leaverSex), focus: "main", excitement: leaver.excitement || 0, climaxes: leaver.climaxes || 0 }
+          : undefined;
+        // the one on the seat is an actor of the story but not of the scene: last, marked seat (as the DLL's state)
+        if (st.seat) st.actors.push({ ...leaver, seat: true });
+        st.script = id; st.watch = false; st.offers = []; st.completed = false;
+        st.roles = Object.fromEntries(Object.entries(fit.roles).filter(([, index]) => index >= 0).map(([role, index]) => [role, actors[index].formId]));
+        if (seatRole) st.roles[seatRole] = leaver.formId;
+        log(`swap: ${leaver.name} takes the seat${st.seat ? " (" + nameOf(st.seat.scene) + ")" : ""} and the player takes their place (${mode === "same" ? "the same scene" : "in game the scene is rebuilt for the player"}); the camera shows the scene`, "event");
+        if (!st.seat) log(`swap: '${id}' has no seat for ${leaver.name}: in game “${leaver.name} stands aside.”`, "error");
+        push("node");
+      }, 400);
+      return {};
+    }
+    return failJoin("Swap refused: " + failure + ".");
+  }
   function failJoin(message) {
     stop("join failed", message);
     throw new Error(message);
@@ -390,8 +469,41 @@
     },
     state: () => clone(H.st),
     scripts: () => scripts(),
-    play(a) { H.st.script = a.script || ""; H.st.watch = scripts()[H.st.script]?.watch === true; H.st.offers = []; H.st.roles = rolesOf(scripts()[H.st.script], H.st.actors); setTimeout(() => push("state"), 50); log("play " + H.st.script); return {}; },
+    play(a) { H.st.script = a.script || ""; H.st.watch = scripts()[H.st.script]?.watch === true; H.st.offers = []; H.st.roles = rolesOf(scripts()[H.st.script], H.st.actors); sitDown(scripts()[H.st.script]); setTimeout(() => push("state"), 50); log("play " + H.st.script); return {}; },
     leave() { stop("the watcher leaves"); return {}; },
+    // the seat (a seated watch): its scene, speed, climax and clothes; the camera's focus
+    seat(a) {
+      const seat = H.st?.seat;
+      if (!seat?.bound) throw new Error("no seat");
+      const who = seat.who === "player" ? "the player" : seat.name || seat.who;
+      if (a.scene && a.scene !== seat.scene) { seat.scene = a.scene; log(`seat: ${nameOf(a.scene)}`); }
+      if (a.speed != null) log(`seat: speed ${a.speed}`);
+      if (a.undress != null && a.undress !== false) effect(`Seat: ${who} takes off ${a.undress === true || a.undress === "all" ? "everything" : [].concat(a.undress).join(", ")}`, { key: "seat-undress" });
+      if (a.dress != null && a.dress !== false) effect(`Seat: ${who} puts back on ${a.dress === true || a.dress === "all" ? "everything" : [].concat(a.dress).join(", ")}`, { key: "seat-dress" });
+      if (a.climax === "now") { seat.climaxes = (seat.climaxes | 0) + 1; seat.excitement = 0; log(`seat: ${who} climaxes; the seat goes on`, "event"); }
+      push("state");
+      return {};
+    },
+    focus(a) {
+      const seat = H.st?.seat;
+      if (!seat?.bound || (a.to !== "main" && a.to !== "seat")) throw new Error("no seat");
+      if (seat.focus !== a.to) log(`camera: focus ${a.to} (${a.by === "player" ? "by the player" : "by the story"})`, "event");
+      seat.focus = a.to;
+      push("state");
+      return {};
+    },
+    // the swap's preflight (before the story completes: a refusal keeps the beat) and the swap itself
+    swap_check(a) {
+      const all = scripts(), t = all[a.script]?.beats?.[a.beat]?.then;
+      const why = !t || t.swap == null ? "this ending doesn't swap places" : swapRefusal(t, all);
+      if (why) { log("swap: refused: " + why, "error"); throw new Error(why); }
+      return { ok: true };
+    },
+    swap(a) {
+      const all = scripts(), t = all[a.script]?.beats?.[a.beat]?.then;
+      if (!t || t.swap == null) return failJoin("This ending needs a story to swap into.");
+      return swapWatch(t, all);
+    },
     join(a) {
       const all = scripts(), watch = all[a.script], target = watch?.beats?.[a.beat]?.then;
       if (watch?.watch !== true || target?.join !== true || !target.story)
@@ -404,6 +516,7 @@
       const all = scripts(), sc = all[a.script], t = sc && sc.beats && sc.beats[a.beat] && sc.beats[a.beat].then;
       if (!t || !t.story) throw new Error("This ending needs a destination.");
       if (t.join === true && sc.watch === true) return joinWatch(t, all);
+      if (t.swap != null && sc.watch === true) return swapWatch(t, all);
       H.st.script = ""; push("state");
       const pickOf = (id) => (!all[id] ? { id: "", reason: "not in this mod" } : H.toSlots(H.sexes) ? H.pickVersion(id, H.sexes) : { id, reason: "" });
       let pick = pickOf(t.story), how = t.furniture ? "moves to a " + t.furniture + " (in game OStim fades out and in)" : "stays where they are";
@@ -485,11 +598,13 @@
       return {};
     },
     positions({ ids }) {
-      const st = H.st, indices = ids.map((id) => st.actors.findIndex((actor) => actor.formId === id));
-      if (ids.length !== st.actors.length || indices.includes(-1) || new Set(ids).size !== ids.length) return { ok: false };
-      st.actors = indices.map((i) => st.actors[i]);
+      // the scene's actors only: one on a seat (after a swap) stays last
+      const st = H.st, inScene = st.actors.filter((a) => !a.seat), seated = st.actors.filter((a) => a.seat);
+      const indices = ids.map((id) => inScene.findIndex((actor) => actor.formId === id));
+      if (ids.length !== inScene.length || indices.includes(-1) || new Set(ids).size !== ids.length) return { ok: false };
+      st.actors = indices.map((i) => inScene[i]).concat(seated);
       stageSlots = indices.map((i) => stageSlots[i]);
-      setStageActors(st.actors);
+      setStageActors(st.actors.filter((a) => !a.seat));
       push("state");
       return { ok: true };
     },
@@ -678,6 +793,7 @@
     // the cast bound to the actors, as the DLL sends it (state.roles: role -> formId): bound once on the given order,
     // so each role keeps its actor whatever slot the seating gave it (the page's bindCast takes it as is)
     H.st.roles = rolesOf(script, H.st.actors);
+    if (!sitDown(script)) setTimeout(() => stop("no free seat", "No free chair or bench is near, and the story needs one."), 800);
     setStageActors(H.st.actors);
     setScene(scene, false);
     if (ui && ui.cursor) ui.cursor(true);
@@ -696,6 +812,7 @@
         if (a.excitement < cap) a.excitement = Math.min(cap, a.excitement + 1 + st.speed);
         if (cap === 100 && a.excitement >= 100 && !a.stalled) { H.climax(a.formId); climaxed = true; }
       }
+      if (st.seat?.bound && st.seat.excitement < 95) st.seat.excitement = Math.min(95, st.seat.excitement + 1);
       if (!climaxed) push("state");
     }, 1000);
     log(`start: ${H.scriptId || "(no script)"}${H.startBeat ? " from " + H.startBeat : ""} in ${scene}`);

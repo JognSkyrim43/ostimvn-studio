@@ -2,7 +2,10 @@
    Each row shows the scene's actor slots; "fits this version" (on by default) keeps only scenes that fit the script's
    pairing (or, without one, the start scene's actor count). Transition scenes (OStim's undressing scenes) are offered
    only after the first scene step: one plays once, then OStim moves on to where it leads and the lines show there.
-   BuildScenePick.open(anchor, { script, beatId, beat, changed(), done() }) */
+   BuildScenePick.open(anchor, { script, beatId, beat, changed(), done() })
+   Seat mode (a seated watch's seat scene, setup.seat or a beat's seat): opts.seat = { sex: "M" | "F" | "", furniture,
+   value, same (offer "Same as before"), pick(id) }: "Seat scene" keeps one-actor scenes on the seat's furniture for
+   that sex (CheckCore.seatSceneProblem); no stand-ins or speed. */
 (function () {
   "use strict";
   const { h, clear } = BuildUtil;
@@ -95,9 +98,10 @@
 
   function show(anchor, opts) {
     close();
-    const { script, beatId, beat, layout } = opts;
+    const { script, beatId, layout, seat } = opts;
+    const beat = seat ? { scene: seat.value || undefined } : opts.beat;
     const { entries, search: searchCatalog, activityCounts } = catalog();
-    const prev = BuildUtil.prevScene(script, beatId);
+    const prev = seat ? null : BuildUtil.prevScene(script, beatId);
     const st = { el: null, anchor, opts, dirty: false };
     const mark = () => { st.dirty = true; };
     const search = h("input", { type: "search", placeholder: SD() ? "Search what happens, or a name or id" : "Search by name, id or pack", value: layout ? "" : query, "aria-label": "Search scenes" });
@@ -111,10 +115,11 @@
     const actorCount = listedCount || startCount;
     const pairingCount = CheckCore.pairingSlots(pairing)?.length;
     const fitCount = pairingCount || actorCount;
-    const fitLabel = fitCount ? "Story cast" : "";
+    const fitLabel = seat ? "Seat scene" : fitCount ? "Story cast" : "";
     const filterNote = h("div", { class: "dim" });
     const fitBox = h("input", { type: "checkbox", checked: !layout, onchange: () => fill() });
-    const fits = (id) => pairing != null ? BuildUtil.sceneFits(id, script, beatId) !== false
+    const fits = (id) => seat ? !CheckCore.seatSceneProblem(sceneOf(id), seat.furniture, seat.sex)
+      : pairing != null ? BuildUtil.sceneFits(id, script, beatId) !== false
       : !actorCount || BuildUtil.slots(id).length === actorCount;
     // furniture filter, from the story's place (setup.furniture): no furniture, that type, or any
     const sf = BuildUtil.storyFurniture(script);
@@ -125,7 +130,7 @@
       h("option", { value: "", text: "Any place" }), h("option", { value: "none", text: "No furniture" }),
       h("option", { value: "bedsafe", text: "Works on bed or floor", title: "No furniture, every actor lying, kneeling or on all fours" }),
       ftypes.map((t) => h("option", { value: t, text: "On a " + BuildUtil.furnitureName(t) })));
-    furnSel.value = furnVal;
+    furnSel.value = seat ? "" : furnVal;
     const moodSel = h("select", { "aria-label": "Mood", onchange: () => { mood = moodSel.value; fill(); } },
       h("option", { value: "", text: "Any mood" }), Object.entries(MOODS).map(([v, t]) => h("option", { value: v, text: t })));
     moodSel.value = layout ? "" : mood;
@@ -180,6 +185,7 @@
     };
     function pick(id) {
       st.scenePicked = true;
+      if (seat) { seat.pick(id); opts.changed(); st.dirty = true; close(); return; }
       if (id) beat.scene = id; else { delete beat.scene; }
       if (!id) delete beat.fallback;
       else if (id !== originalScene && beat.fallback != null && sceneOf(id)) {
@@ -224,7 +230,7 @@
       const sceneData = (id) => Store.state.scenes[id];
       addSelect("place", furnSel, { place: (id) => want === "bedsafe" ? CheckCore.bedSafe(sceneData(id))
         : want === "none" ? !BuildUtil.sceneFurniture(id) : CheckCore.furnitureIs(BuildUtil.sceneFurniture(id), want) });
-      const options = { query: q, transition: (id) => !layout && (id === beat.scene || beatId !== effective.start) };
+      const options = { query: q, transition: (id) => !seat && !layout && (id === beat.scene || beatId !== effective.start) };
       const filtered = (chosen, byReach) => searchCatalog(Object.assign({}, options, ...chosen.map((f) => f.settings), { byReach }));
       const rows = filtered(enabled, prev ? (a, b) => rank[reachOf(a).kind] - rank[reachOf(b).kind] || (ds[a] ?? 99) - (ds[b] ?? 99) : null);
       // works on bed or floor: scenes where an actor lies first (find_scenes bed_safe ranks the same way)
@@ -233,14 +239,19 @@
       clear(active);
       const fitted = fitLabel && fitBox.checked;
       filterNote.hidden = !fitted;
-      filterNote.textContent = fitted
+      filterNote.textContent = fitted && seat ? `One actor on a ${seat.furniture === "bench" ? "bench" : "chair or bench"}${seat.sex ? (seat.sex === "M" ? ", for a man" : ", for a woman") : ""}. Clear Seat scene to see every scene.`
+        : fitted
         ? `Clear Story cast to see scenes beyond the ${fitCount}-actor cast${pairingCount ? " (" + BuildUtil.pairingName(pairing) + ")" : ""} shown here.`
         : "";
       for (const f of enabled) {
         active.append(h("button", { text: f.label + " ×", title: "Clear " + f.label, onclick: () => { f.reset(); search.focus(); } }));
       }
       active.hidden = !enabled.length;
-      if (!layout && beatId !== script.start && !q && !activity) {
+      if (seat && seat.same && !q && !activity) {
+        list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => pick("") },
+          h("span", { class: "nm", text: "Same as before" }),
+          h("span", { class: "dim", text: "The seat keeps the scene it has" })));
+      } else if (!seat && !layout && beatId !== script.start && !q && !activity) {
         list.append(h("button", { class: "sp-row" + (!beat.scene ? " on" : ""), onclick: () => { if (beat.scene) pick(""); else close(); } },
           h("span", { class: "nm", text: beat.scene ? "Use the previous step's scene" : "Keep current scene" }),
           h("span", { class: "dim", text: "Continue dialogue in the scene already playing" })));
@@ -285,12 +296,12 @@
       speedSummary.textContent = "Starting speed" + (beat.speed == null ? "" : " · " + beat.speed);
     }
     summarizeSpeed();
-    const el = st.el = h("div", { class: "sp", role: "dialog", "aria-label": "Scene for " + BuildUtil.beatLabel(script, beatId) },
+    const el = st.el = h("div", { class: "sp", role: "dialog", "aria-label": seat ? "Seat scene" + (seat.sex ? (seat.sex === "M" ? " for a man" : " for a woman") : "") : "Scene for " + BuildUtil.beatLabel(script, beatId) },
       prev ? h("div", { class: "sp-prev dim", text: "Coming from " + BuildUtil.sceneName(prev.scene) + " (" + BuildUtil.beatLabel(script, prev.beat) + ")" }) : null,
       search, quick, h("details", { class: "sp-more" }, filterSummary, filters), filterNote, active,
       entries.length && !anyPreview ? h("div", { class: "dim", text: "No 3D previews loaded. Scan animations in Settings to generate previews." }) : null,
       list,
-      h("details", { class: "sp-more" },
+      seat ? null : h("details", { class: "sp-more" },
         fallbackSummary,
         h("p", { class: "help", text: "Used when the animation pack is missing. Automatic suggestions and scene changes replace incompatible stand-ins." }),
         standIns(beat, opts, () => {
@@ -298,7 +309,7 @@
           const names = standInList(beat).map((id) => BuildUtil.sceneName(id));
           fallbackSummary.textContent = "Stand-in scenes" + (names.length ? " · " + names.join(", ") : "");
         }, entries)),
-      h("details", { class: "sp-more" }, speedSummary,
+      seat ? null : h("details", { class: "sp-more" }, speedSummary,
         h("label", { class: "sp-speed" }, "OStim speed at the start", speed)));
     document.body.append(el);
     const r = anchor.getBoundingClientRect(), W = Math.min(560, innerWidth - 24);

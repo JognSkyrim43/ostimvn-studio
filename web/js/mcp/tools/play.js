@@ -93,9 +93,50 @@ tool("would_play", "Would a story play for these actors? The same checks the gam
         no_bed: p === "furniture" ? `${open} needs a ${d.furniture}: on the floor the story starts in an OStim intro scene instead, and beats on a bed can't play` : `the same opening${open ? " (" + open + ")" : ""} plays on the floor where they stand`,
         in_game: "OStimVN.log has one line per start: 'furniture bed, radius ...: on <bed type> <ref>' or 'on the floor: no free bed ...'" };
     }
-    if (r.ok) out.next_step = `it plays. Other actors: would_play again with them, or a version (new_story {"version_of": "${id}", "pairing": ...}). Ideas for a last pass: guide {"topic": "checklist"}`;
+    // a seated watch (API 5): the player's seat depends on a free chair or bench in game, so both outcomes
+    const seat = ve && ve.watch ? cc.playerSeat(ve) : null;
+    if (seat) {
+      const sex = a.player_sex || "M", furn = cc.seatFurniture(seat), sc = cc.seatSceneFor(seat.scene, sex);
+      out.seat = furn === "none" ? { furniture: "none", plays: "the player watches standing (no seat)" } : {
+        furniture: furn === "bench" ? "bench" : "chair, else a bench",
+        radius: typeof seat.radius === "number" ? seat.radius : 1500,
+        scene: sc || undefined,
+        free_seat: `the player sits in ${sc || "(no seat scene for this sex)"} and the story opens on the actors (focus "main"); beats with "focus": "seat" show the player`,
+        no_seat: seat.required ? "the story ends with a message (required)" : "the player stays standing and the story plays as a plain watch (seat and focus beats are skipped)",
+        in_game: "a chair or bench is game state: fail [\"seat\"] checks the no-seat outcome" };
+      if (pass.seat === false) out.seat.now = seat.required ? "no free seat: the story ends" : "no free seat: the player stands";
+    }
+    // the ends that swap places: would the next story take the actors with the player in the leaver's place?
+    const sv = pack.scripts[r.version || id], swaps = seat && sv && isObj(sv.beats) ? Object.entries(sv.beats).filter(([, b]) => isObj(b) && b.end && isObj(b.then) && b.then.swap) : [];
+    if (swaps.length) {
+      const watchSlots = cc.pairingSlots(ve.pairing) || cc.sceneSlots(cc.firstScene(ve, S.checkMap)?.[1]);
+      out.swap = swaps.map(([bid, b]) => {
+        const role = b.then.swap, who = r.roles && r.roles[role], target = b.then.story;
+        const leaverSex = who && who.sex ? who.sex : "";
+        const row = { beat: bid, swap: role, leaver: who ? `${who.name || who.id || role} (${leaverSex || "any sex"})` : role, story: target };
+        if (!pack.scripts[target]) return Object.assign(row, { plays: undefined, detail: "not in this pack: checked in game" });
+        const main = pack.scripts[target].versionOf || target;
+        const ids = [main].concat(Object.keys(pack.scripts).filter((k) => isObj(pack.scripts[k]) && pack.scripts[k].versionOf === main));
+        const fits = (ps) => {
+          const cands = cc.swapActors(watchSlots, leaverSex, ps);
+          for (const v of ids) {
+            const e = cc.effective(pack.scripts, pack.scripts[v]);
+            if (!e || e.watch) continue;
+            const next = cc.pairingSlots(e.pairing) || cc.sceneSlots(cc.firstScene(e, S.checkMap)?.[1]);
+            if (cands.some((x) => !next.length || cc.fitsAnyOrder(x, next))) return v;
+          }
+          return null;
+        };
+        const sex = a.player_sex || "M", v = fits(sex), other = fits(sex === "M" ? "F" : "M");
+        const t = cc.effective(pack.scripts, pack.scripts[v || main]), ts = cc.seatOf(t) || {};
+        return Object.assign(row, { plays: !!v, version: v || undefined,
+          detail: v ? `${role} takes the player's seat (${cc.seatSceneFor(ts.scene, leaverSex || "F") || "no seat scene: they stand aside"}); the player takes ${role}'s place in the scene` : `no version of '${target}' is for a ${sex === "M" ? "male" : "female"} player in ${role}'s place: the swap is refused and the beat stays`,
+          other_sex: other ? `a ${sex === "M" ? "female" : "male"} player: plays (${other})` : `a ${sex === "M" ? "female" : "male"} player: refused (add a version for that pairing)` });
+      });
+    }
+    if (r.ok) out.next_step =`it plays. Other actors: would_play again with them, or a version (new_story {"version_of": "${id}", "pairing": ...}). Ideas for a last pass: guide {"topic": "checklist"}`;
     // the story's ends that lead on (beat.then): would the next story (and its fallback) play for the same actors?
-    const vs = pack.scripts[r.version || id], ends = vs && isObj(vs.beats) ? Object.entries(vs.beats).filter(([, b]) => isObj(b) && b.end && isObj(b.then) && b.then.story) : [];
+    const vs = pack.scripts[r.version || id], ends = vs && isObj(vs.beats) ? Object.entries(vs.beats).filter(([, b]) => isObj(b) && b.end && isObj(b.then) && b.then.story && !b.then.swap) : [];
     if (ends.length) {
       const next = (sid) => {
         if (!pack.scripts[sid]) return { story: sid, plays: undefined, detail: "not in this pack: checked in game" };

@@ -125,6 +125,43 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
   ok("a genuinely incompatible creature scene still warns", warnings().length === 1);
 }
 
+// a seated watch (API 5): the player is in a scene of their own, so beat actions may name them only then
+const SEAT = { who: "player", furniture: "chair", scene: { M: "OStimChair1PSittingM", F: "OStimChair1PSittingF" } };
+{
+  const face = (seat) => run((s) => { if (seat) s.setup.seat = SEAT; s.beats.s.expression = { player: "moan" }; s.beats.s.climax = { player: "now" }; });
+  ok("expression / climax for the player without a seat is an error", has(face(false).errors, /not in a watch scene/));
+  ok("expression / climax for the player with a player seat is allowed", !face(true).errors.length || console.log(face(true).errors));
+}
+
+// swap places: the next story's pairing is the actors who stay plus the player in the leaver's slot, per player sex
+{
+  const swapCheck = (watchPairing, castIds, leaver, nextPairing) => {
+    const w = base();
+    w.pairing = watchPairing; w.cast = castIds; w.setup = { positions: Object.keys(castIds), seat: SEAT };
+    w.beats.e.then = { story: "after", swap: leaver };
+    const after = { title: { en: "After" }, trigger: "quest", pairing: nextPairing, cast: { ...castIds },
+      setup: { seat: { who: leaver, furniture: "chair", scene: SEAT.scene } }, start: "s",
+      beats: { s: { say: [L("narrator", "They trade places.")], end: true } } };
+    return CheckCore.check({ w, after }, {}).items.filter((i) => / then/.test(i.where) && /swap/.test(i.msg));
+  };
+  const mf = { farkas: { id: "Skyrim.esm|01A692" }, lydia: { id: "Skyrim.esm|0A2C8E" } };
+  const ff = { aela: { id: "Skyrim.esm|01A696" }, lydia: { id: "Skyrim.esm|0A2C8E" } };
+  let r = swapCheck("MF", mf, "farkas", "MF");
+  ok("MF watch, the man leaves, MF next: a male player fits, a female player is warned",
+    !r.some((i) => i.level === "error") && r.some((i) => i.level === "warn" && /female player in farkas's place/.test(i.msg)) && !r.some((i) => /a male player/.test(i.msg)));
+  r = swapCheck("MF", mf, "farkas", "FF");
+  ok("MF watch, the man leaves, FF next: only a female player fits",
+    !r.some((i) => i.level === "error") && r.some((i) => i.level === "warn" && /male player in farkas's place/.test(i.msg)) && !r.some((i) => /female player/.test(i.msg)));
+  r = swapCheck("FF", ff, "aela", "MF");
+  ok("FF watch, a woman leaves, MF next (a rebuild): a male player fits", !r.some((i) => i.level === "error") && r.some((i) => /female player in aela's place/.test(i.msg)));
+  r = swapCheck("MF", mf, "farkas", "MM");
+  ok("a next story no player can complete is an error", r.some((i) => i.level === "error" && /no version of 'after'/.test(i.msg)));
+  r = swapCheck("MF", mf, "farkas", "MF");
+  const w2 = base(); w2.pairing = "MF"; w2.cast = mf; w2.setup = { positions: ["farkas", "lydia"] };
+  w2.beats.e.then = { story: "after", swap: "farkas" };
+  ok("swap without a player seat is an error", CheckCore.check({ w: w2 }, {}).items.some((i) => i.level === "error" && /swap needs the player in a seat/.test(i.msg)));
+}
+
 // versions take watch and public from their main story (spec/script.schema.json x-inherited, as the DLL)
 {
   const version = CheckCore.effective({ main: { watch: true, public: true } }, { versionOf: "main" });

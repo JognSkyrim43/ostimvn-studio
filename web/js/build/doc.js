@@ -436,16 +436,23 @@
       destination.add(new Option("New scene step…", "!new-step"));
       destination.add(new Option("End the scene", ""));
       const ordinary = stories.filter((id) => (all[id].watch === true) === watch);
-      const joining = stories.filter((id) => all[id].watch !== true);
-      const nextChoice = t?.story ? (t.join ? "!join:" : "") + t.story : b.leave ? "!leave" : "";
+      const joining = stories.filter((id) => all[id].watch !== true && !CheckCore.seatRole(CheckCore.effective(all, all[id])));   // a swap's next story seats the leaver: not a join
+      const nextChoice = t?.story ? (t.swap != null ? "!swap:" + t.swap + ":" : t.join ? "!join:" : "") + t.story : b.leave ? "!leave" : "";
+      const name = (r) => BuildUtil.roleName(effective, r, Store.state.scriptId);
       if (watch || b.leave) destination.add(new Option("Leave the actors in the scene", "!leave"));
       for (const id of ordinary) destination.add(new Option(BuildUtil.titleOf(all[id]) || "Untitled story", id));
       if (watch) {
         for (const id of joining) destination.add(new Option("Join in · " + (BuildUtil.titleOf(all[id]) || "Untitled story"), "!join:" + id));
         destination.add(new Option("Join in · Create another story…", "!create-join"));
+        // swap places (API 5): an actor takes the player's seat and the player takes their place
+        if (CheckCore.playerSeat(effective)) for (const role of CheckCore.castRoles(effective)) {
+          for (const id of stories.filter((x) => all[x].watch !== true && CheckCore.seatRole(CheckCore.effective(all, all[x])) === role))
+            destination.add(new Option(`Swap places · ${name(role)} takes the seat · ${BuildUtil.titleOf(all[id]) || "Untitled story"}`, `!swap:${role}:${id}`));
+          destination.add(new Option(`Swap places · ${name(role)} takes the seat · Create another story…`, "!create-swap:" + role));
+        }
       }
       if (nextChoice && ![...destination.options].some((option) => option.value === nextChoice))
-        destination.add(new Option(t?.join ? "Join a story outside this list" : "Story outside this list", nextChoice));
+        destination.add(new Option(t?.swap != null ? `Swap places · ${name(t.swap)} takes the seat · ${all[t.story] ? BuildUtil.titleOf(all[t.story]) || "Untitled story" : "a story outside this list"}` : t?.join ? "Join a story outside this list" : "Story outside this list", nextChoice));
       const here = effective.setup?.furniture?.type?.toLowerCase();
       for (const type of watch ? [] : BuildUtil.furnitureTypes().filter((x) => !here || !CheckCore.furnitureChildOf(x, here))) {
         destination.add(new Option("Move to a " + BuildUtil.furnitureName(type) + " · New story", "!move:" + type));
@@ -479,14 +486,26 @@
           b.leave = true;
         } else if (value === "!create-join" || value.startsWith("!join:")) {
           b.then = { story: value === "!create-join" ? ctx.joinTo() : value.slice(6), join: true };
+        } else if (value.startsWith("!create-swap:")) {
+          const role = value.slice(13);
+          b.then = { story: ctx.swapTo(role), swap: role };
+        } else if (value.startsWith("!swap:")) {
+          const [role, ...rest] = value.slice(6).split(":");
+          b.then = { story: rest.join(":"), swap: role };
         } else if (!value) {
           delete b.then;
         } else {
           b.then = { ...t, story: value };
           delete b.then.join;
+          delete b.then.swap;
         }
         ctx.structural();
       };
+      if (t?.swap != null) {
+        row.append(h("span", { class: "help", text: `${name(t.swap)} goes to the seat and the player takes their place in the scene. ` }),
+          all[t.story] ? h("button", { class: "link", text: "Open swap story", onclick: () => Store.select(t.story) }) : null);
+        return row;
+      }
       if (t?.join) {
         row.append(h("span", { class: "help", text: "The player joins these actors at the same place." }),
           all[t.story] ? h("button", { class: "link", text: "Open joining story", onclick: () => Store.select(t.story) }) : null);
@@ -713,6 +732,67 @@
           box));
     }
 
+    // ------------------------------------------------------------ the seat (a seated watch, or a swap's seated actor:
+    // ostimvn-core docs/api.md section 12 "Seat and focus"): the seat's scene, speed, climax, clothes, and the camera
+    function seatBlock(s, bid, b) {
+      const story = CheckCore.effective(Store.scripts(), s) || s, seat = CheckCore.seatOf(story);
+      if (!CheckCore.hasSeat(story) && b.seat === undefined && b.focus === undefined) return null;
+      const npc = !story.watch, who = npc ? BuildUtil.roleName(story, seat?.who, Store.state.scriptId) : "You";
+      const furniture = CheckCore.seatFurniture(seat);
+      const bs = () => CheckCore.beatSeat(b) || {};
+      const obj = () => { if (typeof b.seat === "string") b.seat = { scene: b.seat }; return (b.seat = b.seat && typeof b.seat === "object" ? b.seat : {}); };
+      const tidy = () => { if (b.seat && typeof b.seat === "object" && !Object.keys(b.seat).length) delete b.seat; ctx.changed(); sum.textContent = summary(); };
+      const clothesWord = (v) => v === true || v === "all" ? "everything" : [].concat(v).map((p) => PART_LABEL[p]?.toLowerCase() || "slot " + p).join(", ");
+      const summary = () => {
+        const x = bs(), bits = [];
+        if (x.scene != null) bits.push("scene " + CheckCore.seatSceneEntries(x.scene).map(([, id]) => BuildUtil.sceneName(id)).filter((n, i, a) => a.indexOf(n) === i).join(" / "));
+        if (x.speed != null) bits.push("speed " + x.speed);
+        if (x.climax === "now") bits.push(who === "You" ? "you climax" : who + " climaxes");
+        if (x.undress != null && x.undress !== false) bits.push("takes off " + clothesWord(x.undress));
+        if (x.dress != null && x.dress !== false) bits.push("puts back on " + clothesWord(x.dress));
+        if (b.focus) bits.push(b.focus === "seat" ? "camera on the seat" : "camera on the scene");
+        return "Seat · " + (bits.length ? bits.join(" · ") : "as before");
+      };
+      const sum = h("summary", { text: summary() });
+      const box = h("div", { class: "seat-row" });
+      function render() {
+        clear(box);
+        const x = bs(), scene = x.scene;
+        const value = (sex) => typeof scene === "string" ? scene : scene && typeof scene === "object" ? scene[sex] || "" : "";
+        const pick = (sex) => (id) => {
+          const cur = obj(), map = typeof cur.scene === "string" ? { M: cur.scene, F: cur.scene } : { ...(cur.scene && typeof cur.scene === "object" ? cur.scene : {}) };
+          if (id) map[sex] = id; else delete map[sex];
+          if (Object.keys(map).length) cur.scene = map; else delete cur.scene;
+        };
+        const chip = (sex, label) => BuildUtil.seatSceneButton({ script: s, beatId: bid, label, sex, furniture, value: value(sex), same: true, pick: pick(sex),
+          changed: () => {}, done: () => { tidy(); render(); } });
+        if (furniture !== "none") box.append(h("div", { class: "row seat-scenes" }, h("span", { class: "set-lbl", text: "Seat scene" }), chip("M", "Man"), chip("F", "Woman")));
+        const speed = h("input", { type: "number", min: 0, step: 1, class: "num", value: x.speed == null ? "" : x.speed, placeholder: "as is", "aria-label": "Seat speed" });
+        speed.oninput = () => { if (speed.value === "") delete obj().speed; else obj().speed = Math.max(0, Math.round(Number(speed.value))); tidy(); };
+        const climax = h("input", { type: "checkbox", checked: x.climax === "now", onchange: (e) => { if (e.target.checked) obj().climax = "now"; else delete obj().climax; tidy(); } });
+        const clothes = (k, label) => {
+          const v = x[k], cur = v === true || v === "all" ? "all" : Array.isArray(v) && v.length === 1 ? String(v[0]) : v == null || v === false ? "" : "custom";
+          const sel = h("select", { "aria-label": "Seat: " + label, onchange: () => {
+            if (sel.value === "") delete obj()[k]; else if (sel.value === "all") obj()[k] = true; else if (sel.value !== "custom") obj()[k] = [sel.value];
+            tidy();
+          } }, [["", "nothing"], ["all", "everything"], ["top", "the top"], ["bottom", "the bottom"], ...(cur === "custom" ? [["custom", "as set in the file"]] : [])]
+            .map(([key, t]) => h("option", { value: key, text: t, selected: key === cur })));
+          return h("label", { class: "seat-f" }, label + " ", sel);
+        };
+        if (furniture !== "none") box.append(h("div", { class: "row seat-fields" },
+          h("label", { class: "seat-f" }, "Speed ", speed),
+          h("label", { class: "chk", title: (npc ? who + " climaxes" : "The player climaxes") + "; the seat goes on" }, climax, npc ? who + " climaxes now" : "Climax now"),
+          clothes("undress", "Takes off"), clothes("dress", "Puts back on")));
+        const focus = h("select", { "aria-label": "Camera", onchange: () => { if (focus.value) b.focus = focus.value; else delete b.focus; ctx.changed(); sum.textContent = summary(); } },
+          [["", "same as before"], ["main", "the scene"], ["seat", npc ? who + " on the seat" : "you on the seat"]].map(([k, t]) => h("option", { value: k, text: t, selected: (b.focus || "") === k })));
+        box.append(h("div", { class: "row seat-fields" }, h("label", { class: "seat-f" }, "Camera shows ", focus),
+          h("span", { class: "help", text: "The story opens on the scene. The camera stays where a step puts it; the player can switch it in game." })));
+        if (!CheckCore.hasSeat(story)) box.append(h("p", { class: "help bad", text: "The story has no seat: OStim VN skips this. Turn on Seat in Story settings." }));
+      }
+      render();
+      return BuildUtil.fold(b, "seat", { class: "bopts bseat", open: b.seat !== undefined || b.focus !== undefined }, sum, box);
+    }
+
     // ------------------------------------------------------------ beat
     function beatSection(s, bid) {
       const b = s.beats[bid];
@@ -739,7 +819,7 @@
             Store.play(Store.state.scriptId, bid);
           } }), menu, remove),
         h("div", { class: "beat-positions" }),
-        ...[clothesBlock(s, bid, b)].filter(Boolean),
+        ...[clothesBlock(s, bid, b), seatBlock(s, bid, b)].filter(Boolean),
         h("div", { class: "bprobs" }),
         linesBlock(s, bid, b), endingBlock(s, bid, b),
         ...[actorsBlock(s, bid, b), optionsBlock(b)].filter(Boolean));
@@ -767,7 +847,13 @@
             settingsOpen = true;
             renderHead();
             BuildUtil.reveal(el.querySelector('[data-settings="setup"] [aria-label="Clothes at the start"]'));
-          } })),
+          } }),
+          s.watch === true || CheckCore.seatOf(s) ? h("button", { class: "seat-btn", text: seatWords(s), onclick: () => {
+            settingsOpen = true;
+            renderHead();
+            const sec = el.querySelector('[data-settings="seat"]');
+            if (sec) { sec.open = true; BuildUtil.reveal(sec.querySelector("input, select") || sec); }
+          } }) : null),
         h("div", { class: "sums" }, chips, toggle),
         h("div", { class: "sprobs" }),
         settingsOpen ? BuildUtil.fold(s, "key", { class: "set-sec" }, h("summary", { text: "Story key and file" }), idRow(id, idIn)) : null,
@@ -813,6 +899,13 @@
       idIn.onchange = () => { const to = idIn.value.trim(), e = ctx.renameScript(id, to); if (e) { idIn.value = id; BuildUtil.fieldError(idIn, `Not renamed to '${to}': ${e}`); } };
       idIn.onkeydown = (e) => { if (e.key === "Enter") idIn.blur(); };
       return idIn;
+    }
+    /** the head card's seat button: "Seat · the player sits on a chair" */
+    function seatWords(s) {
+      const v = CheckCore.seatOf(s);
+      if (!v) return "Seat · the player stands";
+      const who = s.watch ? "the player" : BuildUtil.roleName(s, v.who, Store.state.scriptId);
+      return CheckCore.seatFurniture(v) === "none" ? `Seat · ${who} stands` : `Seat · ${who} sits on ${BuildUtil.seatPlace(v)}`;
     }
     function watchControl(s) {
       const input = h("input", { type: "checkbox", checked: s.watch === true, onchange: () => {

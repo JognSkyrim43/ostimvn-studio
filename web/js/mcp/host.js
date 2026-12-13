@@ -172,7 +172,10 @@
           return written;
         }
         const src = remote[pack.dir] || (await fetchPack(pack.dir));
-        const meta = D.TranslateCore().baseline(src.meta, pack.scripts);
+        let meta = D.TranslateCore().baseline(src.meta, pack.scripts);
+        // the API the written stories need (3 for a watch story, 5 for a seat, focus or swap), as Store.save sets it
+        const need = Math.max(0, ...Object.values(byFile).flatMap((ch) => Object.values(ch)).map((v) => window.CheckCore.storyApi(v)));
+        if (need && !(meta?.api >= need)) meta = { ...meta, api: need };
         if (Object.keys(byFile).length && meta !== src.meta && !pack.broken["pack.json"]) await D.saveMeta(pack.dir, meta);
         for (const [f, ch] of Object.entries(byFile)) {
           const data = Object.assign({}, (src.files || {})[f] || {});
