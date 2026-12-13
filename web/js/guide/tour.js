@@ -8,7 +8,7 @@
              action?: { label, run(ctx) }, once? (its result is an event: kept in data.did once seen),
              kept?(ctx) (is its result still there; default: done, or data.did for a once step), required? (no Skip),
              noMod? (runs without the tutorial's mod open), story? (works on the tutorial's story), final? }
-   ctx: { Store, data (kept with the progress: pack, story, did, skipped), base (set at the step's start),
+   ctx: { Store, data (kept with the progress: pack, story, did, skipped, backFrom), base (set at the step's start),
           events: { name: count since start } }.
    The guide uses a dock below the editor, with a highlight on the current control. It reopens its mod on resume
    and offers to recover missing work. Escape minimizes the guide.
@@ -122,10 +122,18 @@
   }
   /** a button's click, once: the second click of a double click lands on the next card's buttons, so it is dropped */
   const act = (fn) => (e) => { if (!cur || now() - cur.entered < 450) return; fn(e); };
-  function next() {
-    if (!cur) return;
-    enter(cur.i + 1);
+  /** the guide goes back from step `from` because what an earlier one made is gone: remember where you were */
+  function wentBack(from) { cur.ctx.data.backFrom = Math.max(from, cur.ctx.data.backFrom || 0); }
+  /** the step after this one. On the way back to where you were, the steps you already passed whose results are
+      still there are not shown a second time */
+  function onward() {
+    const d = cur.ctx.data, list = steps(cur.path);
+    let i = cur.i + 1;
+    while (i < d.backFrom && kept(list[i])) i++;
+    if (i >= d.backFrom) delete d.backFrom;
+    enter(i);
   }
+  function next() { if (cur) onward(); }
   function advanceAfter(delay) {
     const active = cur, at = cur.i;
     doneTimer = setTimeout(() => {
@@ -136,7 +144,7 @@
     if (!cur) return;
     const step = steps(cur.path)[cur.i];
     if (step && !safeDone(step)) cur.ctx.data.skipped[step.id] = true;
-    enter(cur.i + 1);
+    onward();
   }
 
   function check() {
@@ -151,7 +159,7 @@
       const d = cur.ctx.data;
       const j = firstMissing(cur.i);
       if (j >= 0 && (!list[j].noMod || !d.pack || !packKnown(d.pack))) {
-        if (cur.miss === j) { enter(j, GONE); return; }
+        if (cur.miss === j) { wentBack(cur.i); enter(j, GONE); return; }
         cur.miss = j;
       } else cur.miss = -1;
     }
@@ -313,7 +321,8 @@
     const at = Math.min(t.step || 0, steps(t.path).length - 1);
     cur = { path: t.path, i: at, hidden: false, ctx: { Store, data, base: {}, events: {} } };
     const j = firstMissing(at);
-    enter(j >= 0 ? j : at, j >= 0 && j < at ? GONE : "");
+    if (j >= 0) wentBack(at);
+    enter(j >= 0 ? j : at, j >= 0 ? GONE : "");
     // and to the step's place in the Studio
     const st = cur && steps(cur.path)[cur.i];
     if (st && st.go && !cur.already && !staying(st) && !away(st)) { try { st.go(cur.ctx); } catch (e) { console.error(e); } }
@@ -323,6 +332,7 @@
   function switchTo(path) {
     const data = cur ? cur.ctx.data : {};
     data.skipped = {};
+    delete data.backFrom;   // the other path counts its own steps
     cur = { path, i: 0, hidden: false, ctx: { Store, data: fresh(data), base: {}, events: {} } };
     const list = steps(path), j = firstMissing(list.length);
     enter(j >= 0 ? j : list.length - 1);
