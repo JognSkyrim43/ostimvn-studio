@@ -21,7 +21,7 @@ const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
 // the packs as check-scripts.js reads them: folders with pack.json in name order, files in name order, a later pack wins
 // an id, a pack with a newer "api" left out, a file that does not parse skipped
-const scripts = {}, packOf = {};
+const scripts = {}, packOf = {}, packApi = {};
 const root = path.join(FIX, "packs");
 for (const pack of fs.readdirSync(root).sort()) {
   const dir = path.join(root, pack);
@@ -29,6 +29,7 @@ for (const pack of fs.readdirSync(root).sort()) {
   let meta = {};
   try { meta = JSON.parse(fs.readFileSync(path.join(dir, "pack.json"), "utf8")); } catch { /* the pack loads anyway */ }
   if (Number.isInteger(meta.api) && meta.api > API) continue;
+  packApi[pack] = Number.isInteger(meta.api) ? meta.api : null;
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".json") && n !== "pack.json" && n !== "quests.json").sort()) {
     let data;
     try { data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch { continue; }
@@ -41,7 +42,7 @@ const load = JSON.parse(fs.readFileSync(path.join(FIX, "expected", "load.json"),
 // DLL skipping: a versionOf spelled in another letter case (the DLL resolves it, the checker asks for the exact id), and
 // a value that is not an object (the DLL skips it, the checker reports it).
 {
-  const result = CheckCore.check(scripts, { packOf: (id) => packOf[id] || "" });
+  const result = CheckCore.check(scripts, { packOf: (id) => packOf[id] || "", apiOf: (id) => packApi[packOf[id]] ?? null });   // as check-scripts.js: the pack's "api"
   const withErrors = [...new Set(result.items.filter((i) => i.level === "error").map((i) => i.scriptId))].sort();
   const caseOnly = Object.keys(load.versionOf).filter((v) => scripts[v].versionOf !== load.versionOf[v]);
   const skipped = Object.keys(scripts).filter((id) => !(id in load.scripts) && !(id in load.off));

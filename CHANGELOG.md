@@ -1,14 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - New **Snap to nearby bed if free** checkbox on the story's Place row (and in Scene setup), with a radius (default 512). The story starts on a free bed when one is near, else on the floor where the actors stand. Off by default. The next OStim VN core searches only on the same floor and logs where the story started.
 - The scene picker has a Place filter **Works on bed or floor** (actors lying, kneeling or on all fours, no furniture), picked by default for those stories. `find_scenes` takes `"bed_safe": true` for the same list, and `would_play` shows what happens with and without a free bed.
 - The checker warns about standing, untagged and bed-only scenes in a story with Snap to nearby bed, and about a move to a bed (`then`) without a fallback story.
-- Watch stories can continue to an afterglow after the NPCs climax. This needs the next OStim VN core and OStim 7.5.2a.
+- Watch stories can continue to an afterglow after the NPCs climax. This needs OStim VN 0.16.0 and OStim 7.5.2a.
 - Watch from a seat: in a watch story's Story settings, **Seat** sits the player in a chair or on a bench near the actors, with an opening scene for a man and one for a woman, clothes, and "Only start if a seat is free". The camera shows the actors by default. Each scene step has a **Seat** row: the seat's scene, speed, Climax now, clothes, and **Camera shows** (the actors or you).
 - Swap places: a seated watch's last step can end with **Swap places · <actor> takes the seat**. That actor gets up and takes your chair, and you take their place in the scene. **Create another story…** makes the story that goes on, with the same actors. The checker says when a player of one sex has no version to swap into.
-- Seat and swap need API 5. The Studio sets it in pack.json when you save. MCP: `new_story` `swap_to`, beat `seat` and `focus`, `find_scenes` `seat`, and `would_play` shows the seat and the swap. Needs the next OStim VN core.
+- Seat and swap need API 5. The Studio sets it in pack.json when you save. MCP: `new_story` `swap_to`, beat `seat` and `focus`, `find_scenes` `seat`, and `would_play` shows the seat and the swap. Needs OStim VN 0.16.0.
 
 ## 0.15.0
 
