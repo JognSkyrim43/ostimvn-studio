@@ -401,6 +401,39 @@
     if (!df) return `has no furniture, but the story uses a ${want}` + (storyF.required ? "" : " when one is near");
     return `is on a ${df}, but the story uses a ${want}`;
   }
+  // ---- "Snap to nearby bed if free" (docs/reference.md section 10): setup.furniture { type: "bed", required: false }.
+  // The story starts on a free bed within the radius, else on the floor: its scenes must work on both. Actor tags guide
+  // the choice only (OStim places furniture-less scenes on the mattress; actions can't tell a posture).
+  const BED_SNAP_RADIUS = 512;
+  const BED_LYING = ["lyingback", "lyingfront", "lyingside"], BED_LOW = [...BED_LYING, "kneeling", "allfours"], BED_UPRIGHT = ["standing", "handstanding"];
+  /** the story's furniture is the bed snap preset: a bed with "required": false written out. A plain { type: "bed" }
+      (a chain's next story, which "then" moves onto the bed, or an older story) is left as it was */
+  function isBedSnap(f) {
+    return !!f && typeof f === "object" && !Array.isArray(f) && String(f.type || "").toLowerCase() === "bed" && f.required === false;
+  }
+  /** how a scene sits on a bed or the floor: "lying" (works, an actor lies), "low" (works: kneeling, all fours),
+      "upright" (an actor stands), "unknown" (an actor's posture isn't tagged), "furniture" (needs furniture),
+      "transition"; null without data. Scene data: { actors, actorTags, furniture, destination } (scene list or
+      js/mcp/scenes.js record) */
+  function bedPosture(d) {
+    if (!d || typeof d !== "object") return null;
+    if (d.destination) return "transition";
+    if (d.furniture && String(d.furniture).toLowerCase() !== "none") return "furniture";
+    const n = sceneSlots(d).length, tags = Array.isArray(d.actorTags) ? d.actorTags : [];
+    if (!n) return "unknown";
+    const of = (i) => (Array.isArray(tags[i]) ? tags[i] : []).map((t) => String(t).toLowerCase());
+    let lying = false;
+    for (let i = 0; i < n; i++) if (of(i).some((t) => BED_UPRIGHT.includes(t))) return "upright";
+    for (let i = 0; i < n; i++) {
+      const t = of(i);
+      if (!t.some((x) => BED_LOW.includes(x))) return "unknown";
+      if (t.some((x) => BED_LYING.includes(x))) lying = true;
+    }
+    return lying ? "lying" : "low";
+  }
+  /** "Works on bed or floor": the picker's filter and find_scenes(bed_safe) */
+  const bedSafe = (d) => { const p = bedPosture(d); return p === "lying" || p === "low"; };
+
   // ---- going somewhere: a chain ("then") to a story on other furniture, the same actors (docs/reference.md, "then")
   /** a scene on that furniture for these slots, in their order (OStim keeps each actor in their slot): not a transition;
       the least intimate first (a start that builds up), then base OStim (isBase), then the shortest id. null when none */
@@ -443,6 +476,6 @@
   return {
     sceneLevel, moveBetween, scenePath, nearRepeat, storyHints, sceneAssetWarnings, groupSceneAssets,
     furnitureChildOf, furnitureIs, furnitureMismatch, furnitureScene, chainStory, CHOICE_MAX, LINE_MAX, MEMORY_MAX,
-    MEMORY_NOT_NAMES, LEVEL_WORDS, BODY_MOD, FURN_WORDS
+    MEMORY_NOT_NAMES, LEVEL_WORDS, BODY_MOD, FURN_WORDS, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe
   };
 });

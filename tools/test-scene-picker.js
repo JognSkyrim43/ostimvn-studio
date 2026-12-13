@@ -104,3 +104,59 @@ test("a stand-in preserves actor count, type, order and place and favors the sce
   assert.equal(Search.compatible(flexible, compatibleKiss), false);
   assert.equal(Search.compatible(flexible, compatibleKiss, CheckCore.pairingSlots("MF")), true);
 });
+
+// "Snap to nearby bed if free": the picker's "Works on bed or floor" and find_scenes(bed_safe) must list the same
+// scenes, from the Studio's scene list and from the MCP's scene records (js/mcp/scenes.js), lying first
+const bedFiles = {
+  LieTogether: { actors: [{ intendedSex: "male", tags: ["lyingback"] }, { intendedSex: "female", tags: ["LyingSide"] }] },
+  KneelBoth: { actors: [{ intendedSex: "male", tags: ["kneeling"] }, { intendedSex: "female", tags: ["allfours"] }] },
+  StandOne: { actors: [{ intendedSex: "male", tags: ["standing"] }, { intendedSex: "female", tags: ["lyingback"] }] },
+  HandstandOne: { actors: [{ intendedSex: "male", tags: ["kneeling"] }, { intendedSex: "female", tags: ["handstanding"] }] },
+  Untagged: { actors: [{ intendedSex: "male", tags: ["lyingback"] }, { intendedSex: "female" }] },
+  OnBed: { furniture: "doublebed", actors: [{ intendedSex: "male", tags: ["lyingback"] }, { intendedSex: "female", tags: ["lyingback"] }] },
+  LieUndress: { destination: "LieTogether", actors: [{ intendedSex: "male", tags: ["lyingback"] }, { intendedSex: "female", tags: ["lyingback"] }] },
+};
+
+test("bed or floor: the picker and find_scenes(bed_safe) list the same scenes, lying first", async () => {
+  const McpScenes = require("../web/js/mcp/scenes");
+  const records = Object.entries(bedFiles).map(([id, j]) => McpScenes.record(id, j, "fixture", "fixture"));
+  const S = McpScenes.index(records, new Set(), "fixture");
+  const D = { CheckCore: () => CheckCore, scenes: async () => S, SceneDesc };
+  const { TOOLS } = require("../web/js/mcp/tools.js")(D, { guideText: () => "", installQuestTools: require("../web/js/mcp/quest-tools.js"),
+    ReviewKey: require("../vendor/ostimvn-core/overlay/js/review-key.js") });
+  const find = TOOLS.find((t) => t.name === "find_scenes");
+  const mcp = JSON.parse((await find.handler({ bed_safe: true, desc: "none" })).text).scenes.map((s) => s.id);
+
+  // the Studio's scene list has the shape of app/src-tauri/src/gamedata.rs: actorTags per slot, lower case
+  const list = Object.entries(bedFiles).map(([id, j]) => scene(id, id, j.actors.map((a) => ({ intendedSex: a.intendedSex })), {
+    furniture: j.furniture || null, destination: j.destination || null, actorTags: j.actors.map((a) => (a.tags || []).map((t) => t.toLowerCase())) }));
+  const map = Object.fromEntries(list.map((s) => [s.id, s]));
+  const rows = build(list).search({ place: (id) => CheckCore.bedSafe(map[id]), transition: () => true });
+  const picker = rows.sort((a, b) => Number(CheckCore.bedPosture(b.scene) === "lying") - Number(CheckCore.bedPosture(a.scene) === "lying")).map((r) => r.id);
+
+  assert.deepEqual(mcp, ["LieTogether", "KneelBoth"]);
+  assert.deepEqual(picker, mcp);
+});
+
+test("a story with Snap to nearby bed: warnings for standing, untagged and bed-only scenes, and a bed move without fallback", () => {
+  const map = Object.fromEntries(Object.entries(bedFiles).map(([id, j]) => [id, { actors: j.actors.map((a) => ({ intendedSex: a.intendedSex })),
+    furniture: j.furniture || null, destination: j.destination || null, actorTags: j.actors.map((a) => (a.tags || []).map((t) => t.toLowerCase())) }]));
+  const L = (text) => [{ who: "partner", text: { en: text } }];
+  const story = (furniture, then) => ({ title: { en: "T" }, pairing: "MF", setup: { furniture }, start: "a", beats: {
+    a: { scene: "LieTogether", say: L("one"), next: "b" }, b: { scene: "StandOne", say: L("two"), next: "c" },
+    c: { scene: "Untagged", say: L("three"), next: "d" }, d: { scene: "OnBed", say: L("four"), next: "e" },
+    e: { scene: "KneelBoth", say: L("five"), end: true, then } } });
+  const run = (scripts) => CheckCore.check(scripts, { scenes: map }).items.map((i) => `${i.where}: ${i.msg}`);
+  const snap = { type: "bed", radius: 512, required: false };
+  const next = { title: { en: "N" }, pairing: "MF", trigger: "quest", setup: { furniture: { type: "bed" } }, start: "s", beats: { s: { scene: "OnBed", say: L("six"), end: true } } };
+  const items = run({ "t-snap": story(snap, { story: "t-bed", furniture: "bed" }), "t-bed": next });
+  const at = (beat, re) => items.some((m) => m.includes(`beat '${beat}'`) && re.test(m));
+  assert.ok(at("b", /standing actor/), items.join("\n"));
+  assert.ok(at("c", /posture/));
+  assert.ok(at("d", /needs a doublebed.*floor/));
+  assert.ok(!at("a", /Snap to nearby bed/) && !at("e", /Snap to nearby bed/));
+  assert.ok(at("e", /no fallback: when no free bed is near/));
+  // a required bed is the author's choice: no bed-or-floor warnings; a fallback story silences the move warning
+  const required = run({ "t-snap": story({ type: "bed", required: true }, { story: "t-bed", furniture: "bed", fallback: "t-snap" }), "t-bed": next });
+  assert.ok(!required.some((m) => /Snap to nearby bed|no fallback: when no free/.test(m)), required.join("\n"));
+});

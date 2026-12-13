@@ -330,6 +330,22 @@ Used by `StartScript`, `StartScriptWith` and `StartScriptNearby` (`ostimvn-core/
 Every beat's scene must fit the furniture: a bed scene needs `furniture` with a bed type; standing scenes also play
 on a bed; a chair scene needs a chair. The checker warns about mismatches.
 
+**Snap to nearby bed if free** (Story card → Place, or Settings → Scene setup → Furniture): a checkbox and a radius.
+It writes `"furniture": { "type": "bed", "radius": 512, "required": false }` (the radius is editable, in game units;
+512 is about one room). In game the story starts on the nearest free bed or bedroll within the radius on the same
+floor, and OStim places scenes without furniture on the mattress; with no free bed, the same opening plays on the
+floor where the actors stand (`ostimvn-core/docs/api.md` section 5). Off by default. The checkbox is off and greyed
+out when the story already uses other furniture or a required bed. Only `"required": false` written out counts as the
+preset: a plain `{ "type": "bed" }` (a chain's next story, an older story) is left as it was.
+
+Every scene of such a story must work on a bed and on the floor. The scene picker's Place filter "Works on bed or
+floor" (the default for these stories; `find_scenes` `"bed_safe": true` is the same filter) keeps scenes with no
+furniture, not a transition, and every actor tagged `lyingback`, `lyingfront`, `lyingside`, `kneeling` or `allfours`
+and none `standing` or `handstanding`; scenes where an actor lies come first. Tags only guide the choice. The checker
+warns about a scene with a standing actor, a scene that doesn't tag every actor's posture, and a scene that needs a
+bed (it can't play on the floor). For a story that is part standing and part on a bed, keep it on the floor and move
+to the bed from an end beat with `then` and a `fallback` story; the checker warns about a move to a bed without one.
+
 ## 11. `requires`
 
 All listed requirements must pass. The first one that fails is the reason key `CheckScript` returns.

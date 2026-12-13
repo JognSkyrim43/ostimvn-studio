@@ -84,6 +84,15 @@ tool("would_play", "Would a story play for these actors? The same checks the gam
       actors: actors.map((x) => `${x.name || x.id || "someone"} (${x.type !== "npc" ? x.type + " " : ""}${x.sex || "any sex"})`),
       routes: r.routes.filter((x) => x.on).map((x) => ({ how: x.label, plays: x.ok, reason: x.reason || undefined, detail: x.detail || undefined, version: x.version || undefined, versions: vlist(x) })),
       missing_animations: r.missingAnimations, toggles: r.toggles };
+    // "Snap to nearby bed if free": where it plays depends on a free bed in game, so both outcomes
+    const cc = D.CheckCore(), ve = pack.scripts[r.version || id] ? cc.effective(pack.scripts, pack.scripts[r.version || id]) : null, vf = ve?.setup?.furniture;
+    if (cc.isBedSnap(vf)) {
+      const radius = typeof vf.radius === "number" ? vf.radius : 1500, open = cc.startScene(ve, S.checkMap), d = open ? S.checkMap[open] : null, p = cc.bedPosture(d);
+      out.placement = { snap_to_bed: true, radius,
+        free_bed: `starts on the nearest free bed or bedroll within ${radius} units on the same floor; OStim places ${open || "the opening"} on the mattress` + (p === "upright" ? " (a standing actor stands on the mattress)" : ""),
+        no_bed: p === "furniture" ? `${open} needs a ${d.furniture}: on the floor the story starts in an OStim intro scene instead, and beats on a bed can't play` : `the same opening${open ? " (" + open + ")" : ""} plays on the floor where they stand`,
+        in_game: "OStimVN.log has one line per start: 'furniture bed, radius ...: on <bed type> <ref>' or 'on the floor: no free bed ...'" };
+    }
     if (r.ok) out.next_step = `it plays. Other actors: would_play again with them, or a version (new_story {"version_of": "${id}", "pairing": ...}). Ideas for a last pass: guide {"topic": "checklist"}`;
     // the story's ends that lead on (beat.then): would the next story (and its fallback) play for the same actors?
     const vs = pack.scripts[r.version || id], ends = vs && isObj(vs.beats) ? Object.entries(vs.beats).filter(([, b]) => isObj(b) && b.end && isObj(b.then) && b.then.story) : [];

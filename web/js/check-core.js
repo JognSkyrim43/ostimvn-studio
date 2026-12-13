@@ -463,7 +463,7 @@
   const {
     sceneLevel, moveBetween, scenePath, nearRepeat, storyHints, sceneAssetWarnings, groupSceneAssets,
     furnitureChildOf, furnitureIs, furnitureMismatch, furnitureScene, chainStory, CHOICE_MAX, LINE_MAX, MEMORY_MAX,
-    MEMORY_NOT_NAMES, LEVEL_WORDS, BODY_MOD, FURN_WORDS
+    MEMORY_NOT_NAMES, LEVEL_WORDS, BODY_MOD, FURN_WORDS, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe
   } = Scenes;
 
   function check(scripts, opts) {
@@ -855,8 +855,16 @@
       // story's, reached with "then" on an end beat
       const furnSeen = [];   // [type, scene id, beat id] of the beats' scenes on furniture
       const storyType = sfur && typeof sfur === "object" && typeof sfur.type === "string" && sfur.type ? sfur.type.toLowerCase() : "";
+      // "Snap to nearby bed if free": every beat plays on a free bed or, without one, on the floor
+      function bedSnapFit(B, sid, d) {
+        const p = bedPosture(d);
+        if (p === "upright") warn(B, `scene '${sid}' has a standing actor: with Snap to nearby bed on, it plays standing on the mattress when a bed is free. Choose a scene that works on bed or floor (actors lying, kneeling or on all fours)`);
+        else if (p === "unknown" && Array.isArray(d.actorTags)) warn(B, `scene '${sid}' doesn't tag every actor's posture: with Snap to nearby bed on, check it on a bed in game, or choose a scene that works on bed or floor`);
+        else if (p === "furniture" && furnitureChildOf(d.furniture, "bed")) warn(B, `scene '${sid}' needs a ${String(d.furniture).toLowerCase()}: with Snap to nearby bed on, the story plays on the floor when no bed is free, and this scene can't play there. Choose a scene that works on bed or floor, or move to a bed from an end beat ("then") with a fallback story`);
+      }
       function furnitureFit(B, sid, what) {
         const d = dataOf(sceneData, sid);
+        if (d && what === "scene" && isBedSnap(sfur)) bedSnapFit(B, sid, d);
         if (!d || !("furniture" in d)) return;
         const df = typeof d.furniture === "string" && d.furniture ? d.furniture.toLowerCase() : "";
         if (df && what === "scene") furnSeen.push([df, sid, cur.beatId]);
@@ -936,6 +944,7 @@
           const f = typeof t.furniture === "string" ? t.furniture : furnOf(t.story);
           if (t.furniture && furnOf(t.story) && furnOf(t.story) !== t.furniture) warn(T, `furniture '${t.furniture}', but '${t.story}' is set up for a ${furnOf(t.story)}`);
           sceneOn(t.story, f, "story");
+          if (f && furnitureChildOf(f, "bed") && !t.fallback) warn(T, `no fallback: when no free ${f} is near, the scene ends. Add a fallback story that plays where they are`);
           const need = Object.entries(effective(all, all[t.story]).cast || {}).filter(([, c]) => c && c.id && c.id !== "player" && !c.optional).map(([, c]) => c.id);
           const have = new Set(Object.values(s.cast || {}).map((c) => c && c.id).filter(Boolean));
           if (!joins) need.filter((x) => !have.has(x)).forEach((x) => warn(T, `'${t.story}' needs the character ${x}, who is not in this story's cast: the same actors play on`));
@@ -1265,7 +1274,7 @@
     return { items, errors, warnings, texts, langs, positionPaths };
   }
 
-  return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, firstScene, seatedSlots, coversP,
+  return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, firstScene, seatedSlots, coversP,
     findScene, startScene, fallbackOpening, beatScenes, beatSlots, indexPerms, castRoles, givenRoles, positionedRoles, bindCast, actorFits, seatOrder, unrecruitableFollowers,
     typeName, slotName, pairingName, distance, nearest, WHO, ROLE, CHAR_ID, FORM, CMP, SCRIPT_KEYS, BEAT_KEYS, nextTargets, REQUIRE_KEYS, INHERITED, TRIGGERS, PAIRING, portraitEmotionErrors };
 });

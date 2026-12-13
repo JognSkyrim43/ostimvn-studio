@@ -44,10 +44,10 @@ function index(records, base, source, assets) {
   const list = [...byLower.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const incoming = new Map();
   for (const s of list) for (const n of s.navigations) { const k = n.toLowerCase(); if (!incoming.has(k)) incoming.set(k, []); incoming.get(k).push(s.id); }
-  // the map check-core takes: { id: { actors, destination, furniture, navigations, actions } } (actions: their types;
+  // the map check-core takes: { id: { actors, destination, furniture, tags, actorTags, navigations, actions } } (actions: their types;
   // none when the scene list had none: then the checker's story hints leave the scene alone)
   const checkMap = {};
-  for (const s of list) checkMap[s.id] = { actors: s.actors, destination: s.destination, furniture: s.furniture, tags: s.tags, noRandomSelection: s.noRandomSelection,
+  for (const s of list) checkMap[s.id] = { actors: s.actors, destination: s.destination, furniture: s.furniture, tags: s.tags, actorTags: s.actorTags, noRandomSelection: s.noRandomSelection,
     navigations: s.navigations, speeds: s.speeds || undefined, actions: s.noActions ? undefined : s.actions.map((a) => a.type) };
   return { list, byLower, base: base || new Set(), incoming, checkMap, source, assets, ids: list.map((s) => s.id) };
 }

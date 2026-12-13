@@ -122,6 +122,10 @@ Furniture and chains
 - One story plays on one kind of furniture: edit_story {"set": {"setup": {"furniture": {"type": "bed"}}}}. Every beat
   then uses scenes for it (standing scenes also play on a bed). find_scenes {"furniture": "chair"} finds them.
   new_story on a furniture scene sets it for you; a bench or bed scene in a story without it is an error.
+- A bed if one is free, else the floor ("Snap to nearby bed if free", off by default): edit_story {"set": {"setup":
+  {"furniture": {"type": "bed", "radius": 512, "required": false}}}}. Every scene must then work on both: find_scenes
+  {"bed_safe": true} (no furniture, every actor lying, kneeling or on all fours). No standing or bed-only scenes; for
+  standing first and a bed later, chain with "then" and a "fallback" story. would_play shows both outcomes.
 - Several places named (standing, then a chair, then a bed): chain them; it works, never answer that it can't.
   Standing, then a bench, then a bed is three stories joined with "then", not one story:
   mymod-meet (standing; end beat "then": {"story": "mymod-bench", "furniture": "bench"})

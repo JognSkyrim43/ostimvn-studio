@@ -21,7 +21,26 @@
     return list.sort((a, b) => (a === "bed" ? -1 : b === "bed" ? 1 : a.localeCompare(b)));
   };
   U.storyFurniture = (s) => { const e = CheckCore.effective(Store.scripts(), s) || s; return e && e.setup ? e.setup.furniture : undefined; };
-  U.placeName = (f) => (f === false ? "No furniture" : f && typeof f === "object" && f.type ? `A ${U.furnitureName(f.type)} nearby` + (f.required ? " (required)" : "") : "OStim decides");
+  U.placeName = (f) => (f === false ? "No furniture" : CheckCore.isBedSnap(f) ? "Bed if free, else the floor" : f && typeof f === "object" && f.type ? `A ${U.furnitureName(f.type)} nearby` + (f.required ? " (required)" : "") : "OStim decides");
+  /** "Snap to nearby bed if free" (docs/reference.md section 10): a checkbox and its radius. f: the story's own
+      setup.furniture; put(v): writes setup.furniture (undefined removes it). Off for other furniture or a required bed:
+      the author chose those. -> [label, radius input or null] */
+  U.bedSnapControl = (f, put) => {
+    const on = CheckCore.isBedSnap(f);
+    const other = !on && f && typeof f === "object";
+    const box = h("input", { type: "checkbox", checked: on, disabled: !!other, onchange: () => {
+      put(box.checked ? { type: "bed", radius: CheckCore.BED_SNAP_RADIUS, required: false } : undefined);
+    } });
+    const label = h("label", { class: "chk bed-snap", title: other
+      ? "The story already uses " + (f.required ? "a required " : "a ") + U.furnitureName(f.type || "furniture") + ". Choose OStim decides or No furniture first."
+      : "Starts on the nearest free bed or bedroll within the radius, on the same floor; with none free, the same scene plays on the floor where the actors stand." },
+      box, "Snap to nearby bed if free");
+    if (!on) return [label, null];
+    const radius = h("input", { type: "number", class: "num", min: 1, step: 64, value: f.radius == null ? "" : f.radius, placeholder: "1500",
+      "aria-label": "Bed search radius in game units", title: "How far to look for a free bed, in game units (512 is about one room)",
+      onchange: () => { const v = Number(radius.value); put(Object.assign({}, f, radius.value === "" ? { radius: undefined } : v > 0 ? { radius: v } : {})); } });
+    return [label, h("label", { class: "bed-snap-radius" }, "within", radius, "units")];
+  };
   U.sceneFurniture = (id) => { const sc = Store.state.scenes[id]; return sc && typeof sc.furniture === "string" ? sc.furniture.toLowerCase() : ""; };
 
   // The DLL ignores unknown names and counts aliases of the player as one actor.

@@ -796,8 +796,11 @@
       other.onchange = () => { const t = other.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, ""); if (t) put(Object.assign({}, f && typeof f === "object" ? f : {}, { type: t })); };
       const req = f && typeof f === "object" ? h("label", { class: "chk", title: "Without one near, the story doesn't start (checked: required). Unchecked: it starts without furniture." },
         h("input", { type: "checkbox", checked: !!f.required, onchange: (e) => { if (e.target.checked) f.required = true; else delete f.required; ctx.structural(); } }), "Only start if one is near") : null;
-      const help = f === undefined ? "OStim picks furniture by its own settings." : f === false ? "The scenes play without furniture." : "OStim looks for one near the actors" + (f.radius ? ` (${f.radius} units)` : "") + ".";
-      return h("div", { class: "for place" }, h("span", { class: "dim", text: "Place:" }), sel, other, req, h("span", { class: "dim", text: help }));
+      const snap = CheckCore.isBedSnap(f);
+      const [snapBox, snapRadius] = BuildUtil.bedSnapControl(f, put);
+      const help = snap ? "On a free bed, else on the floor where they stand. Pick scenes that work on both." :
+        f === undefined ? "OStim picks furniture by its own settings." : f === false ? "The scenes play without furniture." : "OStim looks for one near the actors" + (f.radius ? ` (${f.radius} units)` : "") + ".";
+      return h("div", { class: "for place" }, h("span", { class: "dim", text: "Place:" }), sel, other, snap ? null : req, snapBox, snapRadius, h("span", { class: "dim", text: help }));
     }
     // Settings: the story id (what mods and the console start it by) and its file
     function idRow(id, idIn) {

@@ -405,6 +405,8 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .doc .card .place .place-other { width: 220px; }
 .doc .card .place [hidden] { display: none; }
 .doc .card .place .place-ro { font-weight: 600; }
+.bl .bed-snap-radius { display: inline-flex; align-items: center; gap: 5px; }
+.bl .bed-snap-radius .num { width: 72px; }
 .bl .tag.furn, .sp .tag.furn { color: var(--w4); border-color: color-mix(in srgb, var(--w4) 45%, transparent); }
 .bl .tag.furn.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 .sp-filters { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; }

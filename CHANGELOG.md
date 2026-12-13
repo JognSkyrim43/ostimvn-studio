@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New **Snap to nearby bed if free** checkbox on the story's Place row (and in Scene setup), with a radius (default 512). The story starts on a free bed when one is near, else on the floor where the actors stand. Off by default. The next OStim VN core searches only on the same floor and logs where the story started.
+- The scene picker has a Place filter **Works on bed or floor** (actors lying, kneeling or on all fours, no furniture), picked by default for those stories. `find_scenes` takes `"bed_safe": true` for the same list, and `would_play` shows what happens with and without a free bed.
+- The checker warns about standing, untagged and bed-only scenes in a story with Snap to nearby bed, and about a move to a bed (`then`) without a fallback story.
 - Watch stories can continue to an afterglow after the NPCs climax. This needs the next OStim VN core and OStim 7.5.2a.
 
 ## 0.15.0

@@ -210,6 +210,8 @@ function fixFor(it) {
     [/wants a (male|female) actor in slot/, () => `fine when the actors fit; for other players add a version: new_story {"pack": "${pk}", "version_of": "${it.scriptId}", "pairing": "<e.g. FF>", "start_scene": "<a scene for them>"}`],
     [/looks like a base OStim id/, () => `use one of the closest ids it names: edit_beat {"beat": "${b}", "set": {"scene": "<id>"}}`],
     [/^no lines$/, () => `add_line {${ref}, "beat": "${b}", "who": "player", "text": "..."}`],
+    [/with Snap to nearby bed on/, () => `pick a scene that works on bed or floor: find_scenes {"bed_safe": true, "fits_story": {"pack": "${pk}", "story": "${it.scriptId}"}}, then edit_beat {${ref}, "beat": "${b}", "set": {"scene": "<id>"}}. Or turn the snap off: edit_story {${ref}, "set": {"setup": {"furniture": false}}}`],
+    [/^no fallback: when no free/, () => `give the beat's then a "fallback" story that plays where they are: edit_beat {${ref}, "beat": "${b}", "set": {"then": {"story": "<next story>", "furniture": "bed", "fallback": "<story id>"}}}`],
     [/^mixes furniture/, () => `one story per furniture, chained with "then": keep the beats of one furniture here and end the last of them with edit_beat {${ref}, "beat": "<its last beat>", "set": {"end": true, "then": {"story": "<next story id>", "furniture": "bench"}}}; make the next story with new_story {"pack": "${pk}", "id": "<next story id>", "start_scene": "<a bench scene>", ...} and give it edit_story {"set": {"setup": {"furniture": {"type": "bench"}}}}; chain on to a bed story the same way (standing -> bench -> bed is three stories). guide {"topic": "features"}, "Furniture and chains"`],
     [/but the story has no furniture/, () => `when the whole story plays there: edit_story {${ref}, "set": {"setup": {"furniture": {"type": "<that furniture>"}}}} (standing scenes play on it too). Else move this beat into its own story on that furniture and lead to it with "then" from an end beat: edit_beat {"beat": "<the end beat before>", "set": {"end": true, "then": {"story": "<the furniture story>", "furniture": "<type>"}}}`],
     [/one story plays on one furniture$/, () => `use a scene for the story's furniture (find_scenes {"fits_story": {"pack": "${pk}", "story": "${it.scriptId}"}}), or move this beat into a story on its own furniture, led to with "then" (edit_beat {"set": {"end": true, "then": {"story": "...", "furniture": "..."}}})`],
@@ -278,7 +280,7 @@ function outline(scripts, id) {
   const out = [];
   const cast = Object.entries(s.cast || {}).map(([r, c]) => r + (c && c.id ? "=" + c.id : "") + (c && c.optional ? " (optional)" : "")).join(", ");
   out.push(`story '${id}'${s0.versionOf ? ` (version of '${s0.versionOf}')` : ""}: "${txt(s.title)}", for ${cc.pairingName(s.pairing)}` +
-    `, trigger ${j(s.trigger == null ? "manual" : s.trigger)}${cast ? ", cast: " + cast : ""}${s.setup && s.setup.furniture ? ", furniture: " + (s.setup.furniture.type || "none") : ""}`);
+    `, trigger ${j(s.trigger == null ? "manual" : s.trigger)}${cast ? ", cast: " + cast : ""}${s.setup && s.setup.furniture ? ", furniture: " + (cc.isBedSnap(s.setup.furniture) ? `bed if free within ${s.setup.furniture.radius || 1500}, else the floor (Snap to nearby bed)` : s.setup.furniture.type || "none") : ""}`);
   out.push(`start: ${s.start}`);
   if (s.memory != null) out.push(`memory (SkyrimNet): ${short(txt(s.memory), 120)}`);
   if (s.memoryInterrupted != null) out.push(`memoryInterrupted (SkyrimNet): ${short(txt(s.memoryInterrupted), 120)}`);

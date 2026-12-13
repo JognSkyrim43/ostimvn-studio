@@ -275,14 +275,16 @@
         else put("furniture", { type: "bed" }); ctx.refresh();
       } }, [["none", "OStim default"], ["false", "No furniture"], ["type", "Use furniture"]].map(([v, t]) => h("option", { value: v, text: t, selected: v === fmode })));
       const fx = [];
-      if (fmode === "type") {
+      if (fmode === "type" && !CheckCore.isBedSnap(f)) {
         const ft = h("input", { class: "v", value: f.type || "", placeholder: "bed", "aria-label": "Furniture type", oninput: () => { f.type = ft.value; ch(); } });
         const fr = h("input", { type: "number", class: "num", value: f.radius == null ? "" : f.radius, placeholder: "radius", "aria-label": "Search radius", oninput: () => { if (fr.value === "") delete f.radius; else f.radius = Number(fr.value); ch(); } });
         const fq = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!f.required, onchange: (e) => { if (e.target.checked) f.required = true; else delete f.required; ch(); } }), "required");
         fx.push(ft, fr, fq);
       }
+      const [snapBox, snapRadius] = BuildUtil.bedSnapControl(f, (v) => { put("furniture", v); ctx.refresh(); });
       return sec("setup", "Scene setup · " + BuildUtil.placeName(f) + " · " + clothesAtStart(s), "How the OStim scene is built when this story starts it (quest and panel starts).",
         row("Furniture", fsel, ...fx),
+        h("div", { class: "set-row" }, h("span", { class: "set-lbl" }), snapBox, snapRadius),
         tri("undress", "Clothes at the start", [["", "OStim's setting"], ["true", "Take everything off"], ["false", "Keep them on (OStim takes nothing off, all scene)"]]), tri("auto", "OStim auto mode"), tri("postDialogue", "OStim dialogue after"));
     }
 

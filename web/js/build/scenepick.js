@@ -118,10 +118,12 @@
       : !actorCount || BuildUtil.slots(id).length === actorCount;
     // furniture filter, from the story's place (setup.furniture): no furniture, that type, or any
     const sf = BuildUtil.storyFurniture(script);
-    const furnVal = sf === false ? "none" : sf && typeof sf === "object" && sf.type ? String(sf.type).toLowerCase() : "";
+    // a story with Snap to nearby bed plays on a bed or the floor: its scenes must work on both
+    const furnVal = CheckCore.isBedSnap(sf) ? "bedsafe" : sf === false ? "none" : sf && typeof sf === "object" && sf.type ? String(sf.type).toLowerCase() : "";
     const ftypes = BuildUtil.furnitureTypes(); if (furnVal && furnVal !== "none" && !ftypes.includes(furnVal)) ftypes.push(furnVal);
     const furnSel = h("select", { "aria-label": "Place", onchange: () => fill() },
       h("option", { value: "", text: "Any place" }), h("option", { value: "none", text: "No furniture" }),
+      h("option", { value: "bedsafe", text: "Works on bed or floor", title: "No furniture, every actor lying, kneeling or on all fours" }),
       ftypes.map((t) => h("option", { value: t, text: "On a " + BuildUtil.furnitureName(t) })));
     furnSel.value = furnVal;
     const moodSel = h("select", { "aria-label": "Mood", onchange: () => { mood = moodSel.value; fill(); } },
@@ -219,11 +221,14 @@
       addSelect("mix", mixSel, ordered ? { layout: layout.slots } : { mix: mixSel.value });
       addSelect("lead", leadSel);
       if (SD()) addSelect("mood", moodSel);
-      addSelect("place", furnSel, { place: (id) => want === "none" ? !BuildUtil.sceneFurniture(id)
-        : CheckCore.furnitureIs(BuildUtil.sceneFurniture(id), want) });
+      const sceneData = (id) => Store.state.scenes[id];
+      addSelect("place", furnSel, { place: (id) => want === "bedsafe" ? CheckCore.bedSafe(sceneData(id))
+        : want === "none" ? !BuildUtil.sceneFurniture(id) : CheckCore.furnitureIs(BuildUtil.sceneFurniture(id), want) });
       const options = { query: q, transition: (id) => !layout && (id === beat.scene || beatId !== effective.start) };
       const filtered = (chosen, byReach) => searchCatalog(Object.assign({}, options, ...chosen.map((f) => f.settings), { byReach }));
       const rows = filtered(enabled, prev ? (a, b) => rank[reachOf(a).kind] - rank[reachOf(b).kind] || (ds[a] ?? 99) - (ds[b] ?? 99) : null);
+      // works on bed or floor: scenes where an actor lies first (find_scenes bed_safe ranks the same way)
+      if (want === "bedsafe") rows.sort((a, b) => (b.score === 6) - (a.score === 6) || Number(CheckCore.bedPosture(b.scene) === "lying") - Number(CheckCore.bedPosture(a.scene) === "lying"));
       filterSummary.textContent = `Filters (${enabled.length})`;
       clear(active);
       const fitted = fitLabel && fitBox.checked;

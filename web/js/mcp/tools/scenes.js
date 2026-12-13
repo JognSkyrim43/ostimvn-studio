@@ -15,14 +15,14 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
   'positions (any of): missionary, cowgirl, doggystyle, standing, spooning, ... (scene_words lists them, with the real tag and action names). desc: "short" (default), "full" or "none".\n' +
   'Filters (all optional, combined): actors (count), pairing (fits in any order, as the game seats it; "in_order": true for exact slot order), types (["troll"]), furniture ("none", "bed", "chair", ...; subtypes count), ' +
   'actions (scene has all), actions_any, actions_within (every action of the scene is in the list; idle scenes too), tags, pack ("base" = base OStim), connects_from / connects_to (OStim moves), ' +
-  'fits_story ({"pack", "story"}: fits that story\'s actors and furniture), previewed (has a 3D preview), include_transitions. Slots read "M + F"; a creature slot "troll" or "troll:F". Descriptions name the actors "the man", "the woman" in slot order.',
+  'fits_story ({"pack", "story"}: fits that story\'s actors and furniture), bed_safe (works on bed or floor: no furniture, every actor lying, kneeling or on all fours; lying first; for a story with Snap to nearby bed), previewed (has a 3D preview), include_transitions. Slots read "M + F"; a creature slot "troll" or "troll:F". Descriptions name the actors "the man", "the woman" in slot order.',
   { actors: { type: "integer", description: "number of actors" }, pairing: PAIRING, in_order: { type: "boolean", description: "true: the pairing in exact slot order" }, types: { type: "array", items: { type: "string" }, description: 'creature types the scene has, e.g. ["troll"] (list_actor_types)' },
     furniture: { type: "string", description: '"none", "bed", "chair", "bench", "table", ... (subtypes count)' },
     actions: { type: "array", items: { type: "string" }, description: 'the scene has all of these action types, e.g. ["kissing"] (scene_words lists them)' }, actions_any: { type: "array", items: { type: "string" }, description: "the scene has at least one of these action types" },
     actions_within: { type: "array", items: { type: "string" }, description: "every action of the scene is in this list (idle scenes too)" },
     tags: { type: "array", items: { type: "string" }, description: 'scene or actor tags it has, e.g. ["undressing"] (scene_words lists them)' }, pack: { type: "string", description: '"base" = base OStim, or part of an animation pack\'s name' },
     text: { type: "string", description: 'words that must all be in the description, id or pack: "embrace bed"' }, connects_from: { type: "string", description: "scenes OStim moves to from this scene" }, connects_to: { type: "string", description: "scenes OStim moves from to this scene" },
-    fits_story: STORYREF, previewed: { type: "boolean", description: "has a 3D preview" }, include_transitions: { type: "boolean", description: "list transitions too (undressing scenes)" }, limit: { type: "integer", description: "default 50" }, offset: { type: "integer", description: "skip this many results (the next page: offset 50)" },
+    fits_story: STORYREF, bed_safe: { type: "boolean", description: "true: works on bed or floor (the Studio picker's filter): no furniture, every actor lying, kneeling or on all fours; lying first" }, previewed: { type: "boolean", description: "has a 3D preview" }, include_transitions: { type: "boolean", description: "list transitions too (undressing scenes)" }, limit: { type: "integer", description: "default 50" }, offset: { type: "integer", description: "skip this many results (the next page: offset 50)" },
     intent: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: "mood, any of: platonic, romantic, lustful, transactional, dom, aggressive (most scenes have none)" },
     positions: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: "any of: missionary, cowgirl, doggystyle, standing, spooning, ... (scene_words lists them)" },
     desc: { type: "string", enum: ["short", "full", "none"], description: 'description length: "short" (default), "full", "none"' } }, [],
@@ -58,6 +58,7 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
       if (bad.length) throw new UserError(`position '${bad.join(", ")}' is not known`, `use one of: ${SD().POSITIONS.join(", ")}`, ex);
       add("positions", (s) => (s.positions || []).some((x) => want.includes(x)));
     }
+    if (a.bed_safe) add("bed_safe", (s) => cc.bedSafe(s));
     if (a.previewed != null) add("previewed", (s) => s.preview === !!a.previewed);
     if (a.connects_from) { const f = D.sceneOf(S, sceneId(S, a.connects_from, "connects_from", ex)); const set = new Set(movesOf(S, f).map((m) => m.id)); add("connects_from", (s) => set.has(s.id)); }
     if (a.connects_to) { const t = sceneId(S, a.connects_to, "connects_to", ex); add("connects_to", (s) => movesOf(S, s).some((m) => m.id === t)); }
@@ -76,7 +77,8 @@ tool("find_scenes", "Find installed OStim scenes for a beat (every installed sce
       const first = Object.keys(kinds).sort((x, y) => kinds[y] - kinds[x])[0];
       if (first) elsewhere = { other_furniture: kinds, move: `more scenes like these are on other furniture: a beat can take them there and go on in a new story with the same actors: add_beat {"pack": "${pack.rel}", "story": "${id}", "id": "to-${first}", "after": "<beat>", "lines": [...], "move_to": {"furniture": "${first}"}} (or set_choice with "move_to")` };
     }
-    hits.sort((x, y) => (S.base.has(y.id) - S.base.has(x.id)) || (x.id < y.id ? -1 : 1));
+    const lying = (s) => (a.bed_safe && cc.bedPosture(s) === "lying" ? 1 : 0);
+    hits.sort((x, y) => (lying(y) - lying(x)) || (S.base.has(y.id) - S.base.has(x.id)) || (x.id < y.id ? -1 : 1));
     const limit = Math.max(1, Math.min(500, a.limit || 50)), off = Math.max(0, a.offset || 0);
     const byPack = {};
     hits.forEach((s) => { byPack[s.pack] = (byPack[s.pack] || 0) + 1; });

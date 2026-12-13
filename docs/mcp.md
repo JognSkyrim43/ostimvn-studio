@@ -396,7 +396,9 @@ them), `actions_any`, `actions_within` (no action outside the list; idle scenes 
 `pack` (`"base"` = base OStim), `text` (every word in the description, id or pack), `intent` (any of platonic,
 romantic, lustful, transactional, dom, aggressive; OStimNet's, most scenes have none), `positions` (any of: missionary,
 cowgirl, doggystyle, ...; aliases like "doggy style" work), `connects_from` / `connects_to` (OStim moves, transitions
-followed), `fits_story` (`{"pack", "story", "beat"}`: the story's seated pairing and furniture), `previewed`,
+followed), `fits_story` (`{"pack", "story", "beat"}`: the story's seated pairing and furniture), `bed_safe` (works on
+bed or floor, for a story with Snap to nearby bed: no furniture, every actor lying, kneeling or on all fours; the
+Studio picker's "Works on bed or floor" filter; lying first), `previewed`,
 `include_transitions`, `limit` (max 500), `offset`. With no filter it lists every installed scene.
 
 ### scene_info
