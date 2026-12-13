@@ -1,0 +1,4 @@
+OStim VN Studio 0.15.0
+
+- Actors can swap places mid-scene (sub/dom swap): use "Change positions here" or "Swap" on a scene step. Needs OStim VN 0.14.0.
+- The checker and MCP tools check the new positions along every path.

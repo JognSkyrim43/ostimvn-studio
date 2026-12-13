@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0
+
+- Actors can swap places mid-scene, for example a sub/dom swap. On a scene step, use **Change positions here** to set the new order, or **Swap** for two actors; **Clear positions** goes back to the order before. Play from here keeps earlier swaps. Needs OStim VN 0.14.0.
+- The checker and the MCP tools know beat `positions`: each actor once, `player` once in a player story, and the order follows each path.
+- Built against OStim VN core 0.14.0.
+
 ## 0.14.1
 
 - Fixed actor references in summon starts and quest objective markers when another plugin overrides the actor. Open and export affected packs again to repair their references.
