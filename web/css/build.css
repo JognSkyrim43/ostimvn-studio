@@ -349,6 +349,8 @@ input.pairing { text-transform: uppercase; letter-spacing: .08em; width: 70px; }
 .vp-pairing { margin: 12px 0; }
 .vp-pairing summary { cursor: pointer; }
 .vp-pairing .vp-rows { margin-top: 8px; }
+.beat-positions .slot-order { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.beat-positions select { max-width: 14em; }
 .beat-positions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; font-size: 12.5px; }
 .vpanel > p.dim { margin: 0 0 10px; font-size: 12.5px; }
 .vp-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }

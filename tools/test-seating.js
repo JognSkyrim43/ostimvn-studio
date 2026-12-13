@@ -257,6 +257,13 @@ const beat = (scene, extra) => Object.assign({ scene, say: [{ who: "narrator", t
   eq("only the swapped path conflicts at the merge", items.filter((i) => /other sex/.test(i.msg)).map((i) => i.beatId), ["merge"]);
   eq("reversed scene fits after a swap", items.filter((i) => i.level === "error"), []);
   eq("unrestricted sex skips the order warning", check(false).some((i) => /other sex/.test(i.msg)), false);
+  const { H } = studio({ s }, scenes);
+  H.scriptId = "s";
+  H.startBeat = "later";
+  eq("Play from here inherits the swap", H.scripts().s.beats.later.positions, swap);
+  eq("preview leaves the inherited step unchanged", s.beats.later.positions, undefined);
+  H.startBeat = "merge";
+  eq("a merge does not silently take one branch's swap", H.scripts().s.beats.merge.positions, undefined);
   delete s.beats.trade.scene;
   eq("dialogue-only swap checks the scene still playing", check().some((i) => i.beatId === "trade" && /other sex/.test(i.msg)), true);
   s.beats.trade.positions = ["player", "missing"];

@@ -198,7 +198,11 @@ OK (0 warning(s))
 ### Trade places in the FF version
 
 Suppose slot one leads and the FF version starts with `"positions": ["player", "companion"]` in `setup`.
-Give the companion the Lead by putting the new order on the beat itself.
+In **Stories**, find the step where the companion takes the Lead and click **Swap**. Click **Swap** again
+on a later step to trade back. For more actors, choose **Change positions here** and pick an actor for
+each slot. **Clear positions** removes the change so the step inherits the order from the path into it.
+
+The first swap looks like this in the story file.
 
 ```json
 "trade": {

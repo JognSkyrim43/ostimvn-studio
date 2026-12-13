@@ -133,22 +133,86 @@
       return btn;
     }
 
-    function actorPositions(s, bid, b) {
-      const previous = BuildUtil.prevScene(s, bid);
-      if (!b.scene && !previous && bid !== s.start) return null;
+    // The checker walks every branch, including jumps and loops. A null order means the
+    // original seating, which can depend on the actors and the opening scene's Lead.
+    function positions(paths) {
+      const s = script();
+      if (!s) return;
       const story = CheckCore.effective(Store.scripts(), s);
       const roles = BuildUtil.positionRoles(story, true);
-      const opening = CheckCore.firstScene(story, Store.state.scenes);
-      const slots = CheckCore.sceneSlots(opening?.[1]);
       const speaker = BuildUtil.questSpeaker(story, Store.state.scriptId);
-      if (roles.length === 1 && speaker) roles.push("partner");
-      const order = BuildUtil.castSeating(story, roles, slots, speaker).order;
-      const named = order ? order.map((i) => roles[i]) : roles;
-      const middle = order && slots.length === named.length ? window.OsvSceneDesc?.middleSlot(opening?.[1]) : -1;
-      const lead = order && slots.length === named.length ? slots.findIndex((slot) => slot.dom) : -1;
-      return h("div", { class: "beat-positions" },
-        h("button", { class: "link", text: "Cast positions and Lead", onclick: ctx.editPairing }),
-        named.map((r, i) => h("span", { class: "tag", text: whoLabel(r, s) + (i === middle ? " · Middle" : "") + (i === lead ? " · Lead" : "") })));
+      const slots = CheckCore.sceneSlots(CheckCore.firstScene(story, Store.state.scenes)?.[1]);
+      const count = paths?.count || roles.length;
+      const actors = roles.slice();
+      if (actors.length === 1 && speaker && !story.watch) actors.push("partner");
+      const seated = BuildUtil.castSeating(story, actors, slots, speaker).order;
+      const opening = seated ? seated.map((i) => actors[i]) : actors;
+      // Keep required actors when optional cast members outnumber the available slots.
+      while (opening.length > count) {
+        const extra = opening.findLastIndex((r) => story.cast?.[r]?.optional);
+        if (extra < 0) break;
+        opening.splice(extra, 1);
+      }
+      const canonical = (r) => story.cast?.[r]?.id === "player" ? "player" : r;
+      const choices = roles.map(canonical);
+      const name = (r) => BuildUtil.roleName(story, r, Store.state.scriptId);
+      for (const old of el.querySelectorAll(".beat-positions")) {
+        const bid = old.closest("section.beat").dataset.beat, b = s.beats[bid];
+        if (!b) continue;
+        const explicit = Object.hasOwn(b, "positions");
+        const row = h("div", { class: "beat-positions" },
+          h("button", { class: "link", text: "Cast positions and Lead", onclick: ctx.editPairing }),
+          explicit && h("strong", { text: "Positions set here" }));
+        const incoming = paths?.incoming.get(bid) || new Map([[null, [b.scene]]]);
+        const variants = new Map();
+        for (const [order, scenes] of incoming) for (const sid of scenes) {
+          const data = CheckCore.findScene(Store.state.scenes, sid)?.[1];
+          const middle = window.OsvSceneDesc?.middleSlot(data);
+          const scene = CheckCore.sceneSlots(data);
+          const current = (order || opening).map(canonical);
+          const labels = current.map((r, i) => name(r) + (i === middle ? " · Middle" : "") + (scene[i]?.dom ? " · Lead" : ""));
+          variants.set(JSON.stringify([current, labels]), labels);
+        }
+        if (variants.size > 1) row.append("Depends on path");
+        let first = true;
+        for (const labels of variants.values()) {
+          if (!first) row.append("or");
+          row.append(h("span", { class: "slot-order" }, labels.map((text) => h("span", { class: "tag", text }))));
+          first = false;
+        }
+        function save(order, focus) {
+          if (order) b.positions = order;
+          else delete b.positions;
+          ctx.positionsChanged();
+          ctx.focusKey(bid + ":positions:" + focus);
+        }
+        const button = (text, key, onclick) => h("button", { class: "link", text, "data-key": bid + ":positions:" + key, onclick });
+        const current = (incoming.keys().next().value || opening).map(canonical);
+        const editable = roles.length >= count && current.length === count && count > 1;
+        if (editable) {
+          if (!explicit) row.append(button("Change positions here", "edit", () => save(current, 0)));
+          if (count === 2 && incoming.size === 1) row.append(button("Swap", "swap", () => save(current.slice().reverse(), "swap")));
+          if (explicit) {
+            const picks = h("div", { class: "slot-order" });
+            current.forEach((role, i) => {
+              const select = h("select", { "data-key": bid + ":positions:" + i },
+                choices.map((value) => h("option", { value, text: name(value), selected: value === role })));
+              select.onchange = () => {
+                const next = current.slice(), other = next.indexOf(select.value);
+                if (other !== -1) next[other] = role;
+                next[i] = select.value;
+                save(next, i);
+              };
+              picks.append(h("label", {}, "Slot " + (i + 1) + " ", select));
+            });
+            row.append(picks);
+          }
+        } else if (count > roles.length && count > 1) row.append("Add the missing actors in Cast positions and Lead to change positions here.");
+        if (explicit) row.append(button("Clear positions", "edit", () => save(null, "edit")));
+        // Keep keyboard focus across checks, even when two roles have the same display name.
+        row.dataset.order = JSON.stringify(current);
+        if (!old.isEqualNode(row)) old.replaceWith(row);
+      }
     }
 
     function conditionNote(owner) {
@@ -674,7 +738,8 @@
             returnFromPlay = { story: s, beat: bid, scroll: el.scrollTop };
             Store.play(Store.state.scriptId, bid);
           } }), menu, remove),
-        ...[actorPositions(s, bid, b), clothesBlock(s, bid, b)].filter(Boolean),
+        h("div", { class: "beat-positions" }),
+        ...[clothesBlock(s, bid, b)].filter(Boolean),
         h("div", { class: "bprobs" }),
         linesBlock(s, bid, b), endingBlock(s, bid, b),
         ...[actorsBlock(s, bid, b), optionsBlock(b)].filter(Boolean));
@@ -912,6 +977,6 @@
       if (focus) { const f = sec.querySelector(".lines textarea") || sec.querySelector(".bh button.chip"); f?.focus({ preventScroll: true }); }
     }
 
-    return { render, renderBeat, renderHead, problems, scrollTo, growAll: () => growAll(el) };
+    return { render, renderBeat, renderHead, positions, problems, scrollTo, growAll: () => growAll(el) };
   };
 })();

@@ -18,11 +18,12 @@
       root.append(h("div", { class: "bl" }, side, main));
 
       const ctx = {
+        positionsChanged() { ctx.changed(); recheck(); },
         changed() { Store.changed(Store.state.scriptId); },
-        structural(scrollId, focusKey) { ctx.changed(); doc.render(); renderOutline(); recheckSoon(); if (scrollId) { Store.select(Store.state.scriptId, scrollId); doc.scrollTo(scrollId, !focusKey); } if (focusKey) focus(focusKey); },
-        rerenderBeat(bid, focusKey, caret) { doc.renderBeat(bid); renderOutline(); recheckSoon(); if (focusKey) focus(focusKey, caret); },
+        structural(scrollId, focusKey) { ctx.changed(); doc.render(); recheck(); if (scrollId) { Store.select(Store.state.scriptId, scrollId); doc.scrollTo(scrollId, !focusKey); } if (focusKey) focus(focusKey); },
+        rerenderBeat(bid, focusKey, caret) { doc.renderBeat(bid); recheck(); if (focusKey) focus(focusKey, caret); },
         refreshHead() { doc.renderHead(); recheckSoon(); },
-        refreshStory() { doc.render(); renderOutline(); recheckSoon(); },
+        refreshStory() { doc.render(); recheck(); },
         focusKey: (k, caret) => focus(k, caret),
         selectBeat(bid) { if (Store.state.beatId !== bid) Store.select(Store.state.scriptId, bid); },
         titleChanged() { renderList(); },
@@ -53,8 +54,8 @@
       }
 
       // ---------------------------------------------------------------- checks
-      function collectChecks() {
-        const checked = CheckCore.check(Store.scripts(), { isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
+      function collectChecks(positionStory) {
+        const checked = CheckCore.check(Store.scripts(), { positionStory, isBase: BuildUtil.isBase, scenes: Store.state.scenes, typo: BuildUtil.typo, mainOf: BuildUtil.mainLang,
           sceneAssets: Store.state.sceneAssets, openingScenes: true, requiresOf: () => Store.state.pack?.meta?.requires, npcOf: Store.npc });
         const quests = Store.quests(false);
         if (quests) for (const item of QuestCore.check(quests, { scripts: Store.scripts(), npcOf: Store.npc, actorTypes: Store.state.actorTypes, scenes: Store.state.scenes }).items) {
@@ -83,11 +84,13 @@
       }
 
       function recheck() {
+        clearTimeout(timer);
         // scene ids the list doesn't have: ask the server once (base OStim's, or a likely typo); a recheck follows
         const ids = [];
         for (const sc of Object.values(Store.scripts())) for (const b of Object.values((sc && sc.beats) || {})) if (b) ids.push(b.scene, ...[].concat(b.fallback == null ? [] : b.fallback));
         BuildUtil.askScenes(ids);
-        result = collectChecks();
+        result = collectChecks(Store.state.scriptId);
+        doc.positions(result.positionPaths);
         renderBroken(); renderList(); renderOutline(); renderBar(); if (!versions.isOpen()) renderWho(); doc.problems(result.items);
         if (view === "map") map.render();
       }
@@ -165,7 +168,9 @@
           return h("button", { class: "ol" + (t.id === Store.state.beatId ? " on" : "") + (lost ? " lost" : ""), style: `--d:${t.depth}`, "data-beat": t.id, onclick: () => go(t.id),
             title: b && b.scene ? BuildUtil.sceneName(b.scene) : "" },
             lbl ? h("span", { class: "via", text: lbl }) : null,
-            h("span", { class: "nm", text: label }), b && b.end ? h("span", { class: "endm", title: "The story ends after this scene step", text: "story ends" }) : null,
+            h("span", { class: "nm", text: label }),
+            b && Object.hasOwn(b, "positions") ? h("span", { class: "endm", text: "positions", title: "Positions set here" }) : null,
+            b && b.end ? h("span", { class: "endm", title: "The story ends after this scene step", text: "story ends" }) : null,
             countTag(probsOf((i) => i.scriptId === Store.state.scriptId && i.beatId === t.id)));
         };
         so.tree.forEach((t) => outEl.append(row(t)));

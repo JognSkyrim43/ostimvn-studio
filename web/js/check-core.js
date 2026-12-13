@@ -5,6 +5,8 @@
    `mainOf` (optional): the main language of the script's pack (pack.json "language"); default the script's own
    `language` (the DLL adds it), else "en". A text with nothing in its main language is an error; missing translations
    are not problems (the Studio's Translate screen lists them). texts[].main is the text's main language.
+   `positionStory` (optional): return positionPaths for this story, with its slot count and incoming orders by beat.
+   Each order (null for the opening seating) maps to the scenes that can be active on that path.
    `scenes` (optional): { sceneId: { actors: [{ intendedSex }], destination } } (Store.state.scenes, or base OStim's scene
    files in check-scripts.js). With it, the actor count and slot sexes of every beat's scene are checked against the
    script's `pairing` (docs/versions.md section 2). A transition scene (an undressing scene) may be a beat's scene: the
@@ -473,6 +475,7 @@
     const mainOf = opts.mainOf || ((id) => (all[id] && typeof all[id].language === "string" && all[id].language) || "en");
     // the trigger lines (data/lines.js) are English
     const mainHere = () => (cur.scriptId ? mainOf(cur.scriptId) || "en" : "en");
+    let positionPaths; // Only the open story needs its slot orders and active scenes for the editor.
     const items = [], langs = new Set(["en"]), texts = [], bodyPacks = new Map();
     let errors = 0, warnings = 0, roleNames = new Set(), cur = { scriptId: "", beatId: "" };
     let watchNow = false;   // the script being checked is a watch story: the thread holds only NPCs (docs/api.md section 12)
@@ -1129,7 +1132,7 @@
         for (const [bid, b] of Object.entries(beats)) if (reach[bid] && b && typeof b === "object") reach[bid].push(...to(b.onClimax), ...storyTo.filter((x) => x !== bid));
       }
       // A merge can inherit several orders. Visit each (beat, order) once, including cycles and climax jumps.
-      if (changes.size) {
+      if (changes.size || opts.positionStory === id) {
         const todo = [[s.start, null, startId]];
         while (todo.length) {
           const [bid, previous, last] = todo.pop(), order = changes.get(bid) || previous;
@@ -1143,6 +1146,7 @@
           for (const n of reach[bid] || []) todo.push([n, order, scene]);
         }
       }
+      if (opts.positionStory === id) positionPaths = { incoming, count };
       for (const [bid, b] of Object.entries(beats)) {
         if (!b || typeof b !== "object") continue;
         cur.beatId = bid;
@@ -1254,7 +1258,7 @@
       warn(packId ? `pack '${packId}'` : "pack",
         `Scene assets: ${[...scenes].map((id) => dataOf(sceneData, id)?.name || id).join(", ")} ${scenes.size === 1 ? "uses" : "use"} a male body animation. Use a compatible male body setup or choose another scene. Declare it in pack.json requires.`,
         { assetClass: "body setup", packId });
-    return { items, errors, warnings, texts, langs };
+    return { items, errors, warnings, texts, langs, positionPaths };
   }
 
   return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, firstScene, seatedSlots, coversP,

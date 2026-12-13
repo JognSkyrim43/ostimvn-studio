@@ -177,6 +177,7 @@
     for (const k of ["positions", "dominant"]) if (Array.isArray(s.setup?.[k])) s.setup[k] = s.setup[k].map(role);
     for (const b of Object.values(s.beats || {})) {
       if (!U.isObj(b)) continue;
+      if (Array.isArray(b.positions)) b.positions = b.positions.map(role);
       for (const k of ["prompt", "memory"]) text(b, k);
       for (const k of ["undress", "dress", "expression", "excitement", "climax", "equip", "unequip", "mute", "onClimax"]) keys(b, k);
       for (const p of [].concat(b.say || [], b.choices || [], Array.isArray(b.next) ? b.next : [])) {

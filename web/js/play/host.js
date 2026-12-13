@@ -126,7 +126,17 @@
       ])].sort();
     }
     const s = all[H.scriptId];
-    if (previewBeat && s && H.startBeat && s.beats && s.beats[H.startBeat]) s.start = H.startBeat;   // play from the picked beat
+    const picked = previewBeat && H.startBeat && s?.beats?.[H.startBeat];
+    if (picked && H.startBeat !== s.start) {
+      // Play from here skips earlier swaps. Apply an unambiguous inherited order to the preview copy only.
+      if (!Object.hasOwn(picked, "positions") && Object.values(s.beats).some((b) => b?.positions)) {
+        const paths = CheckCore.check(src, { scenes: Store.state.scenes, positionStory: H.scriptId }).positionPaths;
+        const orders = paths?.incoming.get(H.startBeat);
+        const order = orders?.size === 1 && orders.keys().next().value;
+        if (order) picked.positions = order;
+      }
+      s.start = H.startBeat;
+    }
     return all;
   }
   H.scripts = scripts;
