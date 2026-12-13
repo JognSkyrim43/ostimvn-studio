@@ -114,8 +114,9 @@ show only to a female player (`GetPCIsSex Female`).
 ## The plugin
 
 Built with houseCARL (`create`, then `compact_plugin` for the ESL flag, then `write_seq`). Enable the plugin with the
-rest of this folder; the `.seq` must ship beside it or the quest never starts on a new game. On an existing save the
-quest starts when the plugin is first loaded. Records (light plugin, FormIDs in its own range):
+rest of this folder; the `.seq` must ship beside it or the quest stays dormant on a new game and Jenassa never offers
+its topics. The `.seq` holds the quest's FormID with the plugin's master count in front (`0x02000804`: two masters), so
+write it again after adding or removing a master. On an existing save the quest starts when the plugin is first loaded. Records (light plugin, FormIDs in its own range):
 
 | FormID | Editor id | What |
 |---|---|---|
