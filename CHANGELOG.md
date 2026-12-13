@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Guide: after a lost step is restored (Undo), it goes back to where you were instead of waiting on **Pick the first scene**.
+- Guide: **Connect your AI app** shows its settings when an AI app has already connected.
+- Jenassa example: her two topics are offered on a new game again (the `.seq` was out of date).
+
 ## 0.16.0
 
 - New **Snap to nearby bed if free** checkbox on the story's Place row (and in Scene setup), with a radius (default 512). The story starts on a free bed when one is near, else on the floor where the actors stand. Off by default. The next OStim VN core searches only on the same floor and logs where the story started.

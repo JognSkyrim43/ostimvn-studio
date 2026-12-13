@@ -80,6 +80,15 @@ console.log("shared Follow me plugin");
   }
 }
 const good = Esp.parse(new Uint8Array(fs.readFileSync(path.join(ROOT, "examples/jenassa-showcase/OSVEx_JenassaShowcase.esp"))));
+{
+  // the hand-made plugin's SEQ holds the quest's FormID as the file has it, so a new master moves it: a stale SEQ
+  // leaves the quest dormant on a new game and its topics are never offered
+  const seq = fs.readFileSync(path.join(ROOT, "examples/jenassa-showcase/SEQ/OSVEx_JenassaShowcase.seq"));
+  const listed = Array.from({ length: seq.length / 4 }, (_, i) => seq.readUInt32LE(i * 4));
+  const startGame = good.records.filter((r) => r.type === "QUST" && (r.subs.find((s) => s.type === "DNAM").data[0] & 1)).map((r) => r.fid);
+  ok(startGame.length === 1 && same(listed, startGame), "examples/jenassa-showcase: the SEQ lists its start-game quest",
+    `SEQ ${listed.map((i) => i.toString(16))}, plugin ${startGame.map((i) => i.toString(16))}`);
+}
 const goodLayout = {};
 for (const r of good.records) if (!goodLayout[r.type]) goodLayout[r.type] = Esp.layout(r).filter((t) => t !== "VMAD");
 
