@@ -131,6 +131,11 @@ const SEAT = { who: "player", furniture: "chair", scene: { M: "OStimChair1PSitti
   const face = (seat) => run((s) => { if (seat) s.setup.seat = SEAT; s.beats.s.expression = { player: "moan" }; s.beats.s.climax = { player: "now" }; });
   ok("expression / climax for the player without a seat is an error", has(face(false).errors, /not in a watch scene/));
   ok("expression / climax for the player with a player seat is allowed", !face(true).errors.length || console.log(face(true).errors));
+  // setup.seat.summon (a conjured chair when none is free): a watch's player seat only, true / false
+  const summon = (v, furniture) => run((s) => { s.setup.seat = { ...SEAT, summon: v, ...(furniture ? { furniture } : {}) }; });
+  ok("seat.summon true is allowed", !summon(true).errors.length || console.log(summon(true).errors));
+  ok("seat.summon must be a boolean", has(summon("yes").errors, /summon must be true or false/));
+  ok("seat.summon with furniture none warns", has(flat(summon(true, "none")), /summon does nothing/));
 }
 
 // swap places: the next story's pairing is the actors who stay plus the player in the leaver's slot, per player sex

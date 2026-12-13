@@ -124,7 +124,8 @@ Watch from a seat, and swap places (API 5; the pack's api is raised when you sav
   "scene": {"M": "OStimChair1PSittingM", "F": "OStimChair1PSittingF"}}}}}. furniture "chair" tries a bench when no
   chair is free; "bench" only a bench (chair scenes play on benches, bench scenes not on chairs); "none" = standing.
   find_scenes {"seat": "M"} finds seat scenes. Optional: "undress", "required": true (no free seat ends the story;
-  default: the player stays standing and it plays as a plain watch), "radius".
+  default: the player stays standing and it plays as a plain watch), "radius", "summon": true (no free chair or
+  bench near: a chair is conjured for the player and removed after; use furniture "none" when the player must stand).
 - The camera shows the actors by default (focus "main"). A beat with "focus": "seat" turns it to the player on the
   seat; it holds until a beat sets "focus": "main" again. The player can switch it too (a button and a key).
 - A beat "seat" moves the seat: {"seat": {"scene": {"M": ..., "F": ...}, "speed": 1, "climax": "now", "undress": "all"}}.
