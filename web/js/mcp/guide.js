@@ -202,6 +202,8 @@ What a beat does to the actors (each optional, run when the beat shows; a bare v
 - onClimax: go to a beat when someone climaxes: {"onClimax": {"lydia": "after"}} (on a beat, or on the story with
   edit_story for every beat; "everyone" = anyone). A beat like "after" can hold the lines for that moment; it may
   be reached only through onClimax, but the story still needs a normal way to an end (a climax may never come).
+  With "climax": "now" and a matching onClimax on the same beat, the story jumps as soon as the actor climaxes.
+  That beat's text shows for under a second. Put the climax line on the previous beat or use next instead of onClimax.
 - equip / unequip: OStim's objects: strapon, light, tongue, tail, book (mods add more). {"equip": {"lydia": ["strapon"]}}
   Only these objects can be put on; any other prop can only be words, so tell the user, and don't write a prop into
   the lines as if it were on. Put the strapon on a scene whose OStim actions use it (vaginalsex, analsex or an oral
