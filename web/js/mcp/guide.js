@@ -111,6 +111,9 @@ What you want -> the built-in for it
   {"stage": 40}}. Not a flag named "mymod.stage", and not hidden clock starts.
 - Days pass between two meetings -> the "N days between two starts" recipe (guide {"topic": "quests"}).
 - She leads, and both actors are the same sex -> setup.dominant: ["<her role>"], so she gets the Lead slot.
+- Change who leads mid-story: in FF with slot one leading, start with setup.positions: ["player", "guide"].
+  Use add_beat with "positions": ["guide", "player"] or edit_beat with "set": {"positions": ["guide", "player"]}.
+  List every actor once. Omit the player in a watch story. The order follows that path until changed again.
 - Three actors, two of the player's sex -> setup.positions (the roles in slot order, "player" included), so the
   player gets the place the lines describe.
 - Remember a choice for a later story -> "sets" on the choice, requires.flags on the later story.

@@ -238,6 +238,33 @@ const beat = (scene, extra) => Object.assign({ scene, say: [{ who: "narrator", t
   eq("check: dom drift", msgs.find((m) => /Lead slots are 1 and 2/.test(m)), "scene 'TestMFTwoDom''s Lead slots are 1 and 2; the first scene's is 1: lydia takes the Lead here");
 }
 
+// One branch swaps, the other keeps the opening order. Both reach the same scene.
+{
+  const scenes = { MF: { actors: [slot("M"), slot("F")] }, FM: { actors: [slot("F"), slot("M")] } };
+  const swap = ["lydia", "player"];
+  const s = { title: "Walk", pairing: "MF", cast: { lydia: { id: LYDIA } }, setup: { dominant: ["player"] }, start: "a",
+    beats: {
+      a: beat("MF", { end: undefined, choices: [{ text: "Trade", next: "trade" }, { text: "Stay", next: "stay" }] }),
+      trade: beat("FM", { positions: swap, end: undefined, next: "later" }),
+      stay: beat("MF", { end: undefined, next: "merge" }),
+      later: beat("FM", { end: undefined, next: "merge" }),
+      merge: beat("MF", { end: undefined, next: "reset" }),
+      reset: beat("MF", { positions: ["player", "lydia"] }),
+    } };
+  const check = (sexOnly = true) => CC.check({ s }, { scenes, sexOnly, isBase: () => true }).items;
+  const items = check();
+  eq("swapped Lead follows its own path", items.filter((i) => /lydia takes the Lead/.test(i.msg)).map((i) => i.beatId), ["trade", "later", "merge"]);
+  eq("only the swapped path conflicts at the merge", items.filter((i) => /other sex/.test(i.msg)).map((i) => i.beatId), ["merge"]);
+  eq("reversed scene fits after a swap", items.filter((i) => i.level === "error"), []);
+  eq("unrestricted sex skips the order warning", check(false).some((i) => /other sex/.test(i.msg)), false);
+  delete s.beats.trade.scene;
+  eq("dialogue-only swap checks the scene still playing", check().some((i) => i.beatId === "trade" && /other sex/.test(i.msg)), true);
+  s.beats.trade.positions = ["player", "missing"];
+  eq("unknown role", check().some((i) => i.level === "error" && /missing.*cast role/.test(i.msg)), true);
+  s.beats.trade.positions = ["player"];
+  eq("partial swap", check().some((i) => i.level === "error" && /positions needs all 2/.test(i.msg)), true);
+}
+
 // ---------------------------------------------------------------- the dev test osvdev-dom (tests/packs/ostimvn-dev): no pairing, Lydia dom
 {
   const scripts = JSON.parse(fs.readFileSync(path.join(root, "vendor/ostimvn-core/tests/packs/ostimvn-dev/osvdev-dom.json"), "utf8"));

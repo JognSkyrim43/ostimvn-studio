@@ -156,7 +156,7 @@ Who the script is for. Two forms.
 |---|---|
 | Count | 1 to 8 slots. A longer pairing is a checker error, and the DLL turns it off (`invalid`) |
 | Order | The order does not matter. `"FM"` and `"MF"` are the same actors. The DLL **seats** the pairing in the slot order of the story's first scene (the start beat's scene, else the first beat with an installed scene) |
-| Scenes | Every beat's `scene` and every `fallback` must have as many actors as the pairing, the same actor type in each slot, and a fitting sex where the scene's slot names one, in the seated order. A scene with the same actors in other slots is an error: OStim keeps each actor in their slot for the whole scene |
+| Scenes | Every beat's `scene` and every `fallback` must have as many actors as the pairing, the same actor type in each slot, and a fitting sex where the scene's slot names one, in the order active on that path. A beat can change that order with `positions` |
 | No pairing | The script takes any sexes. The actor count must equal the start scene's actor count (reason `actors` otherwise). Beats are not checked against sexes |
 | Sexes | Counted the way OStim fills slots. `ostimvn-core/docs/api.md` section 3, "Sexes, as OStim counts them" |
 
@@ -191,6 +191,7 @@ Named roles. Keys are role names; values are role entries.
 | `prompt` | text | `"What do you do?"` | `"What do you say?"` | The line over the choices |
 | `end` | `true` | none | `true` | After the last line, Next ends the story: the script's `sets` apply, `OSV_ScriptEnd` is sent with 1, and the OStim scene stops. A quest start's `endings` match the played end beat's id case-insensitively across the main story and its versions (see [Their scene or yours](extend-a-mod.md) for handoffs). |
 | `then` | object | none | `{ "story": "mymod-by-the-fire", "furniture": "chair" }` | Only with `end`: instead of stopping, the same OStim scene moves to that furniture and plays the next story with the same actors. Fields `story` (required), `furniture`, `ref`, `radius`, `fallback`: `ostimvn-core/docs/api.md` section 5, "Then". In a watch story `"join": true` adds the player to the NPCs' thread and plays `story`, a story with the player (`ostimvn-core/docs/api.md` section 12) |
+| `positions` | list of cast roles | keep current order | `["guide", "player"]` | All actors once, in OStim slot order. Include the player except in watch stories. Takes effect before the scene and carries forward on this path until changed. See recipe 2 |
 | `speed` | integer ≥ 0 | none | `1` | OStim's speed when the beat shows |
 | `leave` | `true` | none | `true` | Only with `end`, only in a watch story: the watcher walks away and the NPCs carry on (climax allowed, auto mode back on) instead of the scene stopping. Section 12 of `ostimvn-core/docs/api.md` |
 | `undress` | clothes (section 9c) | none | `{ "lydia": ["top"] }` | OStim takes these clothes off when the beat shows going forward |

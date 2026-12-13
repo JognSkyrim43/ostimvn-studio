@@ -152,6 +152,7 @@ tool("edit_story", "Change a story's own fields: title, trigger, public (true wh
 const CLOTHES = { anyOf: [{ type: "string" }, { type: "array", items: { anyOf: [{ type: "string" }, { type: "integer" }] } }, { type: "object" }],
   description: '"all", a list of parts (head, top, bottom, hands, feet, or a slot number 30-61), or per actor {"lydia": "all", "player": ["top"], "everyone": ["feet"]}' };
 // the optional beat fields in one line each; guide {"topic": "features"} has the details and examples
+const POSITIONS = { type: "array", items: { type: "string" }, description: "All cast roles in slot order from this beat onward. Include player except in watch stories." };
 const BEAT_EXTRAS = 'Optional extras, only if the story wants them (each runs when the beat shows; a bare value for everyone or per actor {"lydia": ..., "player": ...}; guide {"topic": "features"} has examples):\n' +
   '- undress / dress: clothes off / back on: "all", ["top", "bottom"], or {"lydia": ["top"]}\n' +
   '- expression: a face (kiss, moan...); excitement: 0-100; climax: "hold", "allow" or "now"\n' +
@@ -280,7 +281,7 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
   BEAT_EXTRAS,
   { pack: P, story: STORY, id: { type: "string", description: 'new beat id, e.g. "talk"' }, after: { type: "string", description: "the beat it follows (it takes over that beat's next or end)" }, scene: SCENE,
     fallback: FALLBACK, lines: LINES, next: NEXT, end: { type: "boolean", description: "true: this beat ends the story" },
-    speed: SPEED, prompt: TEXT, sets: SETS, hold: { type: "number", description: "dev tests only: seconds to wait after the last line" }, undress: CLOTHES, dress: CLOTHES, ...ACT_SCHEMA, noBack: NO_BACK, move_to: MOVE, allow_errors: ALLOW, dry_run: DRY },
+    positions: POSITIONS, speed: SPEED, prompt: TEXT, sets: SETS, hold: { type: "number", description: "dev tests only: seconds to wait after the last line" }, undress: CLOTHES, dress: CLOTHES, ...ACT_SCHEMA, noBack: NO_BACK, move_to: MOVE, allow_errors: ALLOW, dry_run: DRY },
   ["pack", "story", "id"],
   async (a) => {
     const ex = { pack: "my-stories", story: "mymod-evening-walk", id: "talk", after: "meet", scene: "OStim2PStandingHoldingMF", lines: [{ who: "player", text: "Just thinking." }] };
@@ -302,6 +303,7 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
         if (typeof a.noBack !== "boolean") throw new UserError("noBack must be true or false", NO_BACK.description, Object.assign({}, ex, { noBack: true }));
         b.noBack = a.noBack;
       }
+      if (a.positions !== undefined) b.positions = a.positions;
       if (a.undress != null) b.undress = clothes(a.undress, "undress", ex);
       if (a.dress != null) b.dress = clothes(a.dress, "dress", ex);
       for (const k of ["expression", "excitement", "climax", "equip", "unequip", "mute"]) if (a[k] != null) b[k] = actions(a[k], k, ex);
@@ -347,13 +349,13 @@ tool("add_beat", "Add a beat (a step: one OStim scene and its lines) to a story.
 
 tool("edit_beat", "Change, rename or delete one beat.\n" +
   'Example: {"pack": "my-stories", "story": "mymod-evening-walk", "beat": "talk", "set": {"scene": "OStim2PStandingHugMF", "speed": 1}}\n' +
-  'Fields for "set": scene, fallback, speed, say (all lines), next, end, then, choices, prompt, sets, test, hold, undress, dress, expression, excitement, climax, equip, unequip, mute, onClimax, sequence, noBack, leave, memory. Setting next, end or choices drops the other two.\n' +
+  'Fields for "set": scene, positions, fallback, speed, say (all lines), next, end, then, choices, prompt, sets, test, hold, undress, dress, expression, excitement, climax, equip, unequip, mute, onClimax, sequence, noBack, leave, memory. Setting next, end or choices drops the other two.\n' +
   'then (on an end beat): the same actors go on to another story, on other furniture: {"story": "mymod-by-the-fire", "furniture": "chair", "fallback": "mymod-standing-end"} (guide {"topic": "features"}, Furniture and chains).\n' +
   'leave: true on a watch story\'s end beat lets the NPCs carry on after the player leaves.\n' +
   'memory (on an end beat): what SkyrimNet NPCs remember when the story ends here, instead of the story\'s memory, so each route reports its own outcome: {"memory": "{lydia} turned {player} down at the Bannered Mare."}\n' +
   '"remove": ["fallback"]. "rename": "new-id" (links follow). "delete": true (only when no beat links to it).\n' +
   BEAT_EXTRAS,
-  { pack: P, story: STORY, beat: BEAT, set: { type: "object", properties: { noBack: NO_BACK, say: LINES }, description: 'beat fields to set, e.g. {"scene": "<id>", "undress": {"lydia": ["top"]}, "speed": 1} or {"end": true, "then": {"story": "<next story>", "furniture": "bed"}}' },
+  { pack: P, story: STORY, beat: BEAT, set: { type: "object", properties: { positions: POSITIONS, noBack: NO_BACK, say: LINES }, description: 'beat fields to set, e.g. {"scene": "<id>", "undress": {"lydia": ["top"]}, "speed": 1} or {"end": true, "then": {"story": "<next story>", "furniture": "bed"}}' },
     remove: { type: "array", items: { type: "string" }, description: 'beat fields to remove, e.g. ["fallback"]' }, rename: { type: "string", description: "a new id for the beat (links follow)" }, delete: { type: "boolean", description: "delete the beat (only when no beat links to it)" }, allow_errors: ALLOW, dry_run: DRY },
   ["pack", "story", "beat"],
   async (a) => {

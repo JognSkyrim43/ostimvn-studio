@@ -48,7 +48,7 @@
   const DEV_PACKS = ["ostimvn", "ostimvn-dev"];
   const PAIRING = /^[MF*]+$/;
   const nextTargets = (next) => Array.isArray(next) ? next.map((n) => n && n.beat).filter((n) => typeof n === "string") : typeof next === "string" ? [next] : [];
-  const BEAT_KEYS = ["scene", "fallback", "speed", "say", "next", "choices", "prompt", "end", "then", "sets", "test", "hold", "undress", "dress",
+  const BEAT_KEYS = ["scene", "positions", "fallback", "speed", "say", "next", "choices", "prompt", "end", "then", "sets", "test", "hold", "undress", "dress",
     "expression", "excitement", "climax", "equip", "unequip", "mute", "onClimax", "sequence", "noBack", "leave", "memory"];
   const THEN_KEYS = ["story", "furniture", "ref", "radius", "fallback", "join"];
   const REQUIRE_KEYS = ["quest", "global", "follower", "rank", "item", "hour", "flags", "condition", "nearby", "furniture", "where"];
@@ -328,7 +328,18 @@
   }
   /** every beat's scenes' slots (scenes with data), for seatSlots; `skipBeat` left out */
   function beatSlots(s, sceneData, skipBeat, known = () => true) {
-    return Object.keys((s && s.beats) || {}).filter((b) => b !== skipBeat)
+    // As in core's ReorderedBeats, scenes after a swap do not score the opening order.
+    const beats = s?.beats || {}, changed = new Set();
+    const todo = Object.keys(beats).filter((id) => beats[id]?.positions);
+    if (todo.length) todo.push(...Object.values(s.onClimax || {}));
+    while (todo.length) {
+      const id = todo.pop(), b = beats[id];
+      if (!b || changed.has(id)) continue;
+      changed.add(id);
+      todo.push(...nextTargets(b.next), ...Object.values(b.onClimax || {}));
+      if (Array.isArray(b.choices)) for (const c of b.choices) todo.push(c?.next);
+    }
+    return Object.keys(beats).filter((b) => b !== skipBeat && !changed.has(b))
       .map((b) => {
         const beat = s.beats[b];
         return [beat?.scene].concat(beat?.fallback || []).filter((x) => typeof x === "string" && x && known(x))
@@ -782,11 +793,53 @@
         if (slots.length < required || slots.length > domRoles.length)
           warn(W + " Lead actors", `${domRoles.join(", ")} cannot match the opening scene '${domFirst[0]}'. Its Lead ${slots.length === 1 ? "slot is" : "slots are"} ${slotList(slots)}. Change the Lead selections or the opening scene.`);
       }
-      function domDrift(B, sid, sl) {
+      const canonical = (r) => cast[r]?.id === "player" ? "player" : r;
+      const opening = positionedRoles({ ...s, setup: { positions: pos.map(canonical) } });
+      // Lead takes priority over setup.positions. Keep the other roles in their preferred order.
+      if (domFirst && opening.length === count) {
+        const lead = domAt(sceneSlots(domFirst[1]));
+        if (lead.length === domRoles.length) {
+          const groups = [opening.filter((r) => !domRoles.includes(r)), opening.filter((r) => domRoles.includes(r))];
+          for (let i = 0; i < count; i++) opening[i] = groups[Number(lead.includes(i))].shift();
+        }
+      }
+      const changes = new Map(), incoming = new Map(), uniqueOrders = new Map();
+      function checkPositions(B, value) {
+        if (!Array.isArray(value)) return err(B, "positions must be a list of role names");
+        const order = value.map(canonical);
+        const expected = count || opening.length;
+        if (order.length !== expected) err(B, "positions needs all " + expected + " actors in slot order");
+        const missing = castRoles(s).filter((role) => !cast[role]?.optional && !order.includes(role));
+        for (const role of missing) err(B, "positions must include required actor '" + role + "'");
+        const unknown = value.filter((r) => typeof r !== "string" || (r !== "player" && !roleNames.has(r)));
+        if (unknown.length) err(B, "positions: '" + unknown[0] + "' is not a cast role");
+        const duplicate = new Set(order).size !== order.length;
+        if (duplicate) err(B, "positions must list each actor only once");
+        if (order.includes("player") === watch) return err(B, watch ? "positions: the player watches from outside the scene" : "positions must include the player");
+        if (!duplicate && !unknown.length && !missing.length && order.length === expected) {
+          const key = order.join();
+          if (!uniqueOrders.has(key)) uniqueOrders.set(key, order);
+          changes.set(cur.beatId, uniqueOrders.get(key));
+        }
+      }
+      const ordersAt = (bid) => incoming.get(bid)?.keys() || [changes.get(bid) || null];
+      const seatsFor = (order) => {
+        if (!order || !slots) return pslots;
+        const present = opening.filter((r) => order.includes(r));
+        return present.length === slots.length ? order.map((r) => slots[present.indexOf(r)]) : pslots;
+      };
+      function domDrift(B, sid, sl, order) {
         if (!domFirst) return;
         const f = sceneSlots(domFirst[1]);
         if (f.length !== sl.length) return;
         const a = domAt(f), b = domAt(sl);
+        if (order) {
+          const gained = b.map((i) => order[i]).filter((r) => !domRoles.includes(r));
+          const lost = domRoles.filter((r) => !b.some((i) => order[i] === r));
+          for (const r of gained.length ? gained : lost)
+            warn(B, "scene '" + sid + "': " + r + (gained.length ? " takes" : " leaves") + " the Lead here");
+          return;
+        }
         if (a.join() === b.join()) return;
         const subs = ["player"].concat(Object.keys(s.cast || {}).filter((r) => r !== "player" && !(s.cast[r] && s.cast[r].id === "player"))).filter((r) => !domRoles.includes(r));
         const gained = b.filter((i) => !a.includes(i)), lost = a.filter((i) => !b.includes(i));
@@ -907,12 +960,19 @@
           err(B, `${what} '${d.name || sid}' has ${sl.length} actor${sl.length === 1 ? "" : "s"}. ` + (pslots ? `The pairing '${pairing}' needs ${count}` : `The opening scene has ${count}`) + `. Pick a scene with ${count} actors, or make a ${sl.length}-actor version for this scene.`);
           return;
         }
-        domDrift(B, sid, sl);
-        if (!pslots) return;
-        const bad = sl.map((x, i) => (slotFits(pslots[i], x) ? -1 : i)).filter((i) => i >= 0);
-        if (bad.length && seatSlots(pslots, sl) && first) err(B, `${what} '${sid}' puts the actors in other slots than the story's first scene '${first[0]}' (this one has ${sl.map((x) => slotName(x)).join(" + ")} in its slots, that one ${pslots.map((x) => slotName(x)).join(" + ")}). OStim keeps each actor in their slot for the whole scene: pick a scene with the same slot order`);
-        else if (bad.length) err(B, `${what} '${sid}' is for ${sl.map((x) => slotName(x)).join(" + ")}; the pairing '${pairing}' is for ${pslots.map((x) => slotName(x)).join(" + ")}`);
-        const loose = sl.map((x, i) => (x.sex !== "*" && pslots[i].sex === "*" && slotFits(pslots[i], x) ? i : -1)).filter((i) => i >= 0);
+        for (const order of ordersAt(cur.beatId)) checkOrder(B, sid, what, sl, order);
+      }
+      function checkOrder(B, sid, what, sl, order) {
+        const seats = seatsFor(order);
+        domDrift(B, sid, sl, order);
+        if (!seats) return;
+        const bad = sl.map((x, i) => (slotFits(seats[i], x) ? -1 : i)).filter((i) => i >= 0);
+        if (order && bad.length && bad.every((i) => seats[i].type === sl[i].type)) {
+          if (opts.sexOnly !== false && opts.intendedSexOnly !== false)
+            warn(B, what + " '" + sid + "': with intended sex only, " + bad.map((i) => order[i] + " is in a slot for the other sex (slot " + (i + 1) + ")").join(", "));
+        } else if (bad.length && seatSlots(seats, sl) && first) err(B, `${what} '${sid}' puts the actors in other slots than the story's first scene '${first[0]}' (this one has ${sl.map((x) => slotName(x)).join(" + ")} in its slots, that one ${seats.map((x) => slotName(x)).join(" + ")}). Pick a scene with the same slot order or set positions on this beat`);
+        else if (bad.length) err(B, `${what} '${sid}' is for ${sl.map((x) => slotName(x)).join(" + ")}; the pairing '${pairing}' is for ${seats.map((x) => slotName(x)).join(" + ")}`);
+        const loose = sl.map((x, i) => (x.sex !== "*" && seats[i].sex === "*" && slotFits(seats[i], x) ? i : -1)).filter((i) => i >= 0);
         if (loose.length) warn(B, `${what} '${sid}' wants ${loose.map((i) => (sl[i].sex === "M" ? "a male" : "a female") + " actor in slot " + (i + 1)).join(", ")}; the pairing allows any sex there`);
       }
       if (!isVersion || s0.memory !== undefined) checkMemory(W + " memory", s.memory);
@@ -927,6 +987,7 @@
         const kinds = ["next", "choices", "end"].filter((k) => b[k] != null && b[k] !== false);
         if (kinds.length !== 1) err(B, kinds.length ? `has ${kinds.join(" and ")}; use exactly one of next / choices / end` : "has none of next / choices / end: it would stall");
         edges[bid] = [];
+        if (Object.hasOwn(b, "positions")) checkPositions(B, b.positions);
         for (const k of Object.keys(b)) if (!BEAT_KEYS.includes(k)) warn(B, `unknown field '${k}' (a typo? ${BEAT_KEYS.join(", ")})`);
         if ("noBack" in b && typeof b.noBack !== "boolean") err(B, "noBack must be true or false");
         if (b.prompt != null) checkText(`${B} prompt`, b.prompt, true);
@@ -934,18 +995,6 @@
         if (b.memory !== undefined) {
           checkMemory(B + " memory", b.memory);
           if (b.end !== true) warn(B + " memory", "only an end beat's memory is sent (when the story ends there): move it to the end beat, or to the story's memory");
-        }
-        if (b.scene) sceneFit(B, b.scene, "scene");
-        if (b.fallback != null) [].concat(b.fallback).forEach((x) => typeof x === "string" && x && sceneFit(B, x, "fallback"));
-        const packId = packOf(id);
-        const manifestRequires = opts.requiresOf?.(id);
-        const requires = Array.isArray(manifestRequires) ? manifestRequires : [];
-        const sceneAssets = sceneAssetWarnings(b, s, sceneData, opts.sceneAssets, requires, pslots);
-        for (const problem of sceneAssets.problems) warn(B, problem.msg, { ...problem, packId });
-        if (sceneAssets.needsBody.length && !requires.some((r) => r?.kind === "body" ||
-          BODY_MOD.test(r?.name || "") || BODY_MOD.test(r?.detect?.plugin || ""))) {
-          if (!bodyPacks.has(packId)) bodyPacks.set(packId, new Set());
-          for (const scene of sceneAssets.needsBody) bodyPacks.get(packId).add(scene);
         }
         // an id that looks like base OStim's but is not one of its scenes: most likely a typo (C2)
         const typoOf = (sid) => (typeof sid === "string" && sid && opts.typo ? opts.typo(sid) : null);
@@ -1070,13 +1119,6 @@
         if (!(b.say || []).length) warn(B, "no lines");
       }
       cur.beatId = "";
-      // the beats' scenes on two kinds of furniture (neither a kind of the other): one story can't play on both
-      const kinds = [];
-      for (const [t, sid, bid] of furnSeen) {
-        const k = kinds.find((x) => furnitureChildOf(x.type, t) || furnitureChildOf(t, x.type));
-        if (k) k.beats.push(bid); else kinds.push({ type: t, sid, beats: [bid] });
-      }
-      if (kinds.length > 1) err(W, `mixes furniture: ${kinds.map((k) => `${k.type} (beat${k.beats.length > 1 ? "s" : ""} ${[...new Set(k.beats)].join(", ")})`).join(", ")}. One story plays on one furniture: split it into one story per furniture, each end leading on with "then"`);
       // onClimax reaches beats too (a beat's to its targets, the story's from every beat); it is no way to an end: a
       // climax may never come
       const reach = {};
@@ -1086,6 +1128,52 @@
         const storyTo = to(s0.onClimax);
         for (const [bid, b] of Object.entries(beats)) if (reach[bid] && b && typeof b === "object") reach[bid].push(...to(b.onClimax), ...storyTo.filter((x) => x !== bid));
       }
+      // A merge can inherit several orders. Visit each (beat, order) once, including cycles and climax jumps.
+      if (changes.size) {
+        const todo = [[s.start, null, startId]];
+        while (todo.length) {
+          const [bid, previous, last] = todo.pop(), order = changes.get(bid) || previous;
+          const scene = beats[bid]?.scene || last;
+          if (!incoming.has(bid)) incoming.set(bid, new Map());
+          const orders = incoming.get(bid);
+          if (!orders.has(order)) orders.set(order, new Set());
+          const scenes = orders.get(order);
+          if (scenes.has(scene)) continue;
+          scenes.add(scene);
+          for (const n of reach[bid] || []) todo.push([n, order, scene]);
+        }
+      }
+      for (const [bid, b] of Object.entries(beats)) {
+        if (!b || typeof b !== "object") continue;
+        cur.beatId = bid;
+        const B = W + " beat '" + bid + "'";
+        if (b.scene) sceneFit(B, b.scene, "scene");
+        else if (changes.has(bid)) {
+          for (const sid of incoming.get(bid)?.get(changes.get(bid)) || []) {
+            const sl = sceneSlots(dataOf(sceneData, sid));
+            if (sl.length && sl.length === count) checkOrder(B, sid, "current scene", sl, changes.get(bid));
+          }
+        }
+        if (b.fallback != null) [].concat(b.fallback).forEach((x) => typeof x === "string" && x && sceneFit(B, x, "fallback"));
+        const packId = packOf(id);
+        const manifestRequires = opts.requiresOf?.(id);
+        const requires = Array.isArray(manifestRequires) ? manifestRequires : [];
+        const sceneAssets = sceneAssetWarnings(b, s, sceneData, opts.sceneAssets, requires, [...ordersAt(bid)].map(seatsFor));
+        for (const problem of sceneAssets.problems) warn(B, problem.msg, { ...problem, packId });
+        if (sceneAssets.needsBody.length && !requires.some((r) => r?.kind === "body" ||
+          BODY_MOD.test(r?.name || "") || BODY_MOD.test(r?.detect?.plugin || ""))) {
+          if (!bodyPacks.has(packId)) bodyPacks.set(packId, new Set());
+          for (const scene of sceneAssets.needsBody) bodyPacks.get(packId).add(scene);
+        }
+      }
+      cur.beatId = "";
+      // the beats' scenes on two kinds of furniture (neither a kind of the other): one story can't play on both
+      const kinds = [];
+      for (const [t, sid, bid] of furnSeen) {
+        const k = kinds.find((x) => furnitureChildOf(x.type, t) || furnitureChildOf(t, x.type));
+        if (k) k.beats.push(bid); else kinds.push({ type: t, sid, beats: [bid] });
+      }
+      if (kinds.length > 1) err(W, `mixes furniture: ${kinds.map((k) => `${k.type} (beat${k.beats.length > 1 ? "s" : ""} ${[...new Set(k.beats)].join(", ")})`).join(", ")}. One story plays on one furniture: split it into one story per furniture, each end leading on with "then"`);
       // reachable from the start
       const seen = new Set([s.start]), todo = [s.start];
       while (todo.length) for (const n of reach[todo.pop()] || []) if (!seen.has(n)) { seen.add(n); todo.push(n); }

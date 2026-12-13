@@ -195,6 +195,24 @@ node tools/check-scripts.js examples/recipe-versions/OStimVN/scripts/recipe-vers
 OK (0 warning(s))
 ```
 
+### Trade places in the FF version
+
+Suppose slot one leads and the FF version starts with `"positions": ["player", "companion"]` in `setup`.
+Give the companion the Lead by putting the new order on the beat itself.
+
+```json
+"trade": {
+  "positions": ["companion", "player"],
+  "say": [{ "who": "companion", "text": "My turn to lead." }],
+  "next": "walk"
+}
+```
+
+OStim fades while the actors trade places. The same actors keep their names and lines. The new order applies
+to this beat's scene and to `walk`. If another path skips `trade`, it keeps its own order. Set `positions`
+on `walk` too if both paths should arrive in the same order. A refused swap leaves the order unchanged
+and writes a warning to `OStimVN.log`.
+
 ## 3. A creature story
 
 A woman and a werewolf, with scenes from OCreatures - FlufyFox Animation Pack. A creature pairing is a list

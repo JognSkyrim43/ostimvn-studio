@@ -474,6 +474,15 @@
       }, 100);
       return {};
     },
+    positions({ ids }) {
+      const st = H.st, indices = ids.map((id) => st.actors.findIndex((actor) => actor.formId === id));
+      if (ids.length !== st.actors.length || indices.includes(-1) || new Set(ids).size !== ids.length) return { ok: false };
+      st.actors = indices.map((i) => st.actors[i]);
+      stageSlots = indices.map((i) => stageSlots[i]);
+      setStageActors(st.actors);
+      push("state");
+      return { ok: true };
+    },
     speed(a) {
       const st = H.st;
       st.speed = Math.max(0, Math.min(st.maxSpeed, a.value | 0));

@@ -271,7 +271,7 @@
   const lowerAssetName = (v) => typeof v === "string" ? v.trim().toLowerCase() : "";
   const BODY_MOD = /\b(?:schlongs?|sos|tng|the ?new ?gentleman|himbo|cbbe|3ba|unp|unp[bh]|bhunp|unified ?unp|vanilla body|strap[ -]?on)\b/i;
 
-  function sceneAssetWarnings(beat, story, sceneData, index, requires, seated) {
+  function sceneAssetWarnings(beat, story, sceneData, index, requires, orders) {
     const problems = [], dependencies = new Map();
     const references = new Map();
     for (const id of beatScenes(beat)) if (!references.has(id.toLowerCase())) references.set(id.toLowerCase(), id);
@@ -336,9 +336,9 @@
     if (want && actual && actual !== want && furnitureChildOf(actual, want, parents)) {
       const compatible = alternatives.map((id) => dataOf(sceneData, id) || assets[id]).filter((d) => {
         if (!d || !("furniture" in d) || d.destination) return false;
-        if (!seated || !d.actors) return true;
+        if (!orders || !d.actors) return true;
         const slots = sceneSlots(d);
-        return slots.length === seated.length && slots.every((slot, i) => slotFits(seated[i], slot));
+        return orders.every((seated) => !seated || (slots.length === seated.length && slots.every((slot, i) => slotFits(seated[i], slot))));
       });
       const uncovered = [...new Set([want, ...Object.keys(parents)])].filter((type) => type !== actual &&
         furnitureChildOf(type, want, parents) && !furnitureChildOf(type, actual, parents) &&
