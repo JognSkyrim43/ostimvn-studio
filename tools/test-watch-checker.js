@@ -53,7 +53,7 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
 }
 {
   const r = run((s) => { s.beats.s.climax = "now"; });
-  ok("climax now on a non-end beat is an error", has(flat(r), /belongs on an end beat/));
+  ok("climax now on a non-end beat is an error", has(flat(r), /put the climax \("now"\) on the step that ends the story/));
 }
 {
   const r = run((s) => { s.beats.s.leave = true; });

@@ -1082,7 +1082,7 @@
           if (Actions) Actions.FIELDS.forEach((k) => { if (b[k] != null) naming(k, Actions.parse(k, b[k]).entries); });
           if (b.climax != null && Actions) {
             const vals = Actions.parse("climax", b.climax).entries.map((e) => e.value);
-            if (vals.includes("now") && !b.end) err(`${B} climax`, 'in a watch story "now" belongs on an end beat: the story holds the climax until it ends (OStim ends an NPC scene a few seconds after a climax)');
+            if (vals.includes("now") && !b.end) err(`${B} climax`, 'in a watch story, put the climax ("now") on the step that ends the story. OStim ends an NPC scene a few seconds after a climax. Add dialogue to that step, or use a Join ending (then.join) for an afterglow in a story with the player.');
             if (vals.includes("allow")) warn(`${B} climax`, '"allow" on a watch beat lets the climax end the scene under the story: put the release on an end beat with "now"');
           }
           if (b.leave !== undefined && !b.end) err(`${B} leave`, "leave belongs on an end beat: it says the NPCs carry on after the story");

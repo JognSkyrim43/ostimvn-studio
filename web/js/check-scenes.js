@@ -237,20 +237,23 @@
         cur.beatId = sex[0];
         warn(`${W} beat '${sex[0]}'`, `only one sex position ('${at[sex[0]]}'): two or more, linked with OStim's own moves (next_scenes), make a fuller night. Keep one if the user wants it short`);
       }
-      // an ending right after the climax with no afterglow talk: the story ends on the climax beat, or the beat after
-      // it has no line from the actors in it (a climax that leads on through onClimax is left alone)
-      const climaxTo = (k) => [s.onClimax].concat(Object.values(beats).map((b) => b && b.onClimax)).some((v) => v != null && Actions.parseOnClimax(v).entries.some((e) => e.beat === k));
-      const talks = (k) => (beats[k].say || []).some((l) => l && (l.who || "narrator") !== "narrator");
-      const releases = (k) => vals(beats[k]).some((x) => x === "now" || x === "allow");
-      for (const k of Object.keys(beats)) {
-        const b = beats[k];
-        if (!b || b.end !== true || b.then || lvAt(k) == null) continue;
-        const onSex = lvAt(k) >= 3 && releases(k) && b.onClimax == null && s.onClimax == null;
-        const after = lvAt(k) < 3 && !talks(k) && (climaxTo(k) || Object.keys(edges).some((p) => (edges[p] || []).includes(k) && (lvAt(p) || 0) >= 3 && releases(p)));
-        if (!onSex && !after) continue;
-        cur.beatId = k;
-        warn(`${W} beat '${k}'`, onSex ? `the story ends on the climax ('${k}'): an afterglow beat after it (cuddling, lying together) where they talk reads better in a visual novel. Keep it if the user wants it to end there`
-          : `the afterglow '${k}' after the climax has no line from the actors in it: a line or two of talk (what they say after) reads better. Keep it if the user wants it quiet`);
+      // In a watch story the climax must be on the last step.
+      if (s.watch !== true) {
+        // an ending right after the climax with no afterglow talk: the story ends on the climax beat, or the beat after
+        // it has no line from the actors in it (a climax that leads on through onClimax is left alone)
+        const climaxTo = (k) => [s.onClimax].concat(Object.values(beats).map((b) => b && b.onClimax)).some((v) => v != null && Actions.parseOnClimax(v).entries.some((e) => e.beat === k));
+        const talks = (k) => (beats[k].say || []).some((l) => l && (l.who || "narrator") !== "narrator");
+        const releases = (k) => vals(beats[k]).some((x) => x === "now" || x === "allow");
+        for (const k of Object.keys(beats)) {
+          const b = beats[k];
+          if (!b || b.end !== true || b.then || lvAt(k) == null) continue;
+          const onSex = lvAt(k) >= 3 && releases(k) && b.onClimax == null && s.onClimax == null;
+          const after = lvAt(k) < 3 && !talks(k) && (climaxTo(k) || Object.keys(edges).some((p) => (edges[p] || []).includes(k) && (lvAt(p) || 0) >= 3 && releases(p)));
+          if (!onSex && !after) continue;
+          cur.beatId = k;
+          warn(`${W} beat '${k}'`, onSex ? `the story ends on the climax ('${k}'): an afterglow beat after it (cuddling, lying together) where they talk reads better in a visual novel. Keep it if the user wants it to end there`
+            : `the afterglow '${k}' after the climax has no line from the actors in it: a line or two of talk (what they say after) reads better. Keep it if the user wants it quiet`);
+        }
       }
     }
     // two actors of the same sex and a scene with a dominant slot: who takes it is open unless setup.dominant pins it.

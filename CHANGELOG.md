@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Watch stories no longer get a conflicting afterglow tip. The climax error now explains where to put the climax and how to add dialogue afterward.
+
 ## 0.15.0
 
 - Actors can swap places mid-scene, for example a sub/dom swap. On a scene step, use **Change positions here** to set the new order, or **Swap** for two actors; **Clear positions** goes back to the order before. Play from here keeps earlier swaps. Needs OStim VN 0.14.0.

@@ -222,7 +222,7 @@ foreplay, sex.
 | `warn  ... beat '<b>' climax: "allow" with no "hold" on an earlier beat does nothing ...` | OStim allows climax by default | `"climax": {"player": "hold"}` on an earlier beat, or drop it |
 | `warn  ... beat '<b>': the sex is a single scene step that ends the story ...` | The only sex step is the last beat, with no climax and no afterglow | A few steps: sex, `"climax": "hold"` and an `onClimax` beat after. Or keep it short on purpose |
 | `warn  ... beat '<b>': scene '<s>' has a Lead slot and the lines make an actor lead, but with <pairing> either actor may get that slot ...` | Two actors of the same sex: OStim may seat either one in the dominant slot | `setup.dominant: ["<role>"]` |
-| `warn  ... beat '<b>': the story ends on the climax ('<b>') ...` / `the afterglow '<b>' after the climax has no line from the actors in it ...` | The story ends on the climax beat, or the beat after it has only the narrator | An afterglow beat (cuddling, lying together) with a line or two from both. Keep it if the user wants it to end there |
+| `warn  ... beat '<b>': the story ends on the climax ('<b>') ...` / `the afterglow '<b>' after the climax has no line from the actors in it ...` | A player story ends on the climax beat, or the beat after it has only the narrator | An afterglow beat (cuddling, lying together) with a line or two from both. Keep it if the user wants it to end there |
 | `warn  ... beat '<b>': speed <n>: scene '<s>' has <k> speeds (0 to <k-1>), so it plays at <k-1> ...` | OStim's speeds count from 0, and the DLL clamps a higher one to the top | A speed the scene has, or no speed |
 | `warn  script '<id>' setup: <pairing>: a female (male) player fits <n> slots, and nothing says which one ...` | Three or more actors, two or more of the player's sex: OStim may seat the player in any of those slots | `setup.positions` with the roles in slot order, `"player"` included (or `setup.dominant: ["player"]`) |
 | `warn  ... sets: flag '<f>' is named like a quest stage, but a flag moves no quest ...` | A flag such as `mymod.stage` set to stage numbers | A quest start's `endings` (a stage per end beat) or `on_end` (`docs/quests.md`) |
@@ -237,10 +237,13 @@ foreplay, sex.
 
 Checker (errors unless marked): `a watch story has no player in the scene` (a `player` role or id in the cast),
 `names the player` (`setup.positions` / `dominant`), `'player' is not in a watch scene` (a beat's `undress`, `dress`,
-`expression`, `excitement`, `climax`, `equip`, `mute` for `player`), `"now" belongs on an end beat`, `leave belongs on an end
-beat`, `leave is for watch stories`, `a version can't change watch`, `join: ...` (the next story must not be a watch story,
+`expression`, `excitement`, `climax`, `equip`, `mute` for `player`), `leave belongs on an end beat`,
+`leave is for watch stories`, `a version can't change watch`, `join: ...` (the next story must not be a watch story,
 its pairing is the watch pairing plus the player, the cast roles are the same), `a watch story needs "api": 3`.
 Warnings: `no narrator line` on the first beat, `"allow"` on a watch beat, `trigger "scene"` on a watch story.
+
+`in a watch story, put the climax ("now") on the step that ends the story`. OStim ends an NPC scene a few seconds
+after a climax. Add dialogue to that step, or use a Join ending (`then.join`) for an afterglow in a story with the player.
 
 Game reasons: `cell` (a cast actor is in another cell than the player), `busy` (a scene of the player or another watch runs),
 `not-watch` / `watch` (a watch story started in a player's scene, or the other way round), `join` (the player does not fit the

@@ -593,6 +593,13 @@ async function schemas(tools) {
   const after = (sc) => cc.check(sc, { scenes: sd }).items.filter((x) => /^the story ends on the climax|^the afterglow '/.test(x.msg));
   const e1 = after(mkE({ end: true })), e2 = after(mkE({ next: "c" }, { say: [{ who: "narrator", text: "Quiet." }] })), e3 = after(mkE({ next: "c" }, { say: [{ who: "partner", text: "Stay." }] }));
   ok(e1.length === 1 && e1[0].beatId === "b" && e1[0].level === "warn" && e2.length === 1 && e2[0].beatId === "c" && !e3.length, "check: an ending on the climax or a silent afterglow is a hint; an afterglow with talk is not", JSON.stringify([e1, e2, e3]));
+  const watchEnding = mkE({ end: true, climax: { partner: "now" } });
+  const watchStory = watchEnding["osvtest-e"];
+  watchStory.watch = true;
+  watchStory.cast = { partner: {}, guest: {} };
+  watchStory.beats.a.climax = { partner: "hold" };
+  const watchHints = after(watchEnding);
+  ok(!watchHints.length && e1.length === 1, "check: only a player story gets an afterglow hint for ending on the climax", JSON.stringify(watchHints));
   // a speed the scene doesn't have
   const sdS = Object.assign({ S1: { actors: [{ intendedSex: "male" }, { intendedSex: "female" }], actions: ["kissing"], speeds: 1 } }, sd);
   const sp = (v) => cc.check({ "osvtest-s": { title: "s", pairing: "MF", start: "a", beats: { a: { scene: "S1", speed: v, say: [{ who: "partner", text: "Hi." }], end: true } } } }, { scenes: sdS }).items.filter((x) => /^speed \d/.test(x.msg));
