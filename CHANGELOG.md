@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Watch stories no longer get a conflicting afterglow tip. The climax error now explains where to put the climax and how to add dialogue afterward.
+- Watch stories can continue to an afterglow after the NPCs climax. This needs the next OStim VN core and OStim 7.5.2a.
 
 ## 0.15.0
 

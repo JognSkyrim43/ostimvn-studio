@@ -468,3 +468,7 @@ A start whose story is a watch story (`"watch": true`, `ostimvn-core/docs/api.md
 the player; the player watches. It needs no player scene: the start's usual rules (place, time, conditions, cooldown) apply, and the
 Walk-in and Talk starts work as for other stories. "Follow me" and furniture leads stay for player stories. Endings: the end beat's
 id is matched as usual; leaving, a caught end and a join are end beats of the story.
+
+With the next OStim VN core on OStim 7.5.2a, the NPCs can climax and the story can continue to an afterglow
+before its end beat. Other OStim builds may end the scene right after the climax. If that happens before
+the end beat, Next closes the story without completing it, so the quest start's ending does not run.

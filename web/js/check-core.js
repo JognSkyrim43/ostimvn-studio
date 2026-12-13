@@ -1082,8 +1082,7 @@
           if (Actions) Actions.FIELDS.forEach((k) => { if (b[k] != null) naming(k, Actions.parse(k, b[k]).entries); });
           if (b.climax != null && Actions) {
             const vals = Actions.parse("climax", b.climax).entries.map((e) => e.value);
-            if (vals.includes("now") && !b.end) err(`${B} climax`, 'in a watch story, put the climax ("now") on the step that ends the story. OStim ends an NPC scene a few seconds after a climax. Add dialogue to that step, or use a Join ending (then.join) for an afterglow in a story with the player.');
-            if (vals.includes("allow")) warn(`${B} climax`, '"allow" on a watch beat lets the climax end the scene under the story: put the release on an end beat with "now"');
+            if (vals.includes("allow")) warn(`${B} climax`, '"allow" on a watch beat lets OStim decide when the NPCs climax. Use "now" on the sex beat to choose the moment');
           }
           if (b.leave !== undefined && !b.end) err(`${B} leave`, "leave belongs on an end beat: it says the NPCs carry on after the story");
         } else if (b.leave !== undefined) {
@@ -1191,7 +1190,12 @@
       const ends = new Set(Object.keys(beats).filter((b) => beats[b].end));
       let grew = true;
       while (grew) { grew = false; for (const b of Object.keys(beats)) if (!ends.has(b) && (edges[b] || []).some((n) => ends.has(n))) { ends.add(b); grew = true; } }
-      Object.keys(beats).filter((b) => seen.has(b) && !ends.has(b)).forEach((b) => { cur.beatId = b; err(W, `from beat '${b}' no path reaches an end`); });
+      Object.keys(beats).filter((b) => seen.has(b) && !ends.has(b)).forEach((b) => {
+        cur.beatId = b;
+        err(W, `from beat '${b}' no path reaches an end`);
+        if (watch && Actions && beats[b].climax != null && Actions.parse("climax", beats[b].climax).entries.some((e) => e.value === "now"))
+          warn(`${W} beat '${b}' climax`, 'no path reaches an end after "now". Link the climax to an afterglow or another beat that leads to an end');
+      });
       storyHints({ sceneData, all, cur, warn, plain }, W, s, beats, edges);
     }
     // version groups: no two members with the same pairing; a member that takes every pairing a later one takes hides it

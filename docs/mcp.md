@@ -854,9 +854,14 @@ Next steps: play it in the Studio (`tools\ui-serve.ps1`, http://127.0.0.1:8777/d
 
 A watch story is an NPC-only scene the player watches (`ostimvn-core/docs/api.md` section 12). `new_story` does not take an NPC-only cast yet: make the story
 with its first NPC as `partner`, then `edit_story {"set": {"watch": true, "pairing": "FF", "cast": {"lydia": {"id": "..."}, "aela": {"id": "..."}},
-"setup": {"positions": ["aela", "lydia"]}}}` and `check`: the checker reports every player reference (cast, positions, per-actor fields), `climax: now`
-outside an end beat and a `leave` outside an end beat. Beat endings: `"end": true` (the scene stops), `"end": true, "leave": true`, and
+"setup": {"positions": ["aela", "lydia"]}}}` and `check`: the checker reports every player reference (cast, positions, per-actor fields)
+and `leave` outside an end beat. Beat endings: `"end": true` (the scene stops), `"end": true, "leave": true`, and
 `"then": {"story": "...", "join": true}`. `would_play` takes the NPCs in the thread as its actors. The player is outside a watch story until a Join.
+
+With the next OStim VN core on OStim 7.5.2a, set `"climax": "now"` on the sex beat and use `next`, choices
+or `onClimax` to continue to an afterglow with dialogue before the end beat. Other OStim builds may end the
+scene right after the climax. The current beat stays readable. Next closes the story without completing it
+unless it was already on an end beat.
 
 ## Apply in-game review notes
 

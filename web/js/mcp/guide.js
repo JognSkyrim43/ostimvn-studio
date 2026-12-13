@@ -195,6 +195,10 @@ What a beat does to the actors (each optional, run when the beat shows; a bare v
   Release ("allow" / "now") on a sex beat (a scene with sex in it), with the finishing line there, or use onClimax to
   go to the afterglow beat. The afterglow (cuddling, kissing, sitting) comes after; a climax "now" on a kiss or an
   idle scene happens after the sex has stopped.
+  In a watch story, natural climaxes are held automatically. Use "climax": "now" on the sex beat, then next,
+  choices or onClimax for an afterglow with dialogue before the end. This needs the next OStim VN core and
+  OStim 7.5.2a. Other OStim builds may end the scene right after the climax. The current beat stays readable,
+  and Next closes the story without completing it unless it was already on an end beat.
 - onClimax: go to a beat when someone climaxes: {"onClimax": {"lydia": "after"}} (on a beat, or on the story with
   edit_story for every beat; "everyone" = anyone). A beat like "after" can hold the lines for that moment; it may
   be reached only through onClimax, but the story still needs a normal way to an end (a climax may never come).

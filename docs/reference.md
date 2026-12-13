@@ -295,12 +295,17 @@ cast role, or `everyone`), like clothes (section 9c). They run when the beat sho
   When it doesn't start within 5 seconds (not installed, or it doesn't fit these actors), the log says so and Next
   goes on. A beat with `sequence` has no `scene` (the sequence moves the scene) and no `choices`.
 - A climax `"now"` with an `onClimax` for that actor goes to that beat.
+- Watch stories hold natural climaxes automatically. With the next OStim VN core on OStim Standalone 7.5.2a,
+  use `"climax": "now"` on the sex beat, then `next`, choices or `onClimax` to continue to an afterglow.
+  The NPC scene stays active across beats and scene changes. On other OStim builds the scene may end right
+  after the climax. The current beat stays readable, choices disappear and Next closes the story. Only an
+  end beat counts as completion.
 - With the supported OStim Standalone 7.5.2a DLL, OStim's end-on-orgasm settings are suspended for the player
   thread while a story is playing. This covers forced and natural climaxes for any actor, including OStim's
   player, male, female and all-actors settings. The story can finish its last beat and apply its end effects.
   The player's OStim MCM values are preserved, and manual scene stops still work.
 
-The runtime guard checks the OStim.dll build and the original timer instructions before installing. It uses
+The runtime guard checks the OStim.dll build and the original timer instructions before installing. For player stories it uses
 OStim's own player-thread lifecycle events and works independently of Skyrim SE or AE addresses. Other OStim
 DLL builds retain their usual end-on-orgasm behavior and log that the guard is unavailable.
 

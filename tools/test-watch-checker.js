@@ -52,10 +52,6 @@ const flat = (r) => (r.all || []).map((i) => (i.msg || i.message || "") + " " + 
   ok("undress naming the player is an error", has(flat(r), /not in a watch scene/));
 }
 {
-  const r = run((s) => { s.beats.s.climax = "now"; });
-  ok("climax now on a non-end beat is an error", has(flat(r), /put the climax \("now"\) on the step that ends the story/));
-}
-{
   const r = run((s) => { s.beats.s.leave = true; });
   ok("leave on a non-end beat is an error", has(flat(r), /leave belongs on an end beat/));
 }
