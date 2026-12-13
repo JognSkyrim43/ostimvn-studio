@@ -259,7 +259,7 @@
       h("h3", { text: title }),
       cur.note && !a ? h("p", { class: "tour-note-back", text: cur.note }) : null,
       text ? h("p", { class: "tour-text", text }) : null,
-      !a && !done && step.body ? step.body(ctx) : null,
+      !a && !ctx.justDone && step.body ? step.body(ctx) : null,
       state, foot].filter(Boolean));
     pill.textContent = "";
     pill.append(h("span", { class: "tour-n", text: step.final ? "Guide" : `${cur.i + 1}/${total}` }), " " + title, h("span", { class: "tour-open", "aria-hidden": "true", text: " ▴" }));
