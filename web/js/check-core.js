@@ -473,7 +473,7 @@
 
   // ---------------------------------------------------------------- seat and swap (API 5: docs/api.md section 12,
   // "Seat and focus"; the swap: core's watch-chair plan, section 4)
-  const SEAT_KEYS = ["who", "furniture", "ref", "radius", "scene", "undress", "required"];
+  const SEAT_KEYS = ["who", "furniture", "ref", "radius", "scene", "undress", "required", "summon"];
   const SEAT_BEAT_KEYS = ["scene", "speed", "climax", "undress", "dress"];
   const SEAT_FURNITURE = ["chair", "bench", "none"];
   /** a seat's furniture: chair (a bench when no chair is free; the default), bench, or none (no seat: standing) */
@@ -840,6 +840,9 @@
           if (v.ref != null && !(typeof v.ref === "string" && FORM.test(v.ref))) err(SW, `ref '${v.ref}' is not "<plugin>|<6 hex>" (a placed chair or bench)`);
           if (v.radius != null && !(typeof v.radius === "number" && v.radius > 0)) err(SW, "radius must be a number above 0 (game units)");
           if (v.required != null && typeof v.required !== "boolean") err(SW, "required must be true or false");
+          if (v.summon != null && typeof v.summon !== "boolean") err(SW, "summon must be true or false");
+          else if (v.summon === true && !watch) err(SW, "summon conjures a chair for the player in a watch story; the seat after a swap is the player's old one");
+          else if (v.summon === true && f === "none") warn(SW, 'summon does nothing with furniture "none" (the player stands)');
           seatClothes(SW + " undress", v.undress);
           if (SEAT_FURNITURE.includes(f) && f !== "none") {
             if (v.scene == null) err(SW, "Choose the seat's opening scene" + (watch ? " (one for a male and one for a female player)" : ""));

@@ -339,8 +339,10 @@
             .map(([k, t]) => h("option", { value: k, text: t, selected: k === undress })));
           kids.push(row("Clothes", usel));
           if (!npc) {
+            kids.push(h("label", { class: "chk", title: "Checked: with no free chair or bench near, a chair is conjured (a spell flash) between the player and the actors, and it fades away when the seat ends. Unchecked: the player looks for a free seat only." },
+              h("input", { type: "checkbox", checked: v.summon === true, onchange: (e) => { if (e.target.checked) v.summon = true; else delete v.summon; ch(); ctx.refresh(); } }), "Conjure a chair if none is free"));
             kids.push(h("label", { class: "chk", title: "Checked: with no free seat the story ends with a message. Unchecked: the player stays standing and the story plays as a plain watch." },
-              h("input", { type: "checkbox", checked: v.required === true, onchange: (e) => { if (e.target.checked) v.required = true; else delete v.required; ch(); } }), "Only start if a seat is free"));
+              h("input", { type: "checkbox", checked: v.required === true, onchange: (e) => { if (e.target.checked) v.required = true; else delete v.required; ch(); } }), v.summon === true ? "Only start if a seat is free or conjured" : "Only start if a seat is free"));
             const radius = h("input", { type: "number", class: "num", min: 1, value: v.radius == null ? "" : v.radius, placeholder: "1500", "aria-label": "Seat search radius",
               oninput: () => { if (radius.value === "") delete v.radius; else v.radius = Number(radius.value); ch(); } });
             const ref = h("input", { class: "v", value: v.ref || "", placeholder: "Plugin.esp|000000", "aria-label": "A placed chair or bench",

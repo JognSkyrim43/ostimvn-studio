@@ -102,9 +102,9 @@ tool("would_play", "Would a story play for these actors? The same checks the gam
         radius: typeof seat.radius === "number" ? seat.radius : 1500,
         scene: sc || undefined,
         free_seat: `the player sits in ${sc || "(no seat scene for this sex)"} and the story opens on the actors (focus "main"); beats with "focus": "seat" show the player`,
-        no_seat: seat.required ? "the story ends with a message (required)" : "the player stays standing and the story plays as a plain watch (seat and focus beats are skipped)",
+        no_seat: seat.summon === true ? "a chair is conjured near the actors and the player sits on it (it fades when the seat ends)" : seat.required ? "the story ends with a message (required)" : "the player stays standing and the story plays as a plain watch (seat and focus beats are skipped)",
         in_game: "a chair or bench is game state: fail [\"seat\"] checks the no-seat outcome" };
-      if (pass.seat === false) out.seat.now = seat.required ? "no free seat: the story ends" : "no free seat: the player stands";
+      if (pass.seat === false) out.seat.now = seat.summon === true ? "no free seat: a chair is conjured" : seat.required ? "no free seat: the story ends" : "no free seat: the player stands";
     }
     // the ends that swap places: would the next story take the actors with the player in the leaver's place?
     const sv = pack.scripts[r.version || id], swaps = seat && sv && isObj(sv.beats) ? Object.entries(sv.beats).filter(([, b]) => isObj(b) && b.end && isObj(b.then) && b.then.swap) : [];
