@@ -72,6 +72,13 @@ const beat = (scene, extra) => Object.assign({ scene, say: [{ who: "narrator", t
   eq("two names for the player count as one Lead actor", fitWarnings(["hero", "player"]).length, 0);
 }
 
+// the seat in words (the seat section's summary, the head button): a conjured seat is always a chair
+{
+  const { seatPlace } = loadBrowser("web/js/build/util.js").BuildUtil;
+  eq("a bench seat with summon says a chair is conjured", seatPlace({ furniture: "bench", summon: true }), "a bench (a chair is conjured if none is free)");
+  eq("a standing seat never says conjured", seatPlace({ furniture: "none", summon: true }), "standing");
+}
+
 // ---------------------------------------------------------------- 1. FF with dom, the player as sub
 {
   const scenes = { TestStandFF: { actors: [slot("F"), slot("F")] } };

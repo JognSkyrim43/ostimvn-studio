@@ -23,8 +23,8 @@ $fails = 0
 function Check([bool]$ok, [string]$what) {
 	if ($ok) { Write-Host "PASS $what" } else { Write-Host "FAIL $what"; $script:fails++ }
 }
-function Get-Json([string]$url) {
-	(Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 $url).Content | ConvertFrom-Json
+function Get-Json([string]$url, [int]$timeout = 10) {
+	(Invoke-WebRequest -UseBasicParsing -TimeoutSec $timeout $url).Content | ConvertFrom-Json
 }
 function Wait-Server([string]$url, [int]$seconds = 60) {
 	$end = (Get-Date).AddSeconds($seconds)
@@ -105,7 +105,8 @@ try {
 	Check (@($scenes | Where-Object { $_.id -eq "SmokeSceneMF" }).Count -eq 1) "/api/scenes lists the Data folder's scene"
 	$types = Get-Json "http://127.0.0.1:8778/api/actor-types"
 	Check (@($types) -contains "Wolf") "/api/actor-types lists the Data folder's actor type"
-	$det = Get-Json "http://127.0.0.1:8778/api/app/detect"
+	# the first detect of a cold start reads this PC's real MO2 instances too: about 10 s with several
+	$det = Get-Json "http://127.0.0.1:8778/api/app/detect" 30
 	$found = @($det.instances | Where-Object { $_.name -eq "OSV Smoke Instance" })
 	Check ($found.Count -eq 1 -and $found[0].selectedProfile -eq "Default" -and
 		$found[0].profileReadiness.Default.scenes -eq $true -and $found[0].profileReadiness.Default.ostimVn -eq $false) "the fake global MO2 instance reports readiness for its Default profile"
