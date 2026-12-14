@@ -316,7 +316,7 @@
           kids.push(row("Who sits", who, h("span", { class: "help", text: "This actor takes the seat when the player takes their place in the scene." })));
         }
         const furniture = CheckCore.seatFurniture(v);
-        const fsel = h("select", { "aria-label": "Seat furniture", onchange: () => { if (fsel.value === "chair") delete v.furniture; else v.furniture = fsel.value; ch(); ctx.refresh(); } },
+        const fsel = h("select", { "aria-label": "Seat furniture", onchange: () => { if (fsel.value === "chair") delete v.furniture; else v.furniture = fsel.value; if (fsel.value === "none") delete v.summon; ch(); ctx.refresh(); } },
           [["chair", "A chair (a bench if no chair is free)"], ["bench", "A bench"], ["none", npc ? "None: the actor stands aside" : "None: the player stands"]]
             .map(([k, t]) => h("option", { value: k, text: t, selected: k === furniture })));
         kids.push(row("Furniture", fsel));

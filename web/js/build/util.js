@@ -323,8 +323,13 @@
   // ---------------------------------------------------------------- the seat (a seated watch, API 5)
   /** the base OStim seat scenes a new seat starts with (docs: ostimvn-core resources.md, "Seat scenes") */
   U.SEAT_SCENES = { M: "OStimChair1PSittingM", F: "OStimChair1PSittingF" };
-  /** a seat's furniture in words */
-  U.seatPlace = (seat) => { const f = CheckCore.seatFurniture(seat); return f === "none" ? "standing" : (f === "bench" ? "a bench" : "a chair") + (seat && seat.summon === true ? " (conjured if none is free)" : ""); };
+  /** a seat's furniture in words (summon conjures a chair, also for a bench seat) */
+  U.seatPlace = (seat) => {
+    const f = CheckCore.seatFurniture(seat), summon = !!seat && seat.summon === true;
+    if (f === "none") return "standing";
+    if (f === "bench") return "a bench" + (summon ? " (a chair is conjured if none is free)" : "");
+    return "a chair" + (summon ? " (conjured if none is free)" : "");
+  };
   /** one sex's seat scene as a chip: opens the scene picker in seat mode. o: { script, beatId, label, sex, furniture,
       value (the id or ""), same (offer "Same as before"), pick(id), changed(), done() } */
   U.seatSceneButton = (o) => {
