@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
-- Built against the next OStim VN core (in development, after 0.16.0). In Play mode, a step whose scene is a clip that plays once (an insert or undressing) now starts with the clip, and Next and Back wait for it to end.
-- Added: The seat row of a watch story has "Conjure a chair if none is free" (`setup.seat.summon`, needs OStim VN core with summon): with no free chair or bench near, a chair is conjured for the player and fades when the seat ends. "None: the player stands" is the story that never sits.
-- Guide: after a lost step is restored (Undo), it goes back to where you were instead of waiting on **Pick the first scene**.
+- Needs OStim VN 0.17.0 (built against core 0.17.0).
+- The seat row of a watch story has "Conjure a chair if none is free" (`setup.seat.summon`): with no free chair or bench near, the player gets a conjured chair, which fades when the seat ends. Picking furniture None (the player stands) also clears it.
+- Play mode: a step whose scene is a clip that plays once (an insert or undressing) starts with the clip, and Next and Back wait for it to end.
+- Guide: after Undo restores a lost step, the guide goes back to where you were instead of waiting on **Pick the first scene**.
 - Guide: **Connect your AI app** shows its settings when an AI app has already connected.
 - Jenassa example: her two topics are offered on a new game again (the `.seq` was out of date).
 
