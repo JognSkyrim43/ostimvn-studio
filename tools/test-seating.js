@@ -480,6 +480,16 @@ async function testOrdinaryStarts() {
   }
 }
 
+// the first scene needs a vagina in slot 1 (its sex is not tagged): MM can't fill it in any order, MF can (OStim's default
+// actor properties give a vagina to females only; every human has a penis, so that is never warned)
+{
+  const scenes = { Bed: { name: "Bed", actors: [{ requirements: ["Vagina"] }, { intendedSex: "male" }] } };
+  const run = (pairing) => CC.check({ s: { pairing, start: "a", beats: { a: { scene: "Bed", end: true } } } }, { scenes }).items
+    .filter((i) => i.level === "warn" && i.msg.includes("start scene")).map((i) => i.msg.slice(0, 54));
+  eq("start slot needing a vagina: MM warns for slot 1", run("MM"), ["start scene 'Bed': slot 1 needs a vagina, but with the"]);
+  eq("start slot needing a vagina: MF is fine", run("MF"), []);
+}
+
 testPreviewOpenings().then(testOrdinaryStarts).then(testNamedSeats).then(() => {
   console.log(failed ? `${failed} failed, ${passed} passed` : `OK (${passed} passed)`);
   process.exitCode = failed ? 1 : 0;

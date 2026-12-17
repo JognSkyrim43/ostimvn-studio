@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0 (unreleased)
+
+- The checker warns when a story's first scene needs a female body part in a slot its pairing gives to a man; in game the story would refuse to start.
+
 ## 0.17.0
 
 - Needs OStim VN 0.17.0 (built against core 0.17.0).

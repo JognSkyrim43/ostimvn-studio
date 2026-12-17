@@ -294,6 +294,26 @@
     }
     return best;
   }
+  /** OStim's default actor properties give every human the requirements (penis, mouth, hand, ...) except these two,
+      which only a female has (OStimFemale). A male in a slot that needs one never starts. What a list's own actor
+      properties or SoS/TNG change is not known here, so nothing else is judged. */
+  const FEMALE_ONLY_REQ = ["vagina", "breast"];
+  /** the pairing `p` against a scene's slots `have` (with `req`): null when some order of the pairing takes every slot by
+      type, sex and the requirements a male lacks, or when no order fits by type and sex (the sex checks say that);
+      else { slot (from 1), need } for the slot that fails in the first order that fits by type and sex */
+  function startSlotMisfit(p, have) {
+    const sl = pairingSlots(p);
+    if (!sl || !have || sl.length !== have.length) return null;
+    let first = null;
+    for (const ix of indexPerms(sl.length)) {
+      const o = ix.map((i) => sl[i]);
+      if (!o.every((x, i) => slotFits(x, have[i]))) continue;
+      const bad = o.findIndex((x, i) => x.type === "npc" && x.sex === "M" && (have[i].req || []).some((r) => FEMALE_ONLY_REQ.includes(r)));
+      if (bad < 0) return null;
+      if (!first) first = { slot: bad + 1, need: have[bad].req.find((r) => FEMALE_ONLY_REQ.includes(r)) };
+    }
+    return first;
+  }
   /** does a pairing fit a scene's slots in some order (the same actors) */
   const fitsAnyOrder = (p, have) => !!seatSlots(p, have);
   /** a beat's scenes, as the DLL's beatScenes: the one it misses (`sceneMissing`, set where a stand-in plays) or its
@@ -886,6 +906,10 @@
       // the pairing as the DLL seats it: in the slot order of the story's first scene (any order fits that one)
       const pslots = seatedSlots(all, s0, sceneData), pairing = pslots ? pairingName(s.pairing) : null;
       const first = pslots ? firstScene(s, sceneData) : null;
+      if (first) {
+        const miss = startSlotMisfit(s.pairing, sceneSlots(first[1]));
+        if (miss) warn(W + " pairing", `start scene '${first[0]}': slot ${miss.slot} needs a ${miss.need}, but with the pairing '${pairing}' the actor there is male and has none, so the game refuses the start ("Not now (requirements)"). Start on a scene without that requirement and move to this one from there, or change the pairing.`);
+      }
       if (pslots) {
         const roles = castRoles(s).map((r) => [r, castOf(s)[r]]);
         const need = (watch ? 0 : 1) + roles.filter(([, c]) => !(c && c.optional)).length;
@@ -1487,7 +1511,7 @@
     return { items, errors, warnings, texts, langs, positionPaths };
   }
 
-  return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, firstScene, seatedSlots, coversP,
+  return { Clothes, Actions, WHERE_PLACES, WHERE_WEATHERS, sceneLevel, scenePath, moveBetween, nearRepeat, furnitureScene, chainStory, LEVEL_WORDS, CHOICE_MAX, LINE_MAX, furnitureIs, furnitureChildOf, furnitureMismatch, BED_SNAP_RADIUS, isBedSnap, bedPosture, bedSafe, check, groupSceneAssets, effective, groups, slotsOf, fits, covers, pairingSlots, pairingError, pairingValue, pairingKey, sceneSlots, slotFits, fitsSlots, seatSlots, fitsAnyOrder, startSlotMisfit, firstScene, seatedSlots, coversP,
     findScene, startScene, fallbackOpening, beatScenes, beatSlots, indexPerms, castRoles, givenRoles, positionedRoles, bindCast, actorFits, seatOrder, unrecruitableFollowers,
     typeName, slotName, pairingName, distance, nearest, WHO, ROLE, CHAR_ID, FORM, CMP, SCRIPT_KEYS, BEAT_KEYS, nextTargets, REQUIRE_KEYS, INHERITED, TRIGGERS, PAIRING, portraitEmotionErrors,
     SEAT_KEYS, SEAT_BEAT_KEYS, SEAT_FURNITURE, seatOf, seatRole, seatFurniture, hasSeat, playerSeat, beatSeat, seatSceneFor, seatSceneEntries, seatSceneError, seatSceneProblem, swapActors, swapFits, storyApi };
