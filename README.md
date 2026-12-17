@@ -15,7 +15,7 @@ export it as a mod for Mod Organizer 2.
 ## Requirements
 
 - Windows 10 or 11 (the WebView2 runtime they include)
-- [OStim VN](https://github.com/JognSkyrim43/ostimvn-core) (ostimvn-core) 0.17.0 or newer (API version 5), for the stories to play in
+- [OStim VN](https://github.com/JognSkyrim43/ostimvn-core) (ostimvn-core) 0.18.0 or newer (API version 5), for the stories to play in
   game. `core.ref` names the core commit this Studio is built against.
 - Your Skyrim install with OStim and its animation packs, for the scene list and the previews
 
